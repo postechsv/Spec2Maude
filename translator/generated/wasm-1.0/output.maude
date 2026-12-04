@@ -2311,25 +2311,34 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [focus-pure-nop] : identifyFocusPure(NOP) = true .
 
-  eq [focus-pure-drop] : identifyFocusPure(VAL DROP) = true .
+  ceq [focus-pure-drop] : identifyFocusPure(VAL DROP) = true
+    if typecheck(VAL, val) .
 
-  eq [focus-pure-select-true] : identifyFocusPure(VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT))) = true .
+  ceq [focus-pure-select-true] : identifyFocusPure(VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT))) = true
+    if typecheck(VAL_1, val)
+      /\ typecheck(VAL_2, val) .
 
-  eq [focus-pure-if-true] : identifyFocusPure(CONST(I32, # C-3) IF__ELSE_(T?, INSTR_1*, INSTR_2*)) = true .
+  ceq [focus-pure-if-true] : identifyFocusPure(CONST(I32, # C-3) IF__ELSE_(T?, INSTR_1*, INSTR_2*)) = true
+    if size(T?) <= 1 .
 
   eq [focus-pure-label-vals] : identifyFocusPure(LABEL- N-3 { INSTR* } VAL*) = true .
 
-  eq [focus-pure-br-zero] : identifyFocusPure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) = true .
+  ceq [focus-pure-br-zero] : identifyFocusPure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) = true
+    if size(VAL*) = N-3 .
 
-  eq [focus-pure-br-succ] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) = true .
+  ceq [focus-pure-br-succ] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) = true
+    if L := sd(INPUT-FIELD, 1)
+      /\ L + 1 = INPUT-FIELD .
 
   eq [focus-pure-br-if-true] : identifyFocusPure(CONST(I32, # C-3) BR-IF(L)) = true .
 
   eq [focus-pure-br-table-lt] : identifyFocusPure(CONST(I32, # I) BR-TABLE(L*, L')) = true .
 
-  eq [focus-pure-frame-vals] : identifyFocusPure(FRAME- N-3 { F } VAL*) = true .
+  ceq [focus-pure-frame-vals] : identifyFocusPure(FRAME- N-3 { F } VAL*) = true
+    if size(VAL*) = N-3 .
 
-  eq [focus-pure-return-frame] : identifyFocusPure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) = true .
+  ceq [focus-pure-return-frame] : identifyFocusPure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) = true
+    if size(VAL*) = N-3 .
 
   eq [focus-pure-return-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) = true .
 
@@ -2349,22 +2358,29 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [focus-pure-cvtop-val] : identifyFocusPure(CONST(T_1-2, C_1) CVTOP(T_2-2, T_1-2, CVTOP-2)) = true .
 
-  eq [focus-pure-local-tee] : identifyFocusPure(VAL LOCAL.TEE(X-4)) = true .
+  ceq [focus-pure-local-tee] : identifyFocusPure(VAL LOCAL.TEE(X-4)) = true
+    if typecheck(VAL, val) .
 
   crl [step-pure-heat] : Step(Z ; ADMININSTR*) => Step-pure(ADMININSTR*) ~> hole-Step-pure(Z)
     if identifyFocusPure(ADMININSTR*) .
 
   eq [step-pure-cool] : ADMININSTR'* ~> hole-Step-pure(Z) = Z ; ADMININSTR'* .
 
-  eq [focus-read-block-1] : identifyFocusRead(Z ; BLOCK(T?, INSTR*)) = true .
+  ceq [focus-read-block-1] : identifyFocusRead(Z ; BLOCK(T?, INSTR*)) = true
+    if size(T?) <= 1 .
 
-  eq [focus-read-loop] : identifyFocusRead(Z ; LOOP(T?, INSTR*)) = true .
+  ceq [focus-read-loop] : identifyFocusRead(Z ; LOOP(T?, INSTR*)) = true
+    if size(T?) <= 1 .
 
   eq [focus-read-call] : identifyFocusRead(Z ; CALL(X-4)) = true .
 
   eq [focus-read-call-indirect-call] : identifyFocusRead(Z ; (CONST(I32, # I) CALL-INDIRECT(X-4))) = true .
 
-  eq [focus-read-call-addr] : identifyFocusRead(Z ; (VAL* CALL-ADDR(A))) = true .
+  ceq [focus-read-call-addr] : identifyFocusRead(Z ; (VAL* CALL-ADDR(A))) = true
+    if K := size(VAL*)
+      /\ { (field('TYPE, T_1* -> T_2*) ; (field('MODULE, MM) ; field('CODE, FUNC-3))) } := map-read(spectec-funcinst(Z), A)
+      /\ K = size(T_1*)
+      /\ N-3 := size(T_2*) .
 
   eq [focus-read-local-get] : identifyFocusRead(Z ; LOCAL.GET(X-4)) = true .
 

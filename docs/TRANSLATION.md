@@ -610,8 +610,11 @@ op {_|...|_} : L_1 .. L_m Config R_1 .. R_n -> FocusTarget [ctor] .   --- one sl
   rewrite condition has no such equation and is reported as Unsupported.
 
 The first execution premise on relation R has the start condition `identifyFocusContext(c)` when R has a sequence
-context. Otherwise its start condition is `identifyFocus<Rule>(c)`, a Bool equation per rule of R that holds when that rule's input pattern and its
-equational premises over input variables hold. The answer is `true` or no result, so these are equations.
+context. Otherwise its start condition is `identifyFocus<Rule>(c)`, a Bool equation per rule of R with the same
+conditions as a focus pattern: the conditions of the rule's input patterns and the premises that its
+`hint(identifyFocus "i ...")` selects (`Step_read/block` checks `val^m` with `m` from its block type). Without them
+the heating also enters a request that the rule then rejects (`CONST 1  BLOCK` with a block type that takes no
+value). The answer is `true` or no result, so these are equations; a rewrite condition there is Unsupported.
 
 Variables keep their source names. A generated variable whose name a statement already uses gets a suffix (`VAL*-1`):
 Maude identifies variables by name.

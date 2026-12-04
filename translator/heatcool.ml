@@ -294,24 +294,21 @@ let input_parts index (source : Hintd.relation) rule =
   in
   index, relation_call index source terms, conditions, bound
 
-let input_call index source rule =
-  let _, call, _, _ = input_parts index source rule in
-  call
-
 (* The focus pattern of a rule is its conclusion input with the conditions of
    its input patterns and the premises that its hint(identifyFocus) selects,
    in source order. Each is a condition of the rule, so it holds wherever the
    rule applies; the rule checks all its premises when the focus executes as
    a request of its relation. *)
-let focus_call index (pattern : Hintd.focus_pattern) =
-  let index, call, conditions, bound =
-    input_parts index pattern.source pattern.rule
-  in
+let pattern_call index source rule premises =
+  let index, call, conditions, bound = input_parts index source rule in
   let selected =
     Prem.translate_all index ~bound:(Il.Free.Set.elements bound)
-      ~bind_membership:true ~collect_outputs:true pattern.premises
+      ~bind_membership:true ~collect_outputs:true premises
   in
   call, conditions @ selected.conditions
+
+let focus_call index (pattern : Hintd.focus_pattern) =
+  pattern_call index pattern.source pattern.rule pattern.premises
 
 let lift_bridge cache index (call, conditions) (bridge : Hintd.bridge) =
   let lowered =
@@ -633,12 +630,20 @@ let unique_candidates candidates =
 
 (* Heated rules *)
 
+(* The input count of an execution relation, for Hintd. *)
+let execution_input_count index name =
+  match Prescan.relation_policy index (name $ no_region) with
+  | Ok (Prescan.Execution {input_count; _}) -> Some input_count
+  | Ok (Prescan.Compute _ | Prescan.Check _) | Error _ -> None
+
 (* The start condition of a premise whose relation has no sequence context:
  * identifyFocus<Rule>(inputs) = true for an input that the conclusion input
- * of some rule of the relation matches. On any other input it stays
- * unreduced and the condition fails. The rule checks its guards and premises
- * when the suspended request executes. Returns the statements and the
- * condition; the helper is named after the source rule. *)
+ * of some rule of the relation matches, with the conditions of its input
+ * patterns and the premises that its hint(identifyFocus) selects, as in a
+ * focus rule. On any other input it stays unreduced and the condition fails.
+ * The rule checks all its premises when the suspended request executes.
+ * Returns the statements and the condition; the helper is named after the
+ * source rule. *)
 let identify_statements index (heated : Hintd.heatcool) target args =
   let RuleD (id, _, _, _, _) = heated.rule.it in
   let metadata = Prescan.sort_metadata index in
@@ -658,10 +663,22 @@ let identify_statements index (heated : Hintd.heatcool) target args =
       "focus-" ^ rule_label index heated.source heated.ordinal heated.rule ^ "-"
       ^ rule_label index relation ordinal rule
     in
-    match input_call index relation rule with
-    | App (_, inputs) ->
-        Maude_il.equation ~attrs:[Label label] (App (name, inputs)) (Const "true") []
-    | Var _ | Const _ ->
+    let premises =
+      Hintd.selected_premises metadata (execution_input_count index) relation rule
+    in
+    match pattern_call index relation rule premises with
+    | App (_, inputs), conditions ->
+        let left = App (name, inputs) in
+        let conditions =
+          schedule_rule_conditions left conditions
+          |> List.map (function
+               | EqCondition condition -> condition
+               | RewriteCond _ ->
+                   unsupported rule.at
+                     (name ^ " cannot use a rewrite condition"))
+        in
+        Maude_il.equation ~attrs:[Label label] left (Const "true") conditions
+    | (Var _ | Const _), _ ->
         unsupported heated.rule.at "rule input is not a relation call"
   in
   op name domain "Bool"
