@@ -114,6 +114,7 @@ rule R/ctxt:
 - **패턴은 규칙마다 하나다.** `R`의 다른 규칙 각각에 대해, 그 규칙의 결론 입력 모양을 sequence 안 어디서든 찾는 rule을 만든다. `identifyFocus(C[l p r]) => {l | C[p] | r}`.
 - **조건은 두 가지만 붙인다.** (1) 결론 입력 패턴 자체의 조건 (`typecheck(VAL, val)`, 다른 곳에서 정해진 `n`에 대한 `size(VAL*) = N`). (2) 그 규칙에 `hint(identifyFocus "i ...")`가 있으면 그 번호의 premise들 (예: `Step_read/block`의 `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`이 `val^m`의 `m`을 정한다). 둘 다 그 규칙이 적용될 때 항상 참인 조건이다. 나머지 조건은 focus가 실제로 실행될 때 그 규칙이 검사한다. 힌트가 없으면 `val^n`이 아무 길이로나 잘려 실행할 수 없는 자리도 후보로 나오고, 그 후보는 실행 단계에서 버려진다 (3절의 "한 step씩 감싼다" 가정). **[실행]**
 - **bridge.** premise가 다른 실행 relation 하나뿐인 규칙(예: `Step/pure: z; instr* ~> z; instr'*  -- Step_pure: instr* ~> instr'*`)은 결론 입력에 모양이 없다. 이 규칙은 "premise의 relation이 실행되면 이 relation도 실행된다"는 뜻이므로, premise의 relation의 규칙들로 패턴을 만든다. **[코드]**
+- **focus가 있는지만 묻는 곳은 Bool이다.** focus rule마다 같은 패턴과 조건으로 `eq identifyFocusContext(C[l p r]) = true`도 만든다. `Step/ctxt-label`, `-handler`, `-frame`, `Steps/trans`의 heat 조건은 분할 결과를 쓰지 않으므로 검색 대신 `identifyFocusContext(..) = true`를 쓴다. 분할을 쓰는 sequence context 규칙(`Step/ctxt-instrs`)만 `identifyFocus`를 쓴다. **[코드]**
 - **slot의 sort는 context 변수의 타입에서 온다.** 값과 명령어를 번역기가 구분하지 않는다. **[코드]**
 
 ## 7. 확인하지 않은 것

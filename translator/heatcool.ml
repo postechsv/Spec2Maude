@@ -5,7 +5,7 @@
  * Every hinted rule  C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'
  * heats by a rule into a request of its first execution premise and resumes
  * the next premise, then the conclusion, by equations:
- *   crl C => R_1(c_1) ~> hole_1 if identifyFocus(c_1) => {l | f | r} .
+ *   crl C => R_1(c_1) ~> hole_1 if identifyFocusContext(c_1) = true .
  *                                               (R_1 has a sequence context)
  *   crl C => R_1(c_1) ~> hole_1 if identifyFocus<Rule>(c_1) .   (otherwise)
  *   eq  c_1' ~> hole_1 = R_2(c_2) ~> hole_2 .   ...
@@ -14,7 +14,9 @@
  * of its sequence as one variable and heats through identifyFocus, which finds
  * an x* that the inner relation can step inside the group.
  * identifyFocus is defined by rules, one per rule of the inner relation, since
- * one sequence can be split in several ways (TRANSLATION.md). *)
+ * one sequence can be split in several ways (TRANSLATION.md). Where only the
+ * existence of a focus matters, identifyFocusContext, one equation per such
+ * rule with its pattern and conditions, tests it without a search. *)
 
 open Util.Source
 open Il.Ast
@@ -402,14 +404,18 @@ let declarations index (context : Hintd.context) =
   ; SortDecl (name "FocusTarget")
   ; SubsortDecl (name "FocusTarget", name "FocusSearch")
   ; op ~attrs:[Frozen [1]] (name "identifyFocus") [config_sort] (name "FocusSearch")
+  ; op (name "identifyFocusContext") [config_sort] "Bool"
   ; op ~attrs:[Ctor] (name (target_operator context))
       (sorts context.left @ [config_sort] @ sorts context.right)
       (name "FocusTarget")
   ]
 
 (* One identifyFocus rule per focus pattern: the pattern's input sequence
-   anywhere in the context's sequence.
-     rl identifyFocus(C[l p r]) => {l | C[p] | r} .                         *)
+   anywhere in the context's sequence, and an identifyFocusContext equation
+   with the same pattern and conditions, which holds exactly where the rule
+   finds a focus:
+     rl identifyFocus(C[l p r]) => {l | C[p] | r} .
+     eq identifyFocusContext(C[l p r]) = true .                              *)
 let translate_pattern cache index (context : Hintd.context)
     (pattern : Hintd.focus_pattern) =
   let name = helper index context in
@@ -437,7 +443,20 @@ let translate_pattern cache index (context : Hintd.context)
         unsupported pattern.rule.at
           ("focus of " ^ (Hintd.rule_id pattern.rule).it ^ ": " ^ reason)
   in
-  rule ~label:(focus_label index pattern) left right conditions
+  let label = focus_label index pattern in
+  let equation_conditions =
+    conditions |> List.map (function
+      | EqCondition condition -> condition
+      | RewriteCond _ ->
+          unsupported pattern.rule.at
+            ("focus of " ^ (Hintd.rule_id pattern.rule).it
+             ^ ": identifyFocusContext cannot use a rewrite condition"))
+  in
+  [ rule ~label left right conditions
+  ; equation ~attrs:[Label ("context-" ^ label)]
+      (App (name "identifyFocusContext", [rebuild sequence])) (Const "true")
+      equation_conditions
+  ]
 
 (* The sequence context rule itself: match the group as one sequence GROUP,
    heat at the focus that identifyFocus finds in it, and plug the inner result
@@ -656,15 +675,15 @@ let identify_statements index (heated : Hintd.heatcool) target args =
 
 (* The start condition of the first execution premise: its input has a focus,
  * a part that some rule of the premise's relation can step. For a relation
- * with a sequence context, identifyFocus finds one in the input's sequence,
- * its slots renamed apart from the rule's variables [taken]. Otherwise an
- * identifyFocus<Rule> equation must match. *)
-let start_condition index (heated : Hintd.heatcool) target call taken =
+ * with a sequence context, identifyFocusContext holds where identifyFocus
+ * finds one in the input's sequence; the split itself is not needed here.
+ * Otherwise an identifyFocus<Rule> equation must match. *)
+let start_condition index (heated : Hintd.heatcool) target call =
   match sequence_context index target, call with
   | Some context, _ ->
       let input = call_input index target call heated.rule.at in
-      [], [focus_condition index context
-             (slots_apart taken (slots index context)) input]
+      [], [EqCondition (BoolCond
+             (App (helper index context "identifyFocusContext", [input])))]
   | None, App (_, args) -> identify_statements index heated target args
   | None, (Var _ | Const _) ->
       unsupported heated.rule.at "execution premise is not a relation call"
@@ -743,13 +762,8 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         let returned = App ("_~>_", [result; hole]) in
         let transition =
           if initial then
-            let taken =
-              List.fold_left condition_variables
-                (term_variables (term_variables [] body.left) body.right)
-                body.conditions
-            in
             let statements, start =
-              start_condition index heated target call taken
+              start_condition index heated target call
             in
             statements
             @ [rule ~label:(label "heat") left suspended
@@ -774,7 +788,7 @@ let translate_relation index id =
     | Some context ->
         declarations index context
         @ (context.patterns
-           |> List.map (translate_pattern cache index context)
+           |> List.concat_map (translate_pattern cache index context)
            |> unique_candidates)
         @ context_transitions index context
   in

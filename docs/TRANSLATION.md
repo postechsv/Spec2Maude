@@ -538,7 +538,8 @@ For a hinted rule `C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'` (other 
 
 ```maude
 rl  [r-heat] : C => R_1(c_1) ~> hole_1 .                             --- heating, a rule
-                                                                      --- (crl ... if identifyFocus<Rule>(c_1) without a sequence context)
+                                                                      --- (crl ... if identifyFocus<Rule>(c_1) without a sequence context,
+                                                                      ---  crl ... if identifyFocusContext(c_1) with one)
 eq  [r-next] : c_1' ~> hole_1 = R_2(c_2) ~> hole_2 .                  --- next execution premise
 eq  [r-cool] : c_k' ~> hole_k = C' .                                  --- cooling, an equation
 ```
@@ -551,8 +552,9 @@ eq  [r-cool] : c_k' ~> hole_k = C' .                                  --- coolin
   can step. It is necessary for the premise, so it prunes heating without losing a successor: the inner rules still
   check all their premises when the request executes. For a relation without a sequence context it is an
   `identifyFocus<Rule>` equation (below); for a relation with one it is
-  `identifyFocus(⟦ins'⟧) => {l | ⟦C[x]⟧ | r}` with the slots renamed apart from the rule's variables, so a context
-  rule does not heat a body that has nothing to step (`LABEL_ n {instr*} val*`).
+  `identifyFocusContext(⟦ins'⟧) = true`, which holds exactly where `identifyFocus` finds a focus, so a context
+  rule does not heat a body that has nothing to step (`LABEL_ n {instr*} val*`). The heating does not use the split,
+  so the condition is an equation instead of a search.
 - Request sorts and return sorts are distinguished, and the hole argument of `_~>_` is `[frozen (2)]`.
 - ElsePr and IterPr in a hinted rule and rewrite-backed expressions are Unsupported with a diagnostic.
 
@@ -602,9 +604,13 @@ op {_|...|_} : L_1 .. L_m Config R_1 .. R_n -> FocusTarget [ctor] .   --- one sl
   would repeat the search of every nested context at every level (fib(5): 165,181 instead of 36,985 rewrites).
 - `identifyFocus` is defined by rules: one sequence may have several foci with different successors
   (trap-instrs: `c1 TRAP NOP` has the successors `TRAP`, `TRAP NOP`, `c1 TRAP`). An equation would keep one of them.
+- Each focus rule also gives `eq identifyFocusContext(C[l p r]) = true` with the same pattern and conditions
+  (`op identifyFocusContext : Config -> Bool`). Every equation has the result `true`, so overlapping patterns are
+  confluent; on a sequence with no focus the term stays unreduced and a condition `= true` fails. A focus rule with a
+  rewrite condition has no such equation and is reported as Unsupported.
 
-The first execution premise on relation R has no start condition when R has a sequence context. Otherwise its start
-condition is `identifyFocus<Rule>(c)`, a Bool equation per rule of R that holds when that rule's input pattern and its
+The first execution premise on relation R has the start condition `identifyFocusContext(c)` when R has a sequence
+context. Otherwise its start condition is `identifyFocus<Rule>(c)`, a Bool equation per rule of R that holds when that rule's input pattern and its
 equational premises over input variables hold. The answer is `true` or no result, so these are equations.
 
 Variables keep their source names. A generated variable whose name a statement already uses gets a suffix (`VAL*-1`):
@@ -718,7 +724,8 @@ rule Step/ctxt-label:
 ```
 
 ```maude
-rl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } INSTR*)) => Step(Z ; INSTR*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) .
+crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } INSTR*)) => Step(Z ; INSTR*) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
+  if identifyFocusContext(Z ; INSTR*) .
 eq [step-ctxt-label-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*) .
 ```
 
@@ -739,7 +746,8 @@ rule Step/ctxt-frame:
 ```
 
 ```maude
-rl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } INSTR*)) => Step((S-2 ; F') ; INSTR*) ~> hole-Step-ctxt-frame(N-3, F) .
+crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } INSTR*)) => Step((S-2 ; F') ; INSTR*) ~> hole-Step-ctxt-frame(N-3, F)
+  if identifyFocusContext((S-2 ; F') ; INSTR*) .
 eq [step-ctxt-frame-cool] : ((S' ; F'') ; INSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } INSTR'*) .
 ```
 
@@ -756,7 +764,8 @@ rule Steps/trans:
 ```
 
 ```maude
-rl [steps-trans-heat] : Steps(Z ; INSTR*) => Step(Z ; INSTR*) ~> hole-Steps-trans-Step .
+crl [steps-trans-heat] : Steps(Z ; INSTR*) => Step(Z ; INSTR*) ~> hole-Steps-trans-Step
+  if identifyFocusContext(Z ; INSTR*) .
 eq [steps-trans-next] : (Z' ; INSTR'*) ~> hole-Steps-trans-Step = Steps(Z' ; INSTR'*) ~> hole-Steps-trans-Steps .
 eq [steps-trans-cool] : (Z'' ; INSTR''*) ~> hole-Steps-trans-Steps = Z'' ; INSTR''* .
 
