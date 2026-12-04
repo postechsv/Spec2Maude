@@ -404,6 +404,7 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. This condition is not checked (it holds for Wasm `byte`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
 | `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Translates a rule with execution premises by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
+| `identifyFocus "i_1 ... i_k"` (rule) | The `identifyFocus` rule made from this rule keeps its premises `i_1 < ... < i_k` (counted from 1 in the source rule), in source order, as conditions. Use it for premises that fix the length of an input part, such as the `n` of `val^n` (`Step_read/block`: `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`). Rejected: a rule that gives no `identifyFocus` rule, a missing or repeated position, an execution premise, `otherwise`, an iterated premise. |
 | `maude_kind` | Declares the result of a function with the partial arrow `~>`. A general function without this hint is declared with `->`. A function that contains a case premise check is also `~>` ([value construction and type constraints](#value-construction-and-type-constraints)). |
 | `maude_rule` | Translates a function that needs a rewrite premise to a request/rule. It keeps the source result and the possible branches. |
 | `inverse $g` | Obtains a missing argument with the declared inverse function g and rechecks the pattern and the forward result. The argument order and signature are checked. |
@@ -591,9 +592,12 @@ op {_|...|_} : L_1 .. L_m Config R_1 .. R_n -> FocusTarget [ctor] .   --- one sl
   partition is assumed.
 - A rule whose only premise steps another execution relation is a bridge (`Step/pure`, `Step/read`): the rules of that
   relation give the patterns, unified into the bridge's input.
-- A pattern keeps only the premises that decide where the focus ends (the `n` of `val^n`, unbounded sequence parts);
-  the others choose between rules with the same focus and are checked when the focus executes. Execution premises
-  are never kept: `Step/ctxt-label`, `-handler`, `-frame` give the patterns `LABEL_ n {..} instr*`, ... without a
+- A pattern keeps the conditions of the rule's input patterns (membership such as `typecheck(VAL, val)`, the
+  length of `val^n` when `n` is bound by another occurrence) and, in source order, the premises that the rule's
+  `hint(identifyFocus "i ...")` selects (the `i`-th premises of the source rule, counted from 1). Each is a
+  condition of the rule, so it holds wherever the rule applies; the rule checks all its premises again when the
+  focus executes. Without these, a pattern such as `val^n (CALL_REF ..)` also matches with the wrong `n` and gives
+  a split that no rule can step. Execution premises are never kept: `Step/ctxt-label`, `-handler`, `-frame` give the patterns `LABEL_ n {..} instr*`, ... without a
   condition on the body, which the request checks after heating. A condition that runs `identifyFocus` on the body
   would repeat the search of every nested context at every level (fib(5): 165,181 instead of 36,985 rewrites).
 - `identifyFocus` is defined by rules: one sequence may have several foci with different successors
@@ -692,9 +696,8 @@ The group `INSTRS` is a generated variable named after the hole's element type (
 
 ```maude
 rl [focus-nop] : identifyFocus(Z ; (VAL* (NOP INSTR_1*))) => { VAL* | (Z ; NOP) | INSTR_1* } .
-crl [focus-trap-instrs] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (INSTR* INSTR_1*)))))
-    => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | INSTR_1* }
-  if _or_(VAL* =/= nil, INSTR* =/= nil) .
+rl [focus-trap-instrs] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (INSTR* INSTR_1*)))))
+    => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | INSTR_1* } .
 crl [focus-block] : identifyFocus(Z ; (VAL*-1 (VAL* (BLOCK(BT, INSTR*) INSTR_1*))))
     => { VAL*-1 | (Z ; (VAL* BLOCK(BT, INSTR*))) | INSTR_1* }
   if M-3 := size(VAL*) /\ T_1* ->- nil  T_2* := blocktype-(Z, BT) /\ M-3 = size(T_1*) .

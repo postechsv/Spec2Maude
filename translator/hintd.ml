@@ -625,13 +625,15 @@ type bridge =
 
 (* A rule that identifyFocus finds inside a sequence: a rule of the inner
    relation of a sequence context, or of a relation reached through bridges.
-   parts are the top-level parts of its conclusion input sequence. *)
+   parts are the top-level parts of its conclusion input sequence; premises
+   are those that its hint(identifyFocus "i_1 ... i_k") selects. *)
 type focus_pattern =
   { source : relation
   ; ordinal : int
   ; rule : rule
   ; parts : exp list
   ; bridges : bridge list
+  ; premises : prem list
   }
 
 (* A sequence context, hint(k_heatcool "l_1 ... l_m x* r_1 ... r_n") on
@@ -830,6 +832,85 @@ let sequence_parts exp =
   in
   collect exp []
 
+let focus_hint values =
+  values |> List.filter (fun hint -> hint.hintid.it = "identifyFocus")
+
+(* Whether region [inner] lies within region [outer]. *)
+let within (outer : Util.Source.region) (inner : Util.Source.region) =
+  let before (a : Util.Source.pos) (b : Util.Source.pos) =
+    a.line < b.line || (a.line = b.line && a.column <= b.column)
+  in
+  inner.left.file = outer.left.file
+  && before outer.left inner.left && before inner.right outer.right
+
+(* hint(identifyFocus "i_1 ... i_k") on a rule: the premises at positions
+   i_1 < ... < i_k (from 1) that its identifyFocus rule also checks. Positions
+   count the premises written in the rule; a premise that elaboration adds
+   from another definition (e.g. a length bound of a list type) lies outside
+   the rule and is not counted. They are conditions of the rule, so they hold
+   wherever the rule applies; each must be a non-execution premise. *)
+let selected_premises (metadata : t) execution_input_count
+    (relation : relation) rule =
+  let RuleD (rule_id, _, _, _, premises) = rule.it in
+  let premises =
+    List.filter (fun premise -> within rule.at premise.at) premises
+  in
+  let fail at reason =
+    unsupported at
+      ("hint(identifyFocus) on " ^ relation.id.it ^ "/" ^ rule_id.it ^ ": "
+       ^ reason)
+  in
+  let hints =
+    metadata.context_hints
+    |> List.filter_map (fun (relation_id, hinted, values, _) ->
+         if relation_id.it = relation.id.it && hinted.it = rule_id.it
+         then Some (focus_hint values) else None)
+    |> List.concat
+  in
+  match hints with
+  | [] -> []
+  | _ :: _ :: _ -> fail rule.at "rule has more than one identifyFocus hint"
+  | [hint] ->
+      let at = hint.hintexp.at in
+      let positions =
+        match hint.hintexp.it with
+        | El.Ast.TextE text ->
+            String.split_on_char ' ' text
+            |> List.filter ((<>) "")
+            |> List.map (fun word ->
+                 match int_of_string_opt word with
+                 | Some position -> position
+                 | None -> fail at ("`" ^ word ^ "` is not a premise position"))
+        | _ -> fail at "expects premise positions"
+      in
+      if positions = [] then fail at "expects premise positions";
+      let rec increasing = function
+        | first :: (second :: _ as rest) -> first < second && increasing rest
+        | _ -> true
+      in
+      if not (increasing positions) then
+        fail at "premise positions must be increasing";
+      positions
+      |> List.map (fun position ->
+           match
+             if position < 1 then None else List.nth_opt premises (position - 1)
+           with
+           | None ->
+               fail at ("premise " ^ string_of_int position ^ " does not exist")
+           | Some premise ->
+               begin match premise.it with
+               | IfPr _ | LetPr _ -> premise
+               | RulePr (id, _, _, _)
+                 when Option.is_none (execution_input_count id.it) -> premise
+               | RulePr _ ->
+                   fail premise.at
+                     ("premise " ^ string_of_int position ^ " is an execution premise")
+               | ElsePr | IterPr _ ->
+                   fail premise.at
+                     ("premise " ^ string_of_int position
+                      ^ " is not an if, let, or relation premise")
+               end)
+
 let execution_premises execution_input_count premises =
   premises
   |> List.filter_map (fun premise ->
@@ -877,6 +958,8 @@ let focus_patterns (metadata : t) execution_input_count contexts
               ; rule
               ; parts = sequence_parts subject
               ; bridges = List.rev bridges
+              ; premises =
+                  selected_premises metadata execution_input_count relation rule
               }])
   in
   visit [] [] context.inner_relation
@@ -1059,9 +1142,26 @@ let scan_contexts metadata execution_input_count heated =
     List.filter_map (extract_context metadata execution_input_count) heated
   in
   let all = List.map fst contexts in
+  let contexts =
+    contexts
+    |> List.map (fun (context, owner) ->
+         let patterns =
+           focus_patterns metadata execution_input_count all context owner
+         in
+         {context with patterns})
+  in
+  (* Every hint(identifyFocus) belongs to a rule that identifyFocus finds. *)
+  metadata.context_hints
+  |> List.iter (fun (relation_id, hinted, values, (hintdef : hintdef)) ->
+       if focus_hint values <> []
+          && not (List.exists (fun (context : context) ->
+                    List.exists (fun (pattern : focus_pattern) ->
+                        pattern.source.id.it = relation_id.it
+                        && (rule_id pattern.rule).it = hinted.it)
+                      context.patterns)
+                  contexts)
+       then
+         unsupported hintdef.at
+           ("hint(identifyFocus) on " ^ relation_id.it ^ "/" ^ hinted.it
+            ^ ": no identifyFocus rule comes from this rule"));
   contexts
-  |> List.map (fun (context, owner) ->
-       let patterns =
-         focus_patterns metadata execution_input_count all context owner
-       in
-       {context with patterns})

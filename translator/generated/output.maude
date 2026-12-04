@@ -7608,15 +7608,20 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-nop] : identifyFocus(Z ; (VAL* (NOP INSTR_1*))) => { VAL* | (Z ; NOP) | INSTR_1* } .
 
-  rl [focus-drop] : identifyFocus(Z ; (VAL* (VAL (DROP INSTR_1*)))) => { VAL* | (Z ; (VAL DROP)) | INSTR_1* } .
+  crl [focus-drop] : identifyFocus(Z ; (VAL* (VAL (DROP INSTR_1*)))) => { VAL* | (Z ; (VAL DROP)) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-select-true] : identifyFocus(Z ; (VAL* (VAL_1 (VAL_2 (CONST(I32, # C-3) (SELECT(T*?) INSTR_1*)))))) => { VAL* | (Z ; (VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT(T*?))))) | INSTR_1* } .
+  crl [focus-select-true] : identifyFocus(Z ; (VAL* (VAL_1 (VAL_2 (CONST(I32, # C-3) (SELECT(T*?) INSTR_1*)))))) => { VAL* | (Z ; (VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT(T*?))))) | INSTR_1* }
+    if typecheck(VAL_1, val)
+      /\ typecheck(VAL_2, val)
+      /\ size(T*?) <= 1 .
 
   rl [focus-if-true] : identifyFocus(Z ; (VAL* (CONST(I32, # C-3) (IF__ELSE_(BT, INSTR_1*, INSTR_2*) INSTR_1*-1)))) => { VAL* | (Z ; (CONST(I32, # C-3) IF__ELSE_(BT, INSTR_1*, INSTR_2*))) | INSTR_1*-1 } .
 
   rl [focus-label-vals] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR* } VAL*) INSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR* } VAL*)) | INSTR_1* } .
 
-  rl [focus-br-label-zero] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(L)) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(L)) INSTR*))) | INSTR_1* } .
+  crl [focus-br-label-zero] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(L)) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(L)) INSTR*))) | INSTR_1* }
+    if size(VAL*) = N-3 .
 
   rl [focus-br-label-succ] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(L)) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(L)) INSTR*))) | INSTR_1* } .
 
@@ -7626,17 +7631,21 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-br-table-lt] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (BR-TABLE(L*, L') INSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # I) BR-TABLE(L*, L'))) | INSTR_1* } .
 
-  rl [focus-br-on-null-null] : identifyFocus(Z ; (VAL* (VAL (BR-ON-NULL(L) INSTR_1*)))) => { VAL* | (Z ; (VAL BR-ON-NULL(L))) | INSTR_1* } .
+  crl [focus-br-on-null-null] : identifyFocus(Z ; (VAL* (VAL (BR-ON-NULL(L) INSTR_1*)))) => { VAL* | (Z ; (VAL BR-ON-NULL(L))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-br-on-non-null-null] : identifyFocus(Z ; (VAL* (VAL (BR-ON-NON-NULL(L) INSTR_1*)))) => { VAL* | (Z ; (VAL BR-ON-NON-NULL(L))) | INSTR_1* } .
+  crl [focus-br-on-non-null-null] : identifyFocus(Z ; (VAL* (VAL (BR-ON-NON-NULL(L) INSTR_1*)))) => { VAL* | (Z ; (VAL BR-ON-NON-NULL(L))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
   rl [focus-call-indirect] : identifyFocus(Z ; (VAL* (CALL-INDIRECT(X-4, YY-2) INSTR_1*))) => { VAL* | (Z ; CALL-INDIRECT(X-4, YY-2)) | INSTR_1* } .
 
   rl [focus-return-call-indirect] : identifyFocus(Z ; (VAL* (RETURN-CALL-INDIRECT(X-4, YY-2) INSTR_1*))) => { VAL* | (Z ; RETURN-CALL-INDIRECT(X-4, YY-2)) | INSTR_1* } .
 
-  rl [focus-frame-vals] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } VAL*) INSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } VAL*)) | INSTR_1* } .
+  crl [focus-frame-vals] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } VAL*) INSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } VAL*)) | INSTR_1* }
+    if size(VAL*) = N-3 .
 
-  rl [focus-return-frame] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*))) | INSTR_1* } .
+  crl [focus-return-frame] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*))) | INSTR_1* }
+    if size(VAL*) = N-3 .
 
   rl [focus-return-label] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*))) | INSTR_1* } .
 
@@ -7652,23 +7661,30 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-trap-frame] : identifyFocus(Z ; (VAL* ((FRAME- N-3 { F } TRAP) INSTR_1*))) => { VAL* | (Z ; (FRAME- N-3 { F } TRAP)) | INSTR_1* } .
 
-  rl [focus-local-tee] : identifyFocus(Z ; (VAL* (VAL (LOCAL.TEE(X-4) INSTR_1*)))) => { VAL* | (Z ; (VAL LOCAL.TEE(X-4))) | INSTR_1* } .
+  crl [focus-local-tee] : identifyFocus(Z ; (VAL* (VAL (LOCAL.TEE(X-4) INSTR_1*)))) => { VAL* | (Z ; (VAL LOCAL.TEE(X-4))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
   rl [focus-ref-i31] : identifyFocus(Z ; (VAL* (CONST(I32, # I) ((REF.I31) INSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # I) (REF.I31))) | INSTR_1* } .
 
-  rl [focus-ref-is-null-true] : identifyFocus(Z ; (VAL* (REF-2 ((REF.IS-NULL) INSTR_1*)))) => { VAL* | (Z ; (REF-2 (REF.IS-NULL))) | INSTR_1* } .
+  crl [focus-ref-is-null-true] : identifyFocus(Z ; (VAL* (REF-2 ((REF.IS-NULL) INSTR_1*)))) => { VAL* | (Z ; (REF-2 (REF.IS-NULL))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
-  rl [focus-ref-as-non-null-null] : identifyFocus(Z ; (VAL* (REF-2 ((REF.AS-NON-NULL) INSTR_1*)))) => { VAL* | (Z ; (REF-2 (REF.AS-NON-NULL))) | INSTR_1* } .
+  crl [focus-ref-as-non-null-null] : identifyFocus(Z ; (VAL* (REF-2 ((REF.AS-NON-NULL) INSTR_1*)))) => { VAL* | (Z ; (REF-2 (REF.AS-NON-NULL))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
-  rl [focus-ref-eq-null] : identifyFocus(Z ; (VAL* (REF_1 (REF_2 ((REF.EQ) INSTR_1*))))) => { VAL* | (Z ; (REF_1 (REF_2 (REF.EQ)))) | INSTR_1* } .
+  crl [focus-ref-eq-null] : identifyFocus(Z ; (VAL* (REF_1 (REF_2 ((REF.EQ) INSTR_1*))))) => { VAL* | (Z ; (REF_1 (REF_2 (REF.EQ)))) | INSTR_1* }
+    if typecheck(REF_1, ref)
+      /\ typecheck(REF_2, ref) .
 
   rl [focus-i31-get-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (I31.GET(SX) INSTR_1*)))) => { VAL* | (Z ; ((REF.NULL-ADDR) I31.GET(SX))) | INSTR_1* } .
 
   rl [focus-i31-get-num] : identifyFocus(Z ; (VAL* (REF.I31-NUM(I) (I31.GET(SX) INSTR_1*)))) => { VAL* | (Z ; (REF.I31-NUM(I) I31.GET(SX))) | INSTR_1* } .
 
-  rl [focus-array-new] : identifyFocus(Z ; (VAL* (VAL (CONST(I32, # N-3) (ARRAY.NEW(X-4) INSTR_1*))))) => { VAL* | (Z ; (VAL (CONST(I32, # N-3) ARRAY.NEW(X-4)))) | INSTR_1* } .
+  crl [focus-array-new] : identifyFocus(Z ; (VAL* (VAL (CONST(I32, # N-3) (ARRAY.NEW(X-4) INSTR_1*))))) => { VAL* | (Z ; (VAL (CONST(I32, # N-3) ARRAY.NEW(X-4)))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-extern-convert-any-null] : identifyFocus(Z ; (VAL* (REF-2 ((EXTERN.CONVERT-ANY) INSTR_1*)))) => { VAL* | (Z ; (REF-2 (EXTERN.CONVERT-ANY))) | INSTR_1* } .
+  crl [focus-extern-convert-any-null] : identifyFocus(Z ; (VAL* (REF-2 ((EXTERN.CONVERT-ANY) INSTR_1*)))) => { VAL* | (Z ; (REF-2 (EXTERN.CONVERT-ANY))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
   rl [focus-any-convert-extern-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) ((ANY.CONVERT-EXTERN) INSTR_1*)))) => { VAL* | (Z ; ((REF.NULL-ADDR) (ANY.CONVERT-EXTERN))) | INSTR_1* } .
 
@@ -7710,13 +7726,17 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-vshuffle] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (VCONST(V128, C_2-2) (VSHUFFLE(SH, I*) INSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-2) (VCONST(V128, C_2-2) VSHUFFLE(SH, I*)))) | INSTR_1* } .
 
-  rl [focus-vsplat] : identifyFocus(Z ; (VAL* (CONST(INPUT-FIELD, C_1-3) (VSPLAT(_X_(LNN, M-2)) INSTR_1*)))) => { VAL* | (Z ; (CONST(INPUT-FIELD, C_1-3) VSPLAT(_X_(LNN, M-2)))) | INSTR_1* } .
+  crl [focus-vsplat] : identifyFocus(Z ; (VAL* (CONST(INPUT-FIELD, C_1-3) (VSPLAT(_X_(LNN, M-2)) INSTR_1*)))) => { VAL* | (Z ; (CONST(INPUT-FIELD, C_1-3) VSPLAT(_X_(LNN, M-2)))) | INSTR_1* }
+    if lunpack(LNN) = INPUT-FIELD .
 
-  rl [focus-vextract-lane-num] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (VEXTRACT-LANE(_X_(NT, M-2), nil, I) INSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-2) VEXTRACT-LANE(_X_(NT, M-2), nil, I))) | INSTR_1* } .
+  crl [focus-vextract-lane-num] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (VEXTRACT-LANE(_X_(NT, M-2), nil, I) INSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-2) VEXTRACT-LANE(_X_(NT, M-2), nil, I))) | INSTR_1* }
+    if typecheck(NT, numtype) .
 
-  rl [focus-vextract-lane-pack] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (VEXTRACT-LANE(_X_(PT, M-2), SX ?, I) INSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-2) VEXTRACT-LANE(_X_(PT, M-2), SX ?, I))) | INSTR_1* } .
+  crl [focus-vextract-lane-pack] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (VEXTRACT-LANE(_X_(PT, M-2), SX ?, I) INSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-2) VEXTRACT-LANE(_X_(PT, M-2), SX ?, I))) | INSTR_1* }
+    if typecheck(PT, packtype) .
 
-  rl [focus-vreplace-lane] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (CONST(INPUT-FIELD, C_2-3) (VREPLACE-LANE(_X_(LNN, M-2), I) INSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-2) (CONST(INPUT-FIELD, C_2-3) VREPLACE-LANE(_X_(LNN, M-2), I)))) | INSTR_1* } .
+  crl [focus-vreplace-lane] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (CONST(INPUT-FIELD, C_2-3) (VREPLACE-LANE(_X_(LNN, M-2), I) INSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-2) (CONST(INPUT-FIELD, C_2-3) VREPLACE-LANE(_X_(LNN, M-2), I)))) | INSTR_1* }
+    if lunpack(LNN) = INPUT-FIELD .
 
   rl [focus-vextunop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (VEXTUNOP(SH_2, SH_1, VEXTUNOP-2) INSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-2) VEXTUNOP(SH_2, SH_1, VEXTUNOP-2))) | INSTR_1* } .
 
@@ -7728,13 +7748,23 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-vcvtop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-2) (VCVTOP(SH_2, SH_1, VCVTOP-2) INSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-2) VCVTOP(SH_2, SH_1, VCVTOP-2))) | INSTR_1* } .
 
-  rl [focus-block] : identifyFocus(Z ; (VAL*-1 (VAL* (BLOCK(BT, INSTR*) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* BLOCK(BT, INSTR*))) | INSTR_1* } .
+  crl [focus-block] : identifyFocus(Z ; (VAL*-1 (VAL* (BLOCK(BT, INSTR*) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* BLOCK(BT, INSTR*))) | INSTR_1* }
+    if M-3 := size(VAL*)
+      /\ T_1* ->- nil  T_2* := blocktype-(Z, BT)
+      /\ M-3 = size(T_1*)
+      /\ N-3 := size(T_2*) .
 
-  rl [focus-loop] : identifyFocus(Z ; (VAL*-1 (VAL* (LOOP(BT, INSTR*) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* LOOP(BT, INSTR*))) | INSTR_1* } .
+  crl [focus-loop] : identifyFocus(Z ; (VAL*-1 (VAL* (LOOP(BT, INSTR*) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* LOOP(BT, INSTR*))) | INSTR_1* }
+    if M-3 := size(VAL*)
+      /\ T_1* ->- nil  T_2* := blocktype-(Z, BT)
+      /\ M-3 = size(T_1*)
+      /\ N-3 := size(T_2*) .
 
-  rl [focus-br-on-cast-succeed] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (BR-ON-CAST(L, RT_1, RT_2) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 BR-ON-CAST(L, RT_1, RT_2))) | INSTR_1* } .
+  crl [focus-br-on-cast-succeed] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (BR-ON-CAST(L, RT_1, RT_2) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 BR-ON-CAST(L, RT_1, RT_2))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
-  rl [focus-br-on-cast-fail-succeed] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (BR-ON-CAST-FAIL(L, RT_1, RT_2) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 BR-ON-CAST-FAIL(L, RT_1, RT_2))) | INSTR_1* } .
+  crl [focus-br-on-cast-fail-succeed] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (BR-ON-CAST-FAIL(L, RT_1, RT_2) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 BR-ON-CAST-FAIL(L, RT_1, RT_2))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
   rl [focus-call] : identifyFocus(Z ; (VAL* (CALL(X-4) INSTR_1*))) => { VAL* | (Z ; CALL(X-4)) | INSTR_1* } .
 
@@ -7746,7 +7776,8 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-return-call-ref-frame-null] : identifyFocus(Z ; (VAL*-1 ((FRAME- K-3 { F } (((VAL* (REF.NULL-ADDR)) RETURN-CALL-REF(YY-2)) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (FRAME- K-3 { F } (((VAL* (REF.NULL-ADDR)) RETURN-CALL-REF(YY-2)) INSTR*))) | INSTR_1* } .
 
-  rl [focus-return-call-ref-frame-addr] : identifyFocus(Z ; (VAL*-1 ((FRAME- K-3 { F } ((((VAL'* VAL*) REF.FUNC-ADDR(A)) RETURN-CALL-REF(YY-2)) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (FRAME- K-3 { F } ((((VAL'* VAL*) REF.FUNC-ADDR(A)) RETURN-CALL-REF(YY-2)) INSTR*))) | INSTR_1* } .
+  crl [focus-return-call-ref-frame-addr] : identifyFocus(Z ; (VAL*-1 ((FRAME- K-3 { F } ((((VAL'* VAL*) REF.FUNC-ADDR(A)) RETURN-CALL-REF(YY-2)) INSTR*)) INSTR_1*))) => { VAL*-1 | (Z ; (FRAME- K-3 { F } ((((VAL'* VAL*) REF.FUNC-ADDR(A)) RETURN-CALL-REF(YY-2)) INSTR*))) | INSTR_1* }
+    if N-3 := size(VAL*) .
 
   rl [focus-throw-ref-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (THROW-REF INSTR_1*)))) => { VAL* | (Z ; ((REF.NULL-ADDR) THROW-REF)) | INSTR_1* } .
 
@@ -7768,57 +7799,85 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-throw-ref-handler-next] : identifyFocus(Z ; (VAL* ((HANDLER- N-3 { (CATCH-2 CATCH'*) } (REF.EXN-ADDR(A) THROW-REF)) INSTR_1*))) => { VAL* | (Z ; (HANDLER- N-3 { (CATCH-2 CATCH'*) } (REF.EXN-ADDR(A) THROW-REF))) | INSTR_1* } .
 
-  rl [focus-try-table] : identifyFocus(Z ; (VAL*-1 (VAL* (TRY-TABLE(BT, CATCH*, INSTR*) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* TRY-TABLE(BT, CATCH*, INSTR*))) | INSTR_1* } .
+  crl [focus-try-table] : identifyFocus(Z ; (VAL*-1 (VAL* (TRY-TABLE(BT, CATCH*, INSTR*) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* TRY-TABLE(BT, CATCH*, INSTR*))) | INSTR_1* }
+    if M-3 := size(VAL*)
+      /\ T_1* ->- nil  T_2* := blocktype-(Z, BT)
+      /\ M-3 = size(T_1*)
+      /\ N-3 := size(T_2*) .
 
   rl [focus-local-get] : identifyFocus(Z ; (VAL* (LOCAL.GET(X-4) INSTR_1*))) => { VAL* | (Z ; LOCAL.GET(X-4)) | INSTR_1* } .
 
   rl [focus-global-get] : identifyFocus(Z ; (VAL* (GLOBAL.GET(X-4) INSTR_1*))) => { VAL* | (Z ; GLOBAL.GET(X-4)) | INSTR_1* } .
 
-  rl [focus-table-get-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (TABLE.GET(X-4) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) TABLE.GET(X-4))) | INSTR_1* } .
+  crl [focus-table-get-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (TABLE.GET(X-4) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) TABLE.GET(X-4))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
   rl [focus-table-size] : identifyFocus(Z ; (VAL* (TABLE.SIZE(X-4) INSTR_1*))) => { VAL* | (Z ; TABLE.SIZE(X-4)) | INSTR_1* } .
 
-  rl [focus-table-fill-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VAL (CONST(AT, # N-3) (TABLE.FILL(X-4) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (VAL (CONST(AT, # N-3) TABLE.FILL(X-4))))) | INSTR_1* } .
+  crl [focus-table-fill-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VAL (CONST(AT, # N-3) (TABLE.FILL(X-4) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (VAL (CONST(AT, # N-3) TABLE.FILL(X-4))))) | INSTR_1* }
+    if typecheck(AT, addrtype)
+      /\ typecheck(VAL, val) .
 
-  rl [focus-table-copy-oob] : identifyFocus(Z ; (VAL* (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) (TABLE.COPY(X_1-2, X_2-3) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) TABLE.COPY(X_1-2, X_2-3))))) | INSTR_1* } .
+  crl [focus-table-copy-oob] : identifyFocus(Z ; (VAL* (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) (TABLE.COPY(X_1-2, X_2-3) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) TABLE.COPY(X_1-2, X_2-3))))) | INSTR_1* }
+    if typecheck(AT_1, addrtype)
+      /\ typecheck(AT_2, addrtype)
+      /\ typecheck(AT', addrtype) .
 
-  rl [focus-table-init-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) (TABLE.INIT(X-4, Y) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) TABLE.INIT(X-4, Y))))) | INSTR_1* } .
+  crl [focus-table-init-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) (TABLE.INIT(X-4, Y) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) TABLE.INIT(X-4, Y))))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-load-num-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (LOAD(NT, nil, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) LOAD(NT, nil, X-4, AO))) | INSTR_1* } .
+  crl [focus-load-num-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (LOAD(NT, nil, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) LOAD(NT, nil, X-4, AO))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-load-pack-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (LOAD(INN, spectec-_-_(N-3, SX) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, X-4, AO))) | INSTR_1* } .
+  crl [focus-load-pack-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (LOAD(INN, spectec-_-_(N-3, SX) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, X-4, AO))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-vload-num-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, nil, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, nil, X-4, AO))) | INSTR_1* } .
+  crl [focus-vload-num-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, nil, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, nil, X-4, AO))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-vload-pack-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, SHAPE_X_-_(K-2, M-2, SX) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, SHAPE_X_-_(K-2, M-2, SX) ?, X-4, AO))) | INSTR_1* } .
+  crl [focus-vload-pack-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, SHAPE_X_-_(K-2, M-2, SX) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, SHAPE_X_-_(K-2, M-2, SX) ?, X-4, AO))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-vload-splat-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, SPLAT(N-2) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, SPLAT(N-2) ?, X-4, AO))) | INSTR_1* } .
+  crl [focus-vload-splat-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, SPLAT(N-2) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, SPLAT(N-2) ?, X-4, AO))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-vload-zero-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, spectec-ZERO(N-2) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, spectec-ZERO(N-2) ?, X-4, AO))) | INSTR_1* } .
+  crl [focus-vload-zero-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VLOAD(V128, spectec-ZERO(N-2) ?, X-4, AO) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # I) VLOAD(V128, spectec-ZERO(N-2) ?, X-4, AO))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-vload-lane-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VCONST(V128, C_1-2) (VLOAD-LANE(V128, N-2, X-4, AO, J) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (VCONST(V128, C_1-2) VLOAD-LANE(V128, N-2, X-4, AO, J)))) | INSTR_1* } .
+  crl [focus-vload-lane-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VCONST(V128, C_1-2) (VLOAD-LANE(V128, N-2, X-4, AO, J) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (VCONST(V128, C_1-2) VLOAD-LANE(V128, N-2, X-4, AO, J)))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
   rl [focus-memory-size] : identifyFocus(Z ; (VAL* (MEMORY.SIZE(X-4) INSTR_1*))) => { VAL* | (Z ; MEMORY.SIZE(X-4)) | INSTR_1* } .
 
-  rl [focus-memory-fill-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VAL (CONST(AT, # N-3) (MEMORY.FILL(X-4) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (VAL (CONST(AT, # N-3) MEMORY.FILL(X-4))))) | INSTR_1* } .
+  crl [focus-memory-fill-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VAL (CONST(AT, # N-3) (MEMORY.FILL(X-4) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (VAL (CONST(AT, # N-3) MEMORY.FILL(X-4))))) | INSTR_1* }
+    if typecheck(AT, addrtype)
+      /\ typecheck(VAL, val) .
 
-  rl [focus-memory-copy-oob] : identifyFocus(Z ; (VAL* (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) (MEMORY.COPY(X_1-2, X_2-3) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) MEMORY.COPY(X_1-2, X_2-3))))) | INSTR_1* } .
+  crl [focus-memory-copy-oob] : identifyFocus(Z ; (VAL* (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) (MEMORY.COPY(X_1-2, X_2-3) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) MEMORY.COPY(X_1-2, X_2-3))))) | INSTR_1* }
+    if typecheck(AT_1, addrtype)
+      /\ typecheck(AT_2, addrtype)
+      /\ typecheck(AT', addrtype) .
 
-  rl [focus-memory-init-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) (MEMORY.INIT(X-4, Y) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) MEMORY.INIT(X-4, Y))))) | INSTR_1* } .
+  crl [focus-memory-init-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) (MEMORY.INIT(X-4, Y) INSTR_1*)))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) MEMORY.INIT(X-4, Y))))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
   rl [focus-ref-null] : identifyFocus(Z ; (VAL* (REF.NULL(HT) INSTR_1*))) => { VAL* | (Z ; REF.NULL(HT)) | INSTR_1* } .
 
   rl [focus-ref-func] : identifyFocus(Z ; (VAL* (REF.FUNC(X-4) INSTR_1*))) => { VAL* | (Z ; REF.FUNC(X-4)) | INSTR_1* } .
 
-  rl [focus-ref-test-true] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (REF.TEST(RT) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 REF.TEST(RT))) | INSTR_1* } .
+  crl [focus-ref-test-true] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (REF.TEST(RT) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 REF.TEST(RT))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
-  rl [focus-ref-cast-succeed] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (REF.CAST(RT) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 REF.CAST(RT))) | INSTR_1* } .
+  crl [focus-ref-cast-succeed] : identifyFocus((S-2 ; F) ; (VAL* (REF-2 (REF.CAST(RT) INSTR_1*)))) => { VAL* | ((S-2 ; F) ; (REF-2 REF.CAST(RT))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
   rl [focus-struct-new-default] : identifyFocus(Z ; (VAL* (STRUCT.NEW-DEFAULT(X-4) INSTR_1*))) => { VAL* | (Z ; STRUCT.NEW-DEFAULT(X-4)) | INSTR_1* } .
 
-  rl [focus-struct-get-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (STRUCT.GET(SX?, X-4, I) INSTR_1*)))) => { VAL* | (Z ; ((REF.NULL-ADDR) STRUCT.GET(SX?, X-4, I))) | INSTR_1* } .
+  crl [focus-struct-get-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (STRUCT.GET(SX?, X-4, I) INSTR_1*)))) => { VAL* | (Z ; ((REF.NULL-ADDR) STRUCT.GET(SX?, X-4, I))) | INSTR_1* }
+    if size(SX?) <= 1 .
 
-  rl [focus-struct-get-struct] : identifyFocus(Z ; (VAL* (REF.STRUCT-ADDR(A) (STRUCT.GET(SX?, X-4, I) INSTR_1*)))) => { VAL* | (Z ; (REF.STRUCT-ADDR(A) STRUCT.GET(SX?, X-4, I))) | INSTR_1* } .
+  crl [focus-struct-get-struct] : identifyFocus(Z ; (VAL* (REF.STRUCT-ADDR(A) (STRUCT.GET(SX?, X-4, I) INSTR_1*)))) => { VAL* | (Z ; (REF.STRUCT-ADDR(A) STRUCT.GET(SX?, X-4, I))) | INSTR_1* }
+    if size(SX?) <= 1 .
 
   rl [focus-array-new-default] : identifyFocus(Z ; (VAL* (CONST(I32, # N-3) (ARRAY.NEW-DEFAULT(X-4) INSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # N-3) ARRAY.NEW-DEFAULT(X-4))) | INSTR_1* } .
 
@@ -7826,21 +7885,27 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-array-new-data-oob] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (CONST(I32, # N-3) (ARRAY.NEW-DATA(X-4, Y) INSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (CONST(I32, # N-3) ARRAY.NEW-DATA(X-4, Y)))) | INSTR_1* } .
 
-  rl [focus-array-get-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I) (ARRAY.GET(SX?, X-4) INSTR_1*))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I) ARRAY.GET(SX?, X-4)))) | INSTR_1* } .
+  crl [focus-array-get-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I) (ARRAY.GET(SX?, X-4) INSTR_1*))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I) ARRAY.GET(SX?, X-4)))) | INSTR_1* }
+    if size(SX?) <= 1 .
 
-  rl [focus-array-get-oob] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) (ARRAY.GET(SX?, X-4) INSTR_1*))))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) ARRAY.GET(SX?, X-4)))) | INSTR_1* } .
+  crl [focus-array-get-oob] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) (ARRAY.GET(SX?, X-4) INSTR_1*))))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) ARRAY.GET(SX?, X-4)))) | INSTR_1* }
+    if size(SX?) <= 1 .
 
   rl [focus-array-len-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) ((ARRAY.LEN) INSTR_1*)))) => { VAL* | (Z ; ((REF.NULL-ADDR) (ARRAY.LEN))) | INSTR_1* } .
 
   rl [focus-array-len-array] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A) ((ARRAY.LEN) INSTR_1*)))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A) (ARRAY.LEN))) | INSTR_1* } .
 
-  rl [focus-array-fill-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I) (VAL (CONST(I32, # N-3) (ARRAY.FILL(X-4) INSTR_1*))))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I) (VAL (CONST(I32, # N-3) ARRAY.FILL(X-4)))))) | INSTR_1* } .
+  crl [focus-array-fill-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I) (VAL (CONST(I32, # N-3) (ARRAY.FILL(X-4) INSTR_1*))))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I) (VAL (CONST(I32, # N-3) ARRAY.FILL(X-4)))))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-array-fill-oob] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (CONST(I32, # N-3) (ARRAY.FILL(X-4) INSTR_1*))))))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (CONST(I32, # N-3) ARRAY.FILL(X-4)))))) | INSTR_1* } .
+  crl [focus-array-fill-oob] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (CONST(I32, # N-3) (ARRAY.FILL(X-4) INSTR_1*))))))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (CONST(I32, # N-3) ARRAY.FILL(X-4)))))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-array-copy-null1] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I_1) (REF-2 (CONST(I32, # I_2) (CONST(I32, # N-3) (ARRAY.COPY(X_1-2, X_2-3) INSTR_1*)))))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I_1) (REF-2 (CONST(I32, # I_2) (CONST(I32, # N-3) ARRAY.COPY(X_1-2, X_2-3))))))) | INSTR_1* } .
+  crl [focus-array-copy-null1] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I_1) (REF-2 (CONST(I32, # I_2) (CONST(I32, # N-3) (ARRAY.COPY(X_1-2, X_2-3) INSTR_1*)))))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I_1) (REF-2 (CONST(I32, # I_2) (CONST(I32, # N-3) ARRAY.COPY(X_1-2, X_2-3))))))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
-  rl [focus-array-copy-null2] : identifyFocus(Z ; (VAL* (REF-2 (CONST(I32, # I_1) ((REF.NULL-ADDR) (CONST(I32, # I_2) (CONST(I32, # N-3) (ARRAY.COPY(X_1-2, X_2-3) INSTR_1*)))))))) => { VAL* | (Z ; (REF-2 (CONST(I32, # I_1) ((REF.NULL-ADDR) (CONST(I32, # I_2) (CONST(I32, # N-3) ARRAY.COPY(X_1-2, X_2-3))))))) | INSTR_1* } .
+  crl [focus-array-copy-null2] : identifyFocus(Z ; (VAL* (REF-2 (CONST(I32, # I_1) ((REF.NULL-ADDR) (CONST(I32, # I_2) (CONST(I32, # N-3) (ARRAY.COPY(X_1-2, X_2-3) INSTR_1*)))))))) => { VAL* | (Z ; (REF-2 (CONST(I32, # I_1) ((REF.NULL-ADDR) (CONST(I32, # I_2) (CONST(I32, # N-3) ARRAY.COPY(X_1-2, X_2-3))))))) | INSTR_1* }
+    if typecheck(REF-2, ref) .
 
   rl [focus-array-copy-oob1] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A_1) (CONST(I32, # I_1) (REF.ARRAY-ADDR(A_2) (CONST(I32, # I_2) (CONST(I32, # N-3) (ARRAY.COPY(X_1-2, X_2-3) INSTR_1*)))))))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A_1) (CONST(I32, # I_1) (REF.ARRAY-ADDR(A_2) (CONST(I32, # I_2) (CONST(I32, # N-3) ARRAY.COPY(X_1-2, X_2-3))))))) | INSTR_1* } .
 
@@ -7860,45 +7925,78 @@ mod SPEC2MAUDE-GENERATED is
 
   rl [focus-call-ref-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CALL-REF(YY-2) INSTR_1*)))) => { VAL* | (Z ; ((REF.NULL-ADDR) CALL-REF(YY-2))) | INSTR_1* } .
 
-  rl [focus-call-ref-func] : identifyFocus(Z ; (VAL*-1 (VAL* (REF.FUNC-ADDR(A) (CALL-REF(YY-2) INSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (REF.FUNC-ADDR(A) CALL-REF(YY-2)))) | INSTR_1* } .
+  crl [focus-call-ref-func] : identifyFocus(Z ; (VAL*-1 (VAL* (REF.FUNC-ADDR(A) (CALL-REF(YY-2) INSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (REF.FUNC-ADDR(A) CALL-REF(YY-2)))) | INSTR_1* }
+    if N-3 := size(VAL*)
+      /\ FI := map-read(spectec-s(Z) . 'FUNCS, A)
+      /\ FUNC T_1* -> T_2* := Expand(FI . 'TYPE)
+      /\ N-3 = size(T_1*)
+      /\ M-3 := size(T_2*) .
 
-  rl [focus-call-ref-hostfunc-res] : identifyFocus((S-2 ; F) ; (VAL*-1 (VAL* (REF.FUNC-ADDR(A) (CALL-REF(YY-2) INSTR_1*))))) => { VAL*-1 | ((S-2 ; F) ; (VAL* (REF.FUNC-ADDR(A) CALL-REF(YY-2)))) | INSTR_1* } .
+  crl [focus-call-ref-hostfunc-res] : identifyFocus((S-2 ; F) ; (VAL*-1 (VAL* (REF.FUNC-ADDR(A) (CALL-REF(YY-2) INSTR_1*))))) => { VAL*-1 | ((S-2 ; F) ; (VAL* (REF.FUNC-ADDR(A) CALL-REF(YY-2)))) | INSTR_1* }
+    if N-3 := size(VAL*)
+      /\ FI := map-read(S-2 . 'FUNCS, A)
+      /\ FUNC T_1* -> T_2* := Expand(FI . 'TYPE)
+      /\ N-3 = size(T_1*)
+      /\ M-3 := size(T_2*) .
 
-  rl [focus-throw] : identifyFocus(Z ; (VAL*-1 (VAL* (THROW(X-4) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* THROW(X-4))) | INSTR_1* } .
+  crl [focus-throw] : identifyFocus(Z ; (VAL*-1 (VAL* (THROW(X-4) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* THROW(X-4))) | INSTR_1* }
+    if N-3 := size(VAL*)
+      /\ FUNC T* -> nil := Expand(as-deftype(spectec-tag(Z, X-4) . 'TYPE))
+      /\ N-3 = size(T*) .
 
-  rl [focus-local-set] : identifyFocus(Z ; (VAL* (VAL (LOCAL.SET(X-4) INSTR_1*)))) => { VAL* | (Z ; (VAL LOCAL.SET(X-4))) | INSTR_1* } .
+  crl [focus-local-set] : identifyFocus(Z ; (VAL* (VAL (LOCAL.SET(X-4) INSTR_1*)))) => { VAL* | (Z ; (VAL LOCAL.SET(X-4))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-global-set] : identifyFocus(Z ; (VAL* (VAL (GLOBAL.SET(X-4) INSTR_1*)))) => { VAL* | (Z ; (VAL GLOBAL.SET(X-4))) | INSTR_1* } .
+  crl [focus-global-set] : identifyFocus(Z ; (VAL* (VAL (GLOBAL.SET(X-4) INSTR_1*)))) => { VAL* | (Z ; (VAL GLOBAL.SET(X-4))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-table-set-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (REF-2 (TABLE.SET(X-4) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (REF-2 TABLE.SET(X-4)))) | INSTR_1* } .
+  crl [focus-table-set-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (REF-2 (TABLE.SET(X-4) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (REF-2 TABLE.SET(X-4)))) | INSTR_1* }
+    if typecheck(AT, addrtype)
+      /\ typecheck(REF-2, ref) .
 
-  rl [focus-table-grow-succeed] : identifyFocus(Z ; (VAL* (REF-2 (CONST(AT, # N-3) (TABLE.GROW(X-4) INSTR_1*))))) => { VAL* | (Z ; (REF-2 (CONST(AT, # N-3) TABLE.GROW(X-4)))) | INSTR_1* } .
+  crl [focus-table-grow-succeed] : identifyFocus(Z ; (VAL* (REF-2 (CONST(AT, # N-3) (TABLE.GROW(X-4) INSTR_1*))))) => { VAL* | (Z ; (REF-2 (CONST(AT, # N-3) TABLE.GROW(X-4)))) | INSTR_1* }
+    if typecheck(REF-2, ref)
+      /\ typecheck(AT, addrtype) .
 
   rl [focus-elem-drop] : identifyFocus(Z ; (VAL* (ELEM.DROP(X-4) INSTR_1*))) => { VAL* | (Z ; ELEM.DROP(X-4)) | INSTR_1* } .
 
-  rl [focus-store-num-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(NT, C-2) (STORE(NT, nil, X-4, AO) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(NT, C-2) STORE(NT, nil, X-4, AO)))) | INSTR_1* } .
+  crl [focus-store-num-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(NT, C-2) (STORE(NT, nil, X-4, AO) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(NT, C-2) STORE(NT, nil, X-4, AO)))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-store-pack-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(INN, # C-3) (STORE(INN, (# N-3) ?, X-4, AO) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, X-4, AO)))) | INSTR_1* } .
+  crl [focus-store-pack-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (CONST(INN, # C-3) (STORE(INN, (# N-3) ?, X-4, AO) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, X-4, AO)))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-vstore-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VCONST(V128, C-3) (VSTORE(V128, X-4, AO) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE(V128, X-4, AO)))) | INSTR_1* } .
+  crl [focus-vstore-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VCONST(V128, C-3) (VSTORE(V128, X-4, AO) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE(V128, X-4, AO)))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-vstore-lane-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VCONST(V128, C-3) (VSTORE-LANE(V128, N-2, X-4, AO, J) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE-LANE(V128, N-2, X-4, AO, J)))) | INSTR_1* } .
+  crl [focus-vstore-lane-oob] : identifyFocus(Z ; (VAL* (CONST(AT, # I) (VCONST(V128, C-3) (VSTORE-LANE(V128, N-2, X-4, AO, J) INSTR_1*))))) => { VAL* | (Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE-LANE(V128, N-2, X-4, AO, J)))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
-  rl [focus-memory-grow-succeed] : identifyFocus(Z ; (VAL* (CONST(AT, # N-3) (MEMORY.GROW(X-4) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # N-3) MEMORY.GROW(X-4))) | INSTR_1* } .
+  crl [focus-memory-grow-succeed] : identifyFocus(Z ; (VAL* (CONST(AT, # N-3) (MEMORY.GROW(X-4) INSTR_1*)))) => { VAL* | (Z ; (CONST(AT, # N-3) MEMORY.GROW(X-4))) | INSTR_1* }
+    if typecheck(AT, addrtype) .
 
   rl [focus-data-drop] : identifyFocus(Z ; (VAL* (DATA.DROP(X-4) INSTR_1*))) => { VAL* | (Z ; DATA.DROP(X-4)) | INSTR_1* } .
 
-  rl [focus-struct-new] : identifyFocus(Z ; (VAL*-1 (VAL* (STRUCT.NEW(X-4) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* STRUCT.NEW(X-4))) | INSTR_1* } .
+  crl [focus-struct-new] : identifyFocus(Z ; (VAL*-1 (VAL* (STRUCT.NEW(X-4) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* STRUCT.NEW(X-4))) | INSTR_1* }
+    if N-3 := size(VAL*)
+      /\ REL-OUTPUT1 := Expand(spectec-type(Z, X-4))
+      /\ spectec-STRUCT(CASE-PART1) := REL-OUTPUT1
+      /\ tuple(seq(MUT?*) seq(ZT*)) := unzip-Step-struct-new(N-3, CASE-PART1) .
 
-  rl [focus-struct-set-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (VAL (STRUCT.SET(X-4, I) INSTR_1*))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (VAL STRUCT.SET(X-4, I)))) | INSTR_1* } .
+  crl [focus-struct-set-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (VAL (STRUCT.SET(X-4, I) INSTR_1*))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (VAL STRUCT.SET(X-4, I)))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-struct-set-struct] : identifyFocus(Z ; (VAL* (REF.STRUCT-ADDR(A) (VAL (STRUCT.SET(X-4, I) INSTR_1*))))) => { VAL* | (Z ; (REF.STRUCT-ADDR(A) (VAL STRUCT.SET(X-4, I)))) | INSTR_1* } .
+  crl [focus-struct-set-struct] : identifyFocus(Z ; (VAL* (REF.STRUCT-ADDR(A) (VAL (STRUCT.SET(X-4, I) INSTR_1*))))) => { VAL* | (Z ; (REF.STRUCT-ADDR(A) (VAL STRUCT.SET(X-4, I)))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-array-new-fixed] : identifyFocus(Z ; (VAL*-1 (VAL* (ARRAY.NEW-FIXED(X-4, N-3) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* ARRAY.NEW-FIXED(X-4, N-3))) | INSTR_1* } .
+  crl [focus-array-new-fixed] : identifyFocus(Z ; (VAL*-1 (VAL* (ARRAY.NEW-FIXED(X-4, N-3) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* ARRAY.NEW-FIXED(X-4, N-3))) | INSTR_1* }
+    if size(VAL*) = N-3 .
 
-  rl [focus-array-set-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I) (VAL (ARRAY.SET(X-4) INSTR_1*)))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I) (VAL ARRAY.SET(X-4))))) | INSTR_1* } .
+  crl [focus-array-set-null] : identifyFocus(Z ; (VAL* ((REF.NULL-ADDR) (CONST(I32, # I) (VAL (ARRAY.SET(X-4) INSTR_1*)))))) => { VAL* | (Z ; ((REF.NULL-ADDR) (CONST(I32, # I) (VAL ARRAY.SET(X-4))))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
-  rl [focus-array-set-oob] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (ARRAY.SET(X-4) INSTR_1*)))))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL ARRAY.SET(X-4))))) | INSTR_1* } .
+  crl [focus-array-set-oob] : identifyFocus(Z ; (VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (ARRAY.SET(X-4) INSTR_1*)))))) => { VAL* | (Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL ARRAY.SET(X-4))))) | INSTR_1* }
+    if typecheck(VAL, val) .
 
   eq step-ctxt-instrs-filter(VAL+ (INSTR+ INSTR_1*)) = true .
 

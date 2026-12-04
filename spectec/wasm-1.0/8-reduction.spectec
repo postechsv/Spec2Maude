@@ -131,6 +131,7 @@ rule Step_read/call_addr:
   -- if $funcinst(z)[a] = {TYPE (t_1^k -> t_2^n), MODULE mm, CODE func}
   -- if func = FUNC x (LOCAL t)* instr*
   -- if f = {LOCALS val^k ($default_(t))*, MODULE mm}
+  hint(identifyFocus "1")
 
 
 rule Step_pure/frame-vals:

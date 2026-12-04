@@ -276,10 +276,9 @@ let call_input index relation call at =
       end
   | Var _ | Const _ -> unsupported at "execution premise is not a relation call"
 
-(* The focus pattern of a rule is its conclusion input, without conditions:
-   the rule checks its guards and premises when the focus executes as a
-   request of its relation. *)
-let input_call index (source : Hintd.relation) rule =
+(* The conclusion input of a rule as a call of its relation, with the
+   conditions of its input patterns and the bound variables. *)
+let input_parts index (source : Hintd.relation) rule =
   let RuleD (_, _, mixop, head, _) = rule.it in
   let inputs =
     match execution_policy index source.id with
@@ -288,10 +287,29 @@ let input_call index (source : Hintd.relation) rule =
     | _ -> unsupported rule.at "focus source must be an execution relation"
   in
   let index = Term.with_relation_types index source.id source.params inputs in
-  let terms, _, _, _ =
+  let terms, conditions, bound, _ =
     Reld.translate_inputs ~defer:false index source.params inputs
   in
-  relation_call index source terms
+  index, relation_call index source terms, conditions, bound
+
+let input_call index source rule =
+  let _, call, _, _ = input_parts index source rule in
+  call
+
+(* The focus pattern of a rule is its conclusion input with the conditions of
+   its input patterns and the premises that its hint(identifyFocus) selects,
+   in source order. Each is a condition of the rule, so it holds wherever the
+   rule applies; the rule checks all its premises when the focus executes as
+   a request of its relation. *)
+let focus_call index (pattern : Hintd.focus_pattern) =
+  let index, call, conditions, bound =
+    input_parts index pattern.source pattern.rule
+  in
+  let selected =
+    Prem.translate_all index ~bound:(Il.Free.Set.elements bound)
+      ~bind_membership:true ~collect_outputs:true pattern.premises
+  in
+  call, conditions @ selected.conditions
 
 let lift_bridge cache index (call, conditions) (bridge : Hintd.bridge) =
   let lowered =
@@ -359,7 +377,7 @@ let lift_bridge cache index (call, conditions) (bridge : Hintd.bridge) =
 let outer_call cache index (pattern : Hintd.focus_pattern) =
   List.fold_left
     (lift_bridge cache index)
-    (input_call index pattern.source pattern.rule, [])
+    (focus_call index pattern)
     (List.rev pattern.bridges)
 
 (* The input of a call of the context's relation. *)

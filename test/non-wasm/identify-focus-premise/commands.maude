@@ -1,0 +1,3 @@
+search in SPEC2MAUDE-GENERATED : Step(1 ; ONE TWO POP) =>! X:Step-Request .
+search in SPEC2MAUDE-GENERATED : Step(2 ; ONE TWO POP TWO) =>! X:Step-Request .
+search in SPEC2MAUDE-GENERATED : Step(3 ; ONE TWO POP) =>! X:Step-Request .

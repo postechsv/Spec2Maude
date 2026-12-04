@@ -84,10 +84,12 @@ def $blocktype_(z, _RESULT t?) = eps -> t?
 rule Step_read/block:
   z; val^m (BLOCK bt instr*)  ~>  (LABEL_ n `{eps} val^m instr*)
   -- if $blocktype_(z, bt) = t_1^m -> t_2^n
+  hint(identifyFocus "1")
 
 rule Step_read/loop:
   z; val^m (LOOP bt instr*)  ~>  (LABEL_ m `{LOOP bt instr*} val^m instr*)
   -- if $blocktype_(z, bt) = t_1^m -> t_2^n
+  hint(identifyFocus "1")
 
 rule Step_pure/if-true:
   (CONST I32 c) (IF bt instr_1* ELSE instr_2*)  ~>  (BLOCK bt instr_1*)
@@ -187,6 +189,7 @@ rule Step/call_ref-func:
   -- Expand: fi.TYPE ~~ FUNC t_1^n -> t_2^m
   -- if fi.CODE = FUNC x (LOCAL t)* (instr*)
   -- if f = {LOCALS val^n ($default_(t))*, MODULE fi.MODULE}
+  hint(identifyFocus "1 2")
 
 rule Step/call_ref-hostfunc-res:
   s; f; val^n (REF.FUNC_ADDR a) (CALL_REF yy)  ~>  s'; f; $lift_result(result)
@@ -195,6 +198,7 @@ rule Step/call_ref-hostfunc-res:
   -- Expand: fi.TYPE ~~ FUNC t_1^n -> t_2^m
   -- if fi.CODE = _HOSTFUNC hf
   -- if RES s' result <- $hostcall(_HOSTFUNC hf, s, val^n)
+  hint(identifyFocus "1 2")
 
 rule Step/call_ref-hostfunc-div:
   s; f; val^n (REF.FUNC_ADDR a) (CALL_REF yy)  ~>  s; f; val^n (REF.FUNC_ADDR a) (CALL_REF yy)
@@ -203,6 +207,7 @@ rule Step/call_ref-hostfunc-div:
   -- Expand: fi.TYPE ~~ FUNC t_1^n -> t_2^m
   -- if fi.CODE = _HOSTFUNC hf
   -- if BOT <- $hostcall(_HOSTFUNC hf, s, val^n)
+  hint(identifyFocus "1 2")
 
 rule Step_read/return_call:
   z; (RETURN_CALL x)  ~>  (REF.FUNC_ADDR a) (RETURN_CALL_REF $s(z).FUNCS[a].TYPE)
@@ -251,6 +256,7 @@ rule Step/throw:
   -- Expand: $as_deftype($tag(z, x).TYPE) ~~ FUNC t^n -> eps
   -- if a = |$s(z).EXNS|
   -- if exn = {TAG $f(z).MODULE.TAGS[x], FIELDS val^n}
+  hint(identifyFocus "1")
 
 rule Step_read/throw_ref-null:
   z; (REF.NULL_ADDR) THROW_REF  ~>  TRAP
@@ -296,6 +302,7 @@ rule Step_read/try_table:
   z; val^m (TRY_TABLE bt catch* instr*)  ~>  (HANDLER_ n `{catch*} (LABEL_ n `{eps} val^m instr*))
   ----
   -- if $blocktype_(z, bt) = t_1^m -> t_2^n
+  hint(identifyFocus "1")
 
 
 rule Step_pure/handler-vals:
@@ -716,6 +723,7 @@ rule Step/struct.new:
   -- Expand: $type(z, x) ~~ STRUCT (mut? zt)^n
   -- if a = |$s(z).STRUCTS|
   -- if si = {TYPE $type(z, x), FIELDS ($packfield_(zt, val))^n}
+  hint(identifyFocus "1")
 
 rule Step_read/struct.new_default:
   z; (STRUCT.NEW_DEFAULT x)  ~>  val* (STRUCT.NEW x)

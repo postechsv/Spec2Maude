@@ -1,0 +1,20 @@
+;; hint(identifyFocus "1") copies premise 1 into the focus rule of Step/pop:
+;; identifyFocus splits val^n POP only where n = z, so no heating takes a
+;; split that Step/pop then rejects.
+
+syntax instr hint(maude_sort) = ONE | TWO | POP | MARK
+syntax val hint(maude_sort) hint(maude_subsort "instr") = ONE | TWO
+syntax config = nat; instr*
+
+relation Step: config ~> config
+
+rule Step/pop:
+  z; val^n POP ~> z; MARK
+  -- if n = z
+  hint(identifyFocus "1")
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool "val* instr* instr_1*")

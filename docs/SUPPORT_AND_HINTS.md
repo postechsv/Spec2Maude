@@ -76,6 +76,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `maude_trans "C" ...` | `maude_check` relation의 이행 규칙 | 가운데 항을 나열한 생성자들에서만 찾는다. | [코드] |
 | `k_heatcool` | 실행 premise(`~>`, `~>*`)가 있는 규칙 | heating(rule)과 cooling(등식)으로 번역한다. 실행 premise가 있는 규칙에는 반드시 붙인다. | [실행] |
 | `k_heatcool "v_1 ... v_k"` | 위와 같음 | 추가로 이 규칙을 sequence context로 본다. `v_1 ... v_k`는 결론 입력 sequence에서 하나의 변수로 묶어 매칭할 연속된 변수들(그룹)이고, 그중 정확히 하나(hole)가 실행 premise의 입력 sequence여야 한다. 그룹 밖 부분은 heating 패턴에 그대로 남는다. `-- if x =/= eps` (`/\`, `\/`) premise는 heating rule의 조건으로 남고, hint 없이 `identifyFocus` 앞의 filter equation들도 만든다 (`val* =/= eps \/ instr_1* =/= eps`: `filter(VAL+ INSTR+ INSTR_1*)`, `filter(VAL* INSTR+ INSTR_1+)`). relation에 `identifyFocus` 규칙이 생긴다 (6절). | [실행] |
+| `identifyFocus "i_1 ... i_k"` | sequence context relation의 규칙 (bridge로 패턴이 되는 규칙 포함) | 이 규칙에서 만든 `identifyFocus` 규칙에 source premise `i_1 < ... < i_k`번(1부터)을 조건으로 넣는다. `val^n`의 `n`처럼 focus 길이를 정하는 premise에 쓴다. 실행 premise, `otherwise`, 반복 premise, 없는 번호, `identifyFocus` 규칙이 안 생기는 규칙은 Unsupported. | [실행] |
 
 ## 5. 지원 범위: 거부되는 모양
 
@@ -111,7 +112,7 @@ rule R/ctxt:
 에 대해 번역기는 "sequence 안에서 `R`이 실행할 수 있는 부분"을 찾는 `identifyFocus` 규칙을 만든다.
 
 - **패턴은 규칙마다 하나다.** `R`의 다른 규칙 각각에 대해, 그 규칙의 결론 입력 모양을 sequence 안 어디서든 찾는 rule을 만든다. `identifyFocus(C[l p r]) => {l | C[p] | r}`.
-- **조건은 붙이지 않는다.** 패턴은 결론 입력의 모양만 본다. 규칙의 조건은 focus가 실제로 실행될 때 그 규칙이 검사한다. 그래서 `identifyFocus`는 실행할 수 없는 자리도 후보로 낼 수 있고, 그 후보는 실행 단계에서 버려진다 (3절의 "한 step씩 감싼다" 가정). **[실행: Wasm 3.0 테스트 16개와 fib에서 결과가 수정 전과 같음]**
+- **조건은 두 가지만 붙인다.** (1) 결론 입력 패턴 자체의 조건 (`typecheck(VAL, val)`, 다른 곳에서 정해진 `n`에 대한 `size(VAL*) = N`). (2) 그 규칙에 `hint(identifyFocus "i ...")`가 있으면 그 번호의 premise들 (예: `Step_read/block`의 `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`이 `val^m`의 `m`을 정한다). 둘 다 그 규칙이 적용될 때 항상 참인 조건이다. 나머지 조건은 focus가 실제로 실행될 때 그 규칙이 검사한다. 힌트가 없으면 `val^n`이 아무 길이로나 잘려 실행할 수 없는 자리도 후보로 나오고, 그 후보는 실행 단계에서 버려진다 (3절의 "한 step씩 감싼다" 가정). **[실행]**
 - **bridge.** premise가 다른 실행 relation 하나뿐인 규칙(예: `Step/pure: z; instr* ~> z; instr'*  -- Step_pure: instr* ~> instr'*`)은 결론 입력에 모양이 없다. 이 규칙은 "premise의 relation이 실행되면 이 relation도 실행된다"는 뜻이므로, premise의 relation의 규칙들로 패턴을 만든다. **[코드]**
 - **slot의 sort는 context 변수의 타입에서 온다.** 값과 명령어를 번역기가 구분하지 않는다. **[코드]**
 
