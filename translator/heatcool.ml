@@ -5,7 +5,8 @@
  * Every hinted rule  C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'
  * heats by a rule into a request of its first execution premise and resumes
  * the next premise, then the conclusion, by equations:
- *   rl  C => R_1(c_1) ~> hole_1 .               (R_1 has a sequence context)
+ *   crl C => R_1(c_1) ~> hole_1 if identifyFocus(c_1) => {l | f | r} .
+ *                                               (R_1 has a sequence context)
  *   crl C => R_1(c_1) ~> hole_1 if identifyFocus<Rule>(c_1) .   (otherwise)
  *   eq  c_1' ~> hole_1 = R_2(c_2) ~> hole_2 .   ...
  *   eq  c_k' ~> hole_k = C' .
@@ -257,8 +258,7 @@ let focus_target index (context : Hintd.context) slots config =
        variable_terms slots.left @ [config] @ variable_terms slots.right)
 
 (* identifyFocus finds a focus in [input], the sequence of the context rule. *)
-let focus_condition index (context : Hintd.context) input =
-  let slots = slots index context in
+let focus_condition index (context : Hintd.context) slots input =
   let _, rebuild = split_config index context.frame input context.rule.at in
   RewriteCond
     ( App (helper index context "identifyFocus", [input])
@@ -529,7 +529,7 @@ let context_transitions index (context : Hintd.context) =
         [EqCondition (EqCond (App (filter_name, [group]), Const "true"))]
   in
   (* The context rule's own variables are the slots: nothing to rename. *)
-  let identify = focus_condition index context (rebuild group) in
+  let identify = focus_condition index context slots (rebuild group) in
   let conditions =
     filter_conditions @ schedule_rule_conditions left (identify :: remaining)
   in
@@ -636,13 +636,17 @@ let identify_statements index (heated : Hintd.heatcool) target args =
         |> List.map (fun (ordinal, rule) -> equation ordinal rule)),
   [EqCondition (BoolCond (App (name, args)))]
 
-(* The start condition of the first execution premise. A relation with a
- * sequence context has none: the heating is a rule without a condition, and
- * the request finds its focus when it executes. Otherwise an
+(* The start condition of the first execution premise: its input has a focus,
+ * a part that some rule of the premise's relation can step. For a relation
+ * with a sequence context, identifyFocus finds one in the input's sequence,
+ * its slots renamed apart from the rule's variables [taken]. Otherwise an
  * identifyFocus<Rule> equation must match. *)
-let start_condition index (heated : Hintd.heatcool) target call =
+let start_condition index (heated : Hintd.heatcool) target call taken =
   match sequence_context index target, call with
-  | Some _, _ -> [], []
+  | Some context, _ ->
+      let input = call_input index target call heated.rule.at in
+      [], [focus_condition index context
+             (slots_apart taken (slots index context)) input]
   | None, App (_, args) -> identify_statements index heated target args
   | None, (Var _ | Const _) ->
       unsupported heated.rule.at "execution premise is not a relation call"
@@ -721,7 +725,14 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         let returned = App ("_~>_", [result; hole]) in
         let transition =
           if initial then
-            let statements, start = start_condition index heated target call in
+            let taken =
+              List.fold_left condition_variables
+                (term_variables (term_variables [] body.left) body.right)
+                body.conditions
+            in
+            let statements, start =
+              start_condition index heated target call taken
+            in
             statements
             @ [rule ~label:(label "heat") left suspended
                  (List.map (fun guard -> EqCondition guard) guards @ start)]

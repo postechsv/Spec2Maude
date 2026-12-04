@@ -546,10 +546,12 @@ eq  [r-cool] : c_k' ~> hole_k = C' .                                  --- coolin
   the conclusion output. Each hole keeps only the already bound variables that the result pattern, the remaining
   premises, and the conclusion need. General premises keep their order before and after each execution.
 - Labels are the lowercase rule name with `-heat`, `-next`, `-cool` (`step-ctxt-frame-heat`).
-- The heating has a start condition only when the relation of the first execution premise has no sequence context
-  (below). It prunes heating: the inner rules check all their premises when the request executes, so a heating whose
-  request cannot step only fails the enclosing condition and adds no state or successor. A heating into a relation with
-  a sequence context is a rule without a condition; its request finds its focus when it executes.
+- The heating has a start condition: the premise input has a focus, a part that some rule of the premise's relation
+  can step. It is necessary for the premise, so it prunes heating without losing a successor: the inner rules still
+  check all their premises when the request executes. For a relation without a sequence context it is an
+  `identifyFocus<Rule>` equation (below); for a relation with one it is
+  `identifyFocus(⟦ins'⟧) => {l | ⟦C[x]⟧ | r}` with the slots renamed apart from the rule's variables, so a context
+  rule does not heat a body that has nothing to step (`LABEL_ n {instr*} val*`).
 - Request sorts and return sorts are distinguished, and the hole argument of `_~>_` is `[frozen (2)]`.
 - ElsePr and IterPr in a hinted rule and rewrite-backed expressions are Unsupported with a diagnostic.
 

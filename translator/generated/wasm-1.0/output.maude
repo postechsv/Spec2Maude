@@ -853,7 +853,7 @@ mod SPEC2MAUDE-GENERATED is
 
   vars LEFT RIGHT : Record .
 
-  vars ADMININSTR* RESULT ADMININSTR_1* ADMININSTRS ADMININSTR'* ADMININSTR''* : AdmininstrList .
+  vars ADMININSTR* RESULT ADMININSTR_1* ADMININSTRS ADMININSTR'* ADMININSTR*-1 ADMININSTR''* : AdmininstrList .
 
   var VAL+ : NeValList .
 
@@ -2265,17 +2265,20 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [step-read-cool] : ADMININSTR'* ~> hole-Step-read(Z) = Z ; ADMININSTR'* .
 
-  rl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } ADMININSTR*)) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) .
+  crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } ADMININSTR*)) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
+    if identifyFocus(Z ; ADMININSTR*) => { VAL* | (Z ; ADMININSTR*-1) | ADMININSTR_1* } .
 
   eq [step-ctxt-label-cool] : (Z' ; ADMININSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } ADMININSTR'*) .
 
-  rl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } ADMININSTR*)) => Step((S-2 ; F') ; ADMININSTR*) ~> hole-Step-ctxt-frame(N-3, F) .
+  crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } ADMININSTR*)) => Step((S-2 ; F') ; ADMININSTR*) ~> hole-Step-ctxt-frame(N-3, F)
+    if identifyFocus((S-2 ; F') ; ADMININSTR*) => { VAL* | ((S-2 ; F') ; ADMININSTR*-1) | ADMININSTR_1* } .
 
   eq [step-ctxt-frame-cool] : ((S' ; F'') ; ADMININSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } ADMININSTR'*) .
 
   rl Steps(Z ; ADMININSTR*) => Z ; ADMININSTR* .
 
-  rl [steps-trans-heat] : Steps(Z ; ADMININSTR*) => Step(Z ; ADMININSTR*) ~> hole-Steps-trans-Step .
+  crl [steps-trans-heat] : Steps(Z ; ADMININSTR*) => Step(Z ; ADMININSTR*) ~> hole-Steps-trans-Step
+    if identifyFocus(Z ; ADMININSTR*) => { VAL* | (Z ; ADMININSTR*-1) | ADMININSTR_1* } .
 
   eq [steps-trans-next] : (Z' ; ADMININSTR'*) ~> hole-Steps-trans-Step = Steps(Z' ; ADMININSTR'*) ~> hole-Steps-trans-Steps .
 
