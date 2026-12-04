@@ -26,3 +26,6 @@ legacy/
 .claude/
 CLAUDE.md
 .mcp.json
+
+# 모델체킹 파일 임시로 제외
+modelchecking/
