@@ -24,3 +24,7 @@ root = "Tools.IlInventory"
 [[lean_exe]]
 name = "il-roundtrip"
 root = "Tools.IlRoundtrip"
+
+[[lean_exe]]
+name = "maude-roundtrip"
+root = "Tools.MaudeRoundtrip"

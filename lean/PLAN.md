@@ -84,3 +84,15 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   constructor 집계가 OCaml과 같고(112/116/127 키), decode→encode가 입력 JSON과 같음.
   음성 검사: 숫자 하나를 바꾼 JSON은 round-trip 실패. f의 번역기 판단 비교는
   `toFormal`이 필요해 4단계로 옮김 (MAP.md 7절 f 조사 결과).
+- 2026-12-09: 3단계. Maude 혼합 구문을 직접 파싱하지 않고, 모델 검사와 같은
+  `translator/backend/main*.maude`를 Maude 3.5.1로 load한 뒤 META-LEVEL
+  `upModule`/`upView` 결과를 읽는다 (`scripts/export-maude.sh`, Warning/Advisory 0).
+  `Maude/Meta.lean`(메타항 토큰/트리), `Maude/Ast.lean`(모듈 AST),
+  `Maude/Import.lean`(메타항 ↔ AST). `scripts/check-maude-import.sh`: 1.0/2.0/3.0의
+  모든 추가 모듈·view와 평탄화한 `WASM-BUILTINS`(20/21/21개)를 읽고 다시 출력한
+  토큰열이 Maude 출력과 같음. `SPEC2MAUDE-GENERATED`의 op/eq/rl 개수가
+  `translator/generated/**/output.maude` 텍스트의 줄 개수와 같음
+  (3.0: 1164/2002/377, 2.0: 698/1176/215, 1.0: 389/542/103). 음성 검사:
+  `__(ctor)`처럼 Maude가 쓰지 않는 형태는 DIFF, 모르는 문장 머리는 오류.
+  membership axiom과 문자열은 출력에 없음. view는 아직 구조화하지 않고 메타항으로 보관.
+
