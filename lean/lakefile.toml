@@ -16,3 +16,11 @@ rev = "v4.37.0-rc2"
 
 [[lean_lib]]
 name = "Spec2MaudeLean"
+
+[[lean_exe]]
+name = "il-inventory"
+root = "Tools.IlInventory"
+
+[[lean_exe]]
+name = "il-roundtrip"
+root = "Tools.IlRoundtrip"

@@ -78,3 +78,9 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   (`toFormal` 필요), formal `ELSE`는 무조건 참이라 rule의 otherwise 의미와 다름,
   `LetPr`/`TheE`/`TextE`/`List1`/`GramD`는 Wasm에서 사용 0. MAP.md 7절 e, f, h와
   8절은 사용자 검토 대기.
+- 2026-12-09: MAP.md 7절 e, f, h와 8절 확정.
+- 2026-12-09: 2단계. `bin/il2json.ml`(OCaml IL→JSON), `IL/Ast.lean`(ast.ml 1:1),
+  `IL/Json.lean`(임포터). `scripts/check-il-import.sh`: Wasm 1.0/2.0/3.0 모두
+  constructor 집계가 OCaml과 같고(112/116/127 키), decode→encode가 입력 JSON과 같음.
+  음성 검사: 숫자 하나를 바꾼 JSON은 round-trip 실패. f의 번역기 판단 비교는
+  `toFormal`이 필요해 4단계로 옮김 (MAP.md 7절 f 조사 결과).

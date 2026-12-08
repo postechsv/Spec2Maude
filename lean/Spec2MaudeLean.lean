@@ -1,3 +1,8 @@
+import Spec2MaudeLean.IL.Ast
+import Spec2MaudeLean.IL.Json
+import Spec2MaudeLean.IL.Inventory
+import Spec2MaudeLean.IL.JsonOut
+
 /-!
 # Spec2MaudeLean
 

@@ -4,6 +4,11 @@
  (libraries frontend util spec2maude_translate))
 
 (executable
+ (name il2json)
+ (modules il2json)
+ (libraries frontend il el util xl zarith))
+
+(executable
  (name wasm2maude)
  (modules wasm2maude)
  (libraries wasm_to_maude))

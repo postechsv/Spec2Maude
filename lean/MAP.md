@@ -1,6 +1,6 @@
 # MAP: SpecTec IL ↔ formal IL 의미 ↔ Spec2Maude 번역기
 
-1단계 결과물이다. 🔍 표시는 사용자 결정이 필요한 항목이다.
+1단계 결과물이다. 7절 e, f, h와 8절은 2026-12-09에 사용자가 확정했다 (✅).
 
 ## 1. 기준 자료 (고정)
 
@@ -125,12 +125,13 @@ formal 문법은 OCaml AST와 **같지 않다**. 아래 대응을 Lean 함수(`t
 | b | 치환이 capture를 못 피함 (README TODO) | 현재 `4-subst`에 `$refresh_*`와 `Fresh_id hint(builtin)`이 있음. `7a366e15` "Handle shadowing"(2026-06-04)은 `2-env/5-reduction/6-typing`을 고침 | TODO는 낡은 것으로 보임. `$refresh_*`를 그대로 옮기고 `Fresh_id`는 fresh 이름 가정 |
 | c | `Sub_typ`가 귀납적 (coinductive여야 함) | `6-typing:37` | 쓰여 있는 귀납 정의 그대로. 실제로 쓰이는 곳은 `Step_expmatch_plain/SUB`(`5-reduction:1237`)와 타이핑. 4단계에서 Wasm의 재귀 타입에 대해 부족한 유도가 있는지 확인 |
 | d | 매칭/전제가 치환 "추측"(비실행) | README, `MATCH-guess`, `Step_prems/REL` | 존재 양화 그대로. "Maude 매칭이 찾는 치환 = 존재하는 치환"이 증명 의무 |
-| e 🔍 | **`ELSE`**: formal은 `ELSE ~> IF true`(무조건 참) | `5-reduction:1431` | def는 clause를 순서대로 시도하므로 차이 없음. **rule은 다름**: formal대로면 otherwise 규칙이 앞 규칙이 적용될 때도 적용됨. `Language.md:1146`은 "the negation of all premises previously used for the same left-hand side"라고 정의하고, 번역기(`reld.ml` `direct_complement`)는 이 뜻을 따름 (`reld.ml:227` 주석: ElsePr로 시작하는 규칙은 앞 규칙이 적용되지 않을 때만 적용. 실행 relation은 맨 앞 ElsePr 하나만 지원). **제안: rule의 `ElsePr`는 `Language.md` 의미를 기준으로 하고, formal 파일과 다르다는 것을 명시** |
-| f 🔍 | `IterPr`의 변수 방향: AST `(x, e)` 목록에는 pull/push 구분이 없음 | `ast.ml:162`, formal `ITER prem iter exppull* exppush*` | 앞 전제/입력에서 이미 묶인 변수는 pull, 새로 생기는 변수는 push로 구분. `toFormal`에서 결정하고 대조표에 기록 |
+| e ✅ | **`ELSE`**: formal은 `ELSE ~> IF true`(무조건 참) | `5-reduction:1431` | def는 clause를 순서대로 시도하므로 차이 없음. **rule은 다름**: formal대로면 otherwise 규칙이 앞 규칙이 적용될 때도 적용됨. `Language.md:1146`은 "the negation of all premises previously used for the same left-hand side"라고 정의하고, 번역기(`reld.ml` `direct_complement`)는 이 뜻을 따름 (`reld.ml:227` 주석: ElsePr로 시작하는 규칙은 앞 규칙이 적용되지 않을 때만 적용. 실행 relation은 맨 앞 ElsePr 하나만 지원). **제안: rule의 `ElsePr`는 `Language.md` 의미를 기준으로 하고, formal 파일과 다르다는 것을 명시**. **확정**: rule의 otherwise = 앞 규칙들이 적용되지 않을 때만 |
+| f ✅ | `IterPr`의 변수 방향: AST `(x, e)` 목록에는 pull/push 구분이 없음 | `ast.ml:162`, formal `ITER prem iter exppull* exppush*` | **확정**: 이미 묶인 변수는 pull, 이 전제가 묶는 변수는 push. `toFormal`(4단계)에서 결정하고 번역기 판단과 기계 비교. 2단계 조사 결과는 아래 |
+| | f의 2단계 조사 | `prem.ml` `translate_prems`, `translate_barrier` | (1) 번역기는 전제를 엄격히 왼쪽부터 읽지 않는다. 변수가 아직 안 묶인 `IfPr`는 미뤄 두고 나중에 다시 시도한다(dataflow 순서). (2) 한 `IterPr`에서 안 묶인 generator는 최대 1개만 허용(출력). (3) formal `Step_prems/ctx`는 앞 전제의 치환을 **뒤 전제에만** 적용하고, `Step_prems/REL`은 rule 양화 변수를 추측(`Ok_subst s : q*`)하지만 `s`를 결론 `e'`에만 적용한다. 이 둘의 상호작용(전제가 묶는 변수 ↔ 추측한 변수)은 4단계에서 formal 규칙을 옮기며 정확히 정한다. (4) Wasm 3.0 relation rule의 `IterPr` generator 56개는 모두 소스가 `VarE`이고 모두 rule 양화 변수다 (`data/wasm-3.0.il.json`에서 집계) |
 | g | `ListN (e, None)`: formal `SUP`은 index 이름이 필수 | `1-syntax` `SUP id exp` | 쓰이지 않는 fresh 이름 |
-| h 🔍 | hint는 formal IL에 없음 | `1-syntax` | 표시용 hint는 무시. 의미 hint는 하나씩 Lean 가정 또는 증명 의무로 (`builtin` = 가정, `maude_*` = 각 contract) |
+| h ✅ | hint는 formal IL에 없음 | `1-syntax` | **확정**: 표시용 hint는 무시. 우리가 쓴 의미 hint는 하나씩 "증명" 또는 "가정"으로 분류 (1차: 값 표현/번역 방식 hint = 증명, `builtin`·`maude_assume` = 가정). 정확한 contract는 `docs/SUPPORT_AND_HINTS.md`와 코드로 hint마다 확인해 표로 확정 |
 
-## 8. 이후 단계에 주는 결정 (제안)
+## 8. 이후 단계에 주는 결정 (✅ 확정)
 
 1. **Lean AST는 `ast.ml`을 따른다**: 번역기 입력과 JSON 임포트가 이 모양이다.
 2. **formal 문법과 의미는 upstream 파일 그대로 옮기고**, `ast.ml` → formal은 위 5절의
