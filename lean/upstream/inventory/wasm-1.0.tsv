@@ -1,0 +1,112 @@
+arg/ExpA	1335
+arg/TypA	15
+def/DecD	132
+def/DecD no-clause	46
+def/DefD	192
+def/InstD	95
+def/RecD	27
+def/RelD	36
+def/RuleD	136
+def/TypD	88
+def/TypD family	13
+deftyp/AliasT	34
+deftyp/StructT	10
+deftyp/VariantT	51
+deftyp/case	168
+exp/BinE * int	1
+exp/BinE * nat	10
+exp/BinE + int	1
+exp/BinE + nat	22
+exp/BinE + rat	1
+exp/BinE - int	21
+exp/BinE / rat	19
+exp/BinE /\ bool	20
+exp/BinE \ int	1
+exp/BinE \ nat	2
+exp/BinE \/ bool	9
+exp/BinE ^ nat	32
+exp/BoolE	3
+exp/CallE	272
+exp/CaseE	542
+exp/CaseE checked	103
+exp/CatE	101
+exp/CmpE < int	3
+exp/CmpE < nat	15
+exp/CmpE <= int	7
+exp/CmpE <= nat	15
+exp/CmpE <= rat	6
+exp/CmpE = bool	133
+exp/CmpE =/= bool	12
+exp/CmpE > int	1
+exp/CmpE > nat	7
+exp/CmpE >= int	3
+exp/CmpE >= nat	8
+exp/CompE	5
+exp/CvtE int->nat	19
+exp/CvtE int->rat	6
+exp/CvtE nat->int	53
+exp/CvtE nat->rat	40
+exp/CvtE rat->nat	10
+exp/DotE	106
+exp/ExtE	4
+exp/IdxE	61
+exp/IterE	474
+exp/LenE	26
+exp/LiftE	21
+exp/ListE	355
+exp/MemE	4
+exp/NumE	176
+exp/OptE	52
+exp/ProjE	114
+exp/SliceE	2
+exp/StrE	29
+exp/SubE	275
+exp/TupE	764
+exp/UnE + int	1
+exp/UnE - int	4
+exp/UnE ~ bool	1
+exp/UncaseE	114
+exp/UpdE	8
+exp/VarE	2972
+hint/builtin	45
+hint/desc	72
+hint/identifyFocus	1
+hint/inverse	4
+hint/k_heatcool	7
+hint/macro	6
+hint/maude_array	1
+hint/maude_assume	1
+hint/maude_kind	7
+hint/maude_map	5
+hint/maude_rule	1
+hint/maude_sort	3
+hint/maude_subsort	2
+hint/partial	2
+hint/show	142
+hint/tabular	5
+hintdef/DecH	113
+hintdef/RelH	36
+hintdef/RuleH	8
+hintdef/TypH	80
+iter/*	397
+iter/?	70
+iter/^(i<n)	5
+iter/^n	25
+param/ExpP	1347
+param/TypP	14
+path/DotP	17
+path/IdxP	9
+path/RootP	12
+path/SliceP	3
+prem/ElsePr	14
+prem/IfPr	174
+prem/IterPr	23
+prem/RulePr	60
+typ/BoolT	2
+typ/IterT *	368
+typ/IterT ?	46
+typ/NumT int	9
+typ/NumT nat	42
+typ/NumT rat	2
+typ/TupT	164
+typ/VarT	2309

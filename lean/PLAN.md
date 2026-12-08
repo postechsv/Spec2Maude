@@ -72,3 +72,9 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
 - 2026-12-09: 0단계. Lean `v4.37.0-rc2`, Mathlib `v4.37.0-rc2`.
   1단계는 다른 세션이 최신 SpecTec을 받아오는 중이라 보류. 기준 리비전은 그
   작업이 끝난 뒤 정한다.
+- 2026-12-09: 1단계 초안. 기준 리비전 `b07507e8` (`../spectec/REVISION`과 같음).
+  formal IL 파일은 `upstream/il-semantics/`, 구문 사용량은 `upstream/inventory/`,
+  대응표와 결정 후보는 `MAP.md`. 주요 발견: formal 문법이 `ast.ml`과 다름
+  (`toFormal` 필요), formal `ELSE`는 무조건 참이라 rule의 otherwise 의미와 다름,
+  `LetPr`/`TheE`/`TextE`/`List1`/`GramD`는 Wasm에서 사용 0. MAP.md 7절 e, f, h와
+  8절은 사용자 검토 대기.

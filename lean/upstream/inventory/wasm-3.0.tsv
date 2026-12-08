@@ -1,0 +1,127 @@
+arg/DefA	69
+arg/ExpA	5303
+arg/TypA	73
+def/DecD	440
+def/DecD no-clause	90
+def/DefD	757
+def/InstD	203
+def/RecD	58
+def/RelD	85
+def/RuleD	508
+def/TypD	186
+def/TypD family	31
+deftyp/AliasT	59
+deftyp/StructT	17
+deftyp/VariantT	127
+deftyp/case	461
+exp/BinE * int	1
+exp/BinE * nat	36
+exp/BinE + int	2
+exp/BinE + nat	81
+exp/BinE + rat	1
+exp/BinE - int	57
+exp/BinE / rat	43
+exp/BinE /\ bool	37
+exp/BinE <=> bool	3
+exp/BinE \ int	2
+exp/BinE \ nat	7
+exp/BinE \/ bool	32
+exp/BinE ^ nat	40
+exp/BoolE	4
+exp/CallE	1447
+exp/CaseE	3908
+exp/CaseE checked	352
+exp/CatE	247
+exp/CmpE < int	6
+exp/CmpE < nat	26
+exp/CmpE < rat	2
+exp/CmpE <= int	9
+exp/CmpE <= nat	30
+exp/CmpE <= rat	1
+exp/CmpE = bool	455
+exp/CmpE =/= bool	26
+exp/CmpE > int	3
+exp/CmpE > nat	36
+exp/CmpE >= int	5
+exp/CmpE >= nat	16
+exp/CompE	77
+exp/CvtE int->nat	50
+exp/CvtE int->rat	6
+exp/CvtE nat->int	133
+exp/CvtE nat->rat	90
+exp/CvtE rat->nat	30
+exp/DotE	338
+exp/ExtE	4
+exp/IdxE	202
+exp/IterE	1551
+exp/LenE	73
+exp/LiftE	11
+exp/ListE	1750
+exp/MemE	19
+exp/NumE	354
+exp/OptE	196
+exp/ProjE	424
+exp/SliceE	13
+exp/StrE	90
+exp/SubE	1276
+exp/TupE	4569
+exp/UnE + int	2
+exp/UnE - int	7
+exp/UnE ~ bool	1
+exp/UncaseE	424
+exp/UpdE	15
+exp/VarE	11181
+hint/builtin	88
+hint/desc	153
+hint/identifyFocus	8
+hint/inverse	16
+hint/k_heatcool	8
+hint/macro	327
+hint/maude_array	2
+hint/maude_assume	3
+hint/maude_check	6
+hint/maude_compute	2
+hint/maude_disjoint	1
+hint/maude_kind	23
+hint/maude_map	3
+hint/maude_rule	4
+hint/maude_sort	2
+hint/maude_subsort	1
+hint/maude_subsume	1
+hint/maude_trans	1
+hint/name	74
+hint/partial	18
+hint/prose	22
+hint/prose_allocxs	8
+hint/prose_desc	1
+hint/prosepp	8
+hint/show	416
+hint/tabular	7
+hintdef/DecH	366
+hintdef/RelH	83
+hintdef/RuleH	18
+hintdef/TypH	176
+iter/*	1328
+iter/?	147
+iter/^(i<n)	19
+iter/^n	96
+param/DefP	32
+param/ExpP	5314
+param/TypP	41
+path/DotP	25
+path/IdxP	16
+path/RootP	19
+path/SliceP	1
+prem/ElsePr	64
+prem/IfPr	554
+prem/IterPr	39
+prem/RulePr	285
+typ/BoolT	5
+typ/IterT *	1140
+typ/IterT ?	127
+typ/NumT int	19
+typ/NumT nat	105
+typ/NumT rat	2
+typ/TextT	4
+typ/TupT	439
+typ/VarT	9055
