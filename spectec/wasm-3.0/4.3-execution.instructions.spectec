@@ -189,7 +189,7 @@ rule Step/call_ref-func:
   -- Expand: fi.TYPE ~~ FUNC t_1^n -> t_2^m
   -- if fi.CODE = FUNC x (LOCAL t)* (instr*)
   -- if f = {LOCALS val^n ($default_(t))*, MODULE fi.MODULE}
-  hint(identifyFocus "1 2")
+  hint(identifyFocus "1 2 3")
 
 rule Step/call_ref-hostfunc-res:
   s; f; val^n (REF.FUNC_ADDR a) (CALL_REF yy)  ~>  s'; f; $lift_result(result)
@@ -198,7 +198,7 @@ rule Step/call_ref-hostfunc-res:
   -- Expand: fi.TYPE ~~ FUNC t_1^n -> t_2^m
   -- if fi.CODE = _HOSTFUNC hf
   -- if RES s' result <- $hostcall(_HOSTFUNC hf, s, val^n)
-  hint(identifyFocus "1 2")
+  hint(identifyFocus "1 2 3")
 
 rule Step/call_ref-hostfunc-div:
   s; f; val^n (REF.FUNC_ADDR a) (CALL_REF yy)  ~>  s; f; val^n (REF.FUNC_ADDR a) (CALL_REF yy)
@@ -207,7 +207,7 @@ rule Step/call_ref-hostfunc-div:
   -- Expand: fi.TYPE ~~ FUNC t_1^n -> t_2^m
   -- if fi.CODE = _HOSTFUNC hf
   -- if BOT <- $hostcall(_HOSTFUNC hf, s, val^n)
-  hint(identifyFocus "1 2")
+  hint(identifyFocus "1 2 3")
 
 rule Step_read/return_call:
   z; (RETURN_CALL x)  ~>  (REF.FUNC_ADDR a) (RETURN_CALL_REF $s(z).FUNCS[a].TYPE)

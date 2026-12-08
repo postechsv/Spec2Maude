@@ -8258,28 +8258,38 @@ mod SPEC2MAUDE-GENERATED is
       /\ FI := map-read(spectec-s(Z) . 'FUNCS, A)
       /\ FUNC T_1* -> T_2* := Expand(FI . 'TYPE)
       /\ N-3 = size(T_1*)
-      /\ M-3 := size(T_2*) .
+      /\ M-3 := size(T_2*)
+      /\ FUNC-func(CASE-PART1-2, CASE-PART2-2, CASE-PART3) := FI . 'CODE
+      /\ X-4 := CASE-PART1-2
+      /\ INSTR* := CASE-PART3
+      /\ T* := unzip-LOCAL(CASE-PART2-2) .
 
   ceq [context-focus-call-ref-func] : identifyFocusContext(Z ; (VAL*-1 (VAL* (REF.FUNC-ADDR(A) (CALL-REF(YY-2) INSTR_1*))))) = true
     if N-3 := size(VAL*)
       /\ FI := map-read(spectec-s(Z) . 'FUNCS, A)
       /\ FUNC T_1* -> T_2* := Expand(FI . 'TYPE)
       /\ N-3 = size(T_1*)
-      /\ M-3 := size(T_2*) .
+      /\ M-3 := size(T_2*)
+      /\ FUNC-func(CASE-PART1-2, CASE-PART2-2, CASE-PART3) := FI . 'CODE
+      /\ X-4 := CASE-PART1-2
+      /\ INSTR* := CASE-PART3
+      /\ T* := unzip-LOCAL(CASE-PART2-2) .
 
   crl [focus-call-ref-hostfunc-res] : identifyFocus((S-2 ; F) ; (VAL*-1 (VAL* (REF.FUNC-ADDR(A) (CALL-REF(YY-2) INSTR_1*))))) => { VAL*-1 | ((S-2 ; F) ; (VAL* (REF.FUNC-ADDR(A) CALL-REF(YY-2)))) | INSTR_1* }
     if N-3 := size(VAL*)
       /\ FI := map-read(S-2 . 'FUNCS, A)
       /\ FUNC T_1* -> T_2* := Expand(FI . 'TYPE)
       /\ N-3 = size(T_1*)
-      /\ M-3 := size(T_2*) .
+      /\ M-3 := size(T_2*)
+      /\ -HOSTFUNC(HF) := FI . 'CODE .
 
   ceq [context-focus-call-ref-hostfunc-res] : identifyFocusContext((S-2 ; F) ; (VAL*-1 (VAL* (REF.FUNC-ADDR(A) (CALL-REF(YY-2) INSTR_1*))))) = true
     if N-3 := size(VAL*)
       /\ FI := map-read(S-2 . 'FUNCS, A)
       /\ FUNC T_1* -> T_2* := Expand(FI . 'TYPE)
       /\ N-3 = size(T_1*)
-      /\ M-3 := size(T_2*) .
+      /\ M-3 := size(T_2*)
+      /\ -HOSTFUNC(HF) := FI . 'CODE .
 
   crl [focus-throw] : identifyFocus(Z ; (VAL*-1 (VAL* (THROW(X-4) INSTR_1*)))) => { VAL*-1 | (Z ; (VAL* THROW(X-4))) | INSTR_1* }
     if N-3 := size(VAL*)
