@@ -303,7 +303,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op spectec-GE : -> SpectecTerminal [ctor] .
 
-  op cvtop : -> SpectecType .
+  op cvtop-- : SpectecTerminal SpectecTerminal -> SpectecType .
 
   op EXTEND : SpectecTerminal -> SpectecTerminal [ctor] .
 
@@ -311,13 +311,13 @@ mod SPEC2MAUDE-GENERATED is
 
   op CONVERT : SpectecTerminal -> SpectecTerminal [ctor] .
 
+  op REINTERPRET : -> SpectecTerminal [ctor] .
+
   op spectec-TRUNC : SpectecTerminal -> SpectecTerminal [ctor] .
 
   op PROMOTE : -> SpectecTerminal [ctor] .
 
   op DEMOTE : -> SpectecTerminal [ctor] .
-
-  op REINTERPRET : -> SpectecTerminal [ctor] .
 
   op memarg : -> SpectecType .
 
@@ -521,7 +521,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op ixor- : Nat Nat Nat -> Nat .
 
-  op spectec-binop- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal ~> SpectecTerminals .
+  op spectec-binop- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
   op ieqz- : Nat Nat ~> Nat .
 
@@ -567,7 +567,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op wrap-- : Nat Nat Nat -> Nat .
 
-  op cvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op spectec-cvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
   op ibytes- : Nat Nat -> SpectecTerminals .
 
@@ -845,7 +845,7 @@ mod SPEC2MAUDE-GENERATED is
 
   var X : SpectecType .
 
-  vars W VALUE-3 VALTYPE INN FNN SX VALUE2 VALTYPE_1 VALTYPE_2 CVTOP-2 MEMARG GLOBALTYPE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FN FN_1 FN_2 VALUE-13 VALUE-14 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI I'-2 MI' T UNOP-2 C_1 C-2 BINOP-2 C_2 TESTOP-2 RELOP-2 T_1-2 T_2-2 Z ENABLED-INPUT1 MM FUNC-3 AO RESULT-2 F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE MODULE-2 S_3 S_4 MODULEINST_INIT F_INIT EXPORT-3 : SpectecTerminal .
+  vars W VALUE-3 VALTYPE INN FNN INN_1 INN_2 FNN_2 FNN_1 SX VALUE2 VALTYPE_1 VALTYPE_2 VALUE3 MEMARG GLOBALTYPE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FN FN_1 FN_2 VALUE-13 VALUE-14 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI I'-2 MI' T UNOP-2 C_1 C-2 BINOP-2 C_2 TESTOP-2 RELOP-2 T_1-2 T_2-2 CVTOP-2 Z ENABLED-INPUT1 MM FUNC-3 AO RESULT-2 F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE MODULE-2 S_3 S_4 MODULEINST_INIT F_INIT EXPORT-3 : SpectecTerminal .
 
   vars I-2 VALUE-2 EXP EXP-1 J_1 J_2 : Int .
 
@@ -1215,22 +1215,46 @@ mod SPEC2MAUDE-GENERATED is
   ceq typecheck(spectec-GE, relop-(FNN)) = true
     if typecheck(FNN, Fnn) .
 
-  ceq typecheck(EXTEND(VALUE-3), cvtop) = true
-    if typecheck(VALUE-3, sx) .
+  ceq typecheck(EXTEND(VALUE-3), cvtop--(INN_1, INN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(INN_2, Inn)
+      /\ spectec-size(INN_1) < spectec-size(INN_2)
+      /\ typecheck(VALUE-3, sx) .
 
-  eq typecheck(WRAP, cvtop) = true .
+  ceq typecheck(WRAP, cvtop--(INN_1, INN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(INN_2, Inn)
+      /\ spectec-size(INN_1) > spectec-size(INN_2) .
 
-  ceq typecheck(CONVERT(VALUE-3), cvtop) = true
-    if typecheck(VALUE-3, sx) .
+  ceq typecheck(CONVERT(VALUE-3), cvtop--(INN_1, FNN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ typecheck(VALUE-3, sx) .
 
-  ceq typecheck(spectec-TRUNC(VALUE-3), cvtop) = true
-    if typecheck(VALUE-3, sx) .
+  ceq typecheck(REINTERPRET, cvtop--(INN_1, FNN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ spectec-size(INN_1) == spectec-size(FNN_2) .
 
-  eq typecheck(PROMOTE, cvtop) = true .
+  ceq typecheck(spectec-TRUNC(VALUE-3), cvtop--(FNN_1, INN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(INN_2, Inn)
+      /\ typecheck(VALUE-3, sx) .
 
-  eq typecheck(DEMOTE, cvtop) = true .
+  ceq typecheck(REINTERPRET, cvtop--(FNN_1, INN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(INN_2, Inn)
+      /\ spectec-size(FNN_1) == spectec-size(INN_2) .
 
-  eq typecheck(REINTERPRET, cvtop) = true .
+  ceq typecheck(PROMOTE, cvtop--(FNN_1, FNN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ spectec-size(FNN_1) < spectec-size(FNN_2) .
+
+  ceq typecheck(DEMOTE, cvtop--(FNN_1, FNN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ spectec-size(FNN_1) > spectec-size(FNN_2) .
 
   ceq typecheck({ (field('ALIGN, # VALUE) ; field('OFFSET, # VALUE-5)) }, memarg) = true
     if typecheck(# VALUE, u32)
@@ -1302,11 +1326,11 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(VALTYPE, valtype)
       /\ typecheck(VALUE2, relop-(VALTYPE)) .
 
-  ceq typecheck(CVTOP(VALTYPE_1, VALTYPE_2, CVTOP-2), instr) = true
+  ceq typecheck(CVTOP(VALTYPE_1, VALTYPE_2, VALUE3), instr) = true
     if VALTYPE_1 =/= VALTYPE_2
       /\ typecheck(VALTYPE_1, valtype)
       /\ typecheck(VALTYPE_2, valtype)
-      /\ typecheck(CVTOP-2, cvtop) .
+      /\ typecheck(VALUE3, cvtop--(VALTYPE_2, VALTYPE_1)) .
 
   ceq typecheck(LOCAL.GET(VALUE), instr) = true
     if typecheck(# VALUE, localidx) .
@@ -1529,11 +1553,9 @@ mod SPEC2MAUDE-GENERATED is
 
   eq spectec-binop-(INN, XOR, # IN_1, # IN_2) = # ixor-(spectec-size(INN), IN_1, IN_2) .
 
-  ceq spectec-binop-(INN, SHL, # IN_1, # IN_2) = # ishl-(spectec-size(INN), IN_1, IN_2)
-    if _and_(IN_2 >= 0, IN_2 <= 4294967295) .
+  eq spectec-binop-(INN, SHL, # IN_1, # IN_2) = # ishl-(spectec-size(INN), IN_1, IN_2) .
 
-  ceq spectec-binop-(INN, SHR(SX), # IN_1, # IN_2) = # ishr-(spectec-size(INN), SX, IN_1, IN_2)
-    if _and_(IN_2 >= 0, IN_2 <= 4294967295) .
+  eq spectec-binop-(INN, SHR(SX), # IN_1, # IN_2) = # ishr-(spectec-size(INN), SX, IN_1, IN_2) .
 
   eq spectec-binop-(INN, ROTL, # IN_1, # IN_2) = # irotl-(spectec-size(INN), IN_1, IN_2) .
 
@@ -1617,26 +1639,23 @@ mod SPEC2MAUDE-GENERATED is
 
   eq spectec-relop-(FNN, spectec-GE, FN_1, FN_2) = fge-(spectec-size(FNN), FN_1, FN_2) .
 
-  eq cvtop--(I32, I64, EXTEND(SX), # IN) = # extend--(32, 64, SX, IN) .
+  eq spectec-cvtop--(I32, I64, EXTEND(SX), # IN) = # extend--(32, 64, SX, IN) .
 
-  eq cvtop--(I64, I32, WRAP, # IN) = # wrap--(64, 32, IN) .
+  eq spectec-cvtop--(I64, I32, WRAP, # IN) = # wrap--(64, 32, IN) .
 
-  ceq cvtop--(FNN, INN, spectec-TRUNC(SX), FN) = list-(val-(INN), trunc--(spectec-size(FNN), spectec-size(INN), SX, FN))
-    if typecheck(FNN, Fnn)
-      /\ typecheck(INN, Inn) .
+  eq spectec-cvtop--(FNN, INN, spectec-TRUNC(SX), FN) = list-(val-(INN), trunc--(spectec-size(FNN), spectec-size(INN), SX, FN)) .
 
-  eq cvtop--(F32, F64, PROMOTE, FN) = promote--(32, 64, FN) .
+  eq spectec-cvtop--(F32, F64, PROMOTE, FN) = promote--(32, 64, FN) .
 
-  eq cvtop--(F64, F32, DEMOTE, FN) = demote--(64, 32, FN) .
+  eq spectec-cvtop--(F64, F32, DEMOTE, FN) = demote--(64, 32, FN) .
 
-  ceq cvtop--(INN, FNN, CONVERT(SX), # IN) = convert--(spectec-size(INN), spectec-size(FNN), SX, IN)
-    if typecheck(FNN, Fnn) .
+  eq spectec-cvtop--(INN, FNN, CONVERT(SX), # IN) = convert--(spectec-size(INN), spectec-size(FNN), SX, IN) .
 
-  ceq cvtop--(INN, FNN, REINTERPRET, # IN) = reinterpret--(INN, FNN, # IN)
+  ceq spectec-cvtop--(INN, FNN, REINTERPRET, # IN) = reinterpret--(INN, FNN, # IN)
     if typecheck(FNN, Fnn)
       /\ spectec-size(INN) == spectec-size(FNN) .
 
-  ceq cvtop--(FNN, INN, REINTERPRET, FN) = # #rat(reinterpret--(FNN, INN, FN))
+  ceq spectec-cvtop--(FNN, INN, REINTERPRET, FN) = # #rat(reinterpret--(FNN, INN, FN))
     if typecheck(FNN, Fnn)
       /\ typecheck(INN, Inn)
       /\ spectec-size(INN) == spectec-size(FNN) .
@@ -1773,11 +1792,11 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(VALTYPE, valtype)
       /\ typecheck(VALUE2, relop-(VALTYPE)) .
 
-  ceq typecheck(CVTOP(VALTYPE_1, VALTYPE_2, CVTOP-2), admininstr) = true
+  ceq typecheck(CVTOP(VALTYPE_1, VALTYPE_2, VALUE3), admininstr) = true
     if VALTYPE_1 =/= VALTYPE_2
       /\ typecheck(VALTYPE_1, valtype)
       /\ typecheck(VALTYPE_2, valtype)
-      /\ typecheck(CVTOP-2, cvtop) .
+      /\ typecheck(VALUE3, cvtop--(VALTYPE_2, VALTYPE_1)) .
 
   ceq typecheck(LOCAL.GET(VALUE), admininstr) = true
     if typecheck(# VALUE, localidx) .
@@ -1942,10 +1961,10 @@ mod SPEC2MAUDE-GENERATED is
 
   rl Step-pure(LABEL- N-3 { INSTR* } VAL*) => VAL* .
 
-  crl Step-pure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) => VAL* INSTR'*
+  crl Step-pure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) => VAL* INSTR'*
     if size(VAL*) = N-3 .
 
-  crl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) => VAL* BR(L)
+  crl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) => VAL* BR(L)
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
@@ -1965,13 +1984,13 @@ mod SPEC2MAUDE-GENERATED is
   crl Step-pure(FRAME- N-3 { F } VAL*) => VAL*
     if size(VAL*) = N-3 .
 
-  crl Step-pure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) => VAL*
+  crl Step-pure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) => VAL*
     if size(VAL*) = N-3 .
 
-  rl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) => VAL* RETURN .
+  rl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) => VAL* RETURN .
 
-  crl Step-pure(VAL* (TRAP INSTR*)) => TRAP
-    if _or_(VAL* =/= nil, INSTR* =/= nil) .
+  crl Step-pure(VAL* (TRAP ADMININSTR*)) => TRAP
+    if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
   rl Step-pure(LABEL- N-3 { INSTR'* } TRAP) => TRAP .
 
@@ -1996,10 +2015,10 @@ mod SPEC2MAUDE-GENERATED is
     if C-3 := spectec-relop-(T, RELOP-2, C_1, C_2) .
 
   crl Step-pure(CONST(T_1-2, C_1) CVTOP(T_2-2, T_1-2, CVTOP-2)) => CONST(T_2-2, C-2)
-    if MEMBER-PREFIX (C-2 MEMBER-SUFFIX) := cvtop--(T_1-2, T_2-2, CVTOP-2, C_1) .
+    if MEMBER-PREFIX (C-2 MEMBER-SUFFIX) := spectec-cvtop--(T_1-2, T_2-2, CVTOP-2, C_1) .
 
   crl Step-pure(CONST(T_1-2, C_1) CVTOP(T_2-2, T_1-2, CVTOP-2)) => TRAP
-    if cvtop--(T_1-2, T_2-2, CVTOP-2, C_1) == nil .
+    if spectec-cvtop--(T_1-2, T_2-2, CVTOP-2, C_1) == nil .
 
   crl Step-pure(VAL LOCAL.TEE(X-4)) => VAL (VAL LOCAL.SET(X-4))
     if typecheck(VAL, val) .
@@ -2136,17 +2155,17 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [context-focus-label-vals] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR* } VAL*) ADMININSTR_1*))) = true .
 
-  crl [focus-br-zero] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*))) | ADMININSTR_1* }
+  crl [focus-br-zero] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*))) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
-  ceq [context-focus-br-zero] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) ADMININSTR_1*))) = true
+  ceq [context-focus-br-zero] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) ADMININSTR_1*))) = true
     if size(VAL*) = N-3 .
 
-  crl [focus-br-succ] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*))) | ADMININSTR_1* }
+  crl [focus-br-succ] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*))) | ADMININSTR_1* }
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  ceq [context-focus-br-succ] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) ADMININSTR_1*))) = true
+  ceq [context-focus-br-succ] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) ADMININSTR_1*))) = true
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
@@ -2164,19 +2183,19 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-frame-vals] : identifyFocusContext(Z ; (VAL*-1 ((FRAME- N-3 { F } VAL*) ADMININSTR_1*))) = true
     if size(VAL*) = N-3 .
 
-  crl [focus-return-frame] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*))) | ADMININSTR_1* }
+  crl [focus-return-frame] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*))) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
-  ceq [context-focus-return-frame] : identifyFocusContext(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) ADMININSTR_1*))) = true
+  ceq [context-focus-return-frame] : identifyFocusContext(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) ADMININSTR_1*))) = true
     if size(VAL*) = N-3 .
 
-  rl [focus-return-label] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*))) | ADMININSTR_1* } .
+  rl [focus-return-label] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*))) | ADMININSTR_1* } .
 
-  eq [context-focus-return-label] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) ADMININSTR_1*))) = true .
+  eq [context-focus-return-label] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) ADMININSTR_1*))) = true .
 
-  rl [focus-trap-vals] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (INSTR* ADMININSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | ADMININSTR_1* } .
+  rl [focus-trap-vals] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP ADMININSTR*))) | ADMININSTR_1* } .
 
-  eq [context-focus-trap-vals] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (INSTR* ADMININSTR_1*))))) = true .
+  eq [context-focus-trap-vals] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) = true .
 
   rl [focus-trap-label] : identifyFocus(Z ; (VAL* ((LABEL- N-3 { INSTR'* } TRAP) ADMININSTR_1*))) => { VAL* | (Z ; (LABEL- N-3 { INSTR'* } TRAP)) | ADMININSTR_1* } .
 
@@ -2323,10 +2342,10 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [focus-pure-label-vals] : identifyFocusPure(LABEL- N-3 { INSTR* } VAL*) = true .
 
-  ceq [focus-pure-br-zero] : identifyFocusPure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) = true
+  ceq [focus-pure-br-zero] : identifyFocusPure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) = true
     if size(VAL*) = N-3 .
 
-  ceq [focus-pure-br-succ] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) = true
+  ceq [focus-pure-br-succ] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) = true
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
@@ -2337,12 +2356,12 @@ mod SPEC2MAUDE-GENERATED is
   ceq [focus-pure-frame-vals] : identifyFocusPure(FRAME- N-3 { F } VAL*) = true
     if size(VAL*) = N-3 .
 
-  ceq [focus-pure-return-frame] : identifyFocusPure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) = true
+  ceq [focus-pure-return-frame] : identifyFocusPure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) = true
     if size(VAL*) = N-3 .
 
-  eq [focus-pure-return-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) = true .
+  eq [focus-pure-return-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) = true .
 
-  eq [focus-pure-trap-vals] : identifyFocusPure(VAL* (TRAP INSTR*)) = true .
+  eq [focus-pure-trap-vals] : identifyFocusPure(VAL* (TRAP ADMININSTR*)) = true .
 
   eq [focus-pure-trap-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } TRAP) = true .
 

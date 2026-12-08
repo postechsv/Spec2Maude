@@ -1023,7 +1023,10 @@ and path_case_premises env owner bound path =
 (* The body's premises hold for each element, so they iterate with it over
  * the elements of the bound sources; an element variable whose source is
  * unbound is a pattern. The sources and the count are evaluated outside the
- * iteration. *)
+ * iteration. A case quantifier of a construction in the body is chosen for
+ * each evaluation, i.e. for each element: it becomes an iterated quantifier
+ * x* whose element x is a generator of the premises that mention it, so an
+ * empty iteration checks nothing, as in the source. *)
 and iterexp_case_premises env owner bound (iter, generators) body =
   let outside =
     List.map (fun (_, source) -> exp_case_premises env owner bound source) generators
@@ -1042,15 +1045,32 @@ and iterexp_case_premises env owner bound (iter, generators) body =
              | _ -> [])))
   in
   let quants, prems = body local in
-  begin match quants with
-  | [] -> ()
-  | quant :: _ ->
-      unsupported quant.at "case quantifier" owner
-        "a case quantifier inside an iteration is not iterated"
-  end;
-  List.concat_map fst outside,
+  let iterated = List.map (iterated_quantifier owner iter) quants in
+  let generators_of prem =
+    let free = (Il.Free.free_prem prem).varid in
+    generators
+    @ List.filter_map
+        (fun (_, generator) ->
+          if Il.Free.Set.mem (fst generator).it free then Some generator else None)
+        iterated
+  in
+  List.concat_map fst outside @ List.map fst iterated,
   List.concat_map snd outside
-  @ List.map (fun prem -> IterPr (prem, (iter, generators)) $ prem.at) prems
+  @ List.map (fun prem -> IterPr (prem, (iter, generators_of prem)) $ prem.at) prems
+
+(* The iterated quantifier x* of a case quantifier x inside an iteration, and
+ * the generator x <- x* of the premises that mention x. *)
+and iterated_quantifier owner iter quant =
+  match quant.it with
+  | ExpP (x, typ) ->
+      let iter' = match iter with Opt -> Opt | List | List1 | ListN _ -> List in
+      let typ' = IterT (typ, iter') $ typ.at in
+      let xs = (x.it ^ Il.Print.string_of_iter iter') $ x.at in
+      ( ExpP (xs, typ') $ quant.at
+      , (x, VarE xs $$ x.at % typ') )
+  | TypP _ | DefP _ | GramP _ ->
+      unsupported quant.at "case quantifier" owner
+        "only expression quantifiers are iterated"
 
 let rec prem_case_premises env owner bound prem =
   match prem.it with

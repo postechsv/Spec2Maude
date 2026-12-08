@@ -37,7 +37,10 @@ that moves on to the next clause or rule, so it is stuck). The translation follo
 - For each computed construction (a construction whose variables are all bound earlier), the case premise is
   instantiated with the payload and inserted before the premise that computes that construction, or after the premises if it is a result or rule output.
   A construction inside an iteration is inserted as an `IterPr` of the same iteration, and an element variable is treated as bound only when its source
-  is bound. Example: `L-1` of `br` gets
+  is bound. A case quantifier of such a construction is chosen for each element, as each evaluation chooses it: it becomes an
+  iterated quantifier `x*` whose element `x` is a generator of the `IterPr`s that mention it, so an empty iteration checks
+  nothing (`def.ml:iterated_quantifier`; Wasm 2.0 `Step_pure/vshiftop` builds `Jnn X N` as an `ishape`, whose case
+  quantifier `Jnn` becomes `JNN-1*`). Example: `L-1` of `br` gets
   `_and_((L-1) >= 0, (L-1) <= 4294967295)`.
 - A construction that is a relation input, a function argument, or that has an unbound variable is a pattern. In the formal too
   it only matches an existing value and is not checked (`Step_expmatch/INJ-good`). Of the values that come from outside the IL,
@@ -63,11 +66,7 @@ that moves on to the next clause or rule, so it is stuck). The translation follo
   `4294967295`, and the `0 <= 0 <= 255` check of a memory byte is omitted.
 
 SpecTec [Language.md][type-premises] describes premises as "invariants not checked when a value is constructed",
-and the interpreter (AL) does not check them either. The formal IL and this description differ, and the translation follows
-the formal IL. As a result, `$binop_(Inn, SHL/SHR, ..)` in the current source makes the shift amount
-a `u32`, so it is stuck for amounts of 2^32 or more (`i64.shl` in `i64.wast`, etc.;
-`Il.Eval` fails the same way). Even under Language.md, the source constructs a value that violates its own type invariant,
-so this is recorded as a problem on the source side.
+and the interpreter (AL) does not check them either. The formal IL checks them, and the translation follows the formal IL.
 
 ## Current implementation and unsupported items
 
@@ -386,9 +385,9 @@ WAST host memory (spectest `memory`) is built as `sized-array(size, empty)` beca
 field (`wast_host_encode.ml`). The memory and
 data instances of a module are built by the translated `allocmem`/`allocdata`.
 
-[language]: https://github.com/WebAssembly/spec/blob/e22ec2272bfbc06b995b00c1f1172a61d613fdd8/spectec/doc/Language.md
-[type-premises]: https://github.com/WebAssembly/spec/blob/e22ec2272bfbc06b995b00c1f1172a61d613fdd8/spectec/doc/Language.md#premises
-[formal]: https://github.com/WebAssembly/spec/blob/e22ec2272bfbc06b995b00c1f1172a61d613fdd8/spectec/doc/semantics/il/
+[language]: https://github.com/WebAssembly/spec/blob/b07507e80210a8640b7655355714b8e931a0b807/spectec/doc/Language.md
+[type-premises]: https://github.com/WebAssembly/spec/blob/b07507e80210a8640b7655355714b8e931a0b807/spectec/doc/Language.md#premises
+[formal]: https://github.com/WebAssembly/spec/blob/b07507e80210a8640b7655355714b8e931a0b807/spectec/doc/semantics/il/
 
 ## Source hints and handwritten implementations
 
@@ -836,7 +835,9 @@ These cases follow the IL meaning directly; none names a Wasm construct.
 - A definition whose result may be undefined needs `maude_kind` as in 3.0: in Wasm 1.0, `$initelem` and
   `$initdata` (an out-of-range segment update) are marked, so `$instantiate` has no result there. In Wasm 2.0,
   `$vextunop__` and `$vextbinop__` are marked, since their clauses do not cover every shape the syntax admits, and
-  `$default_`, which has no clause for `BOT`.
+  `$default_`, which has no clause for `BOT`. Wasm 2.0 `$vcvtop__` has the same three clauses as 3.0 and gets the same
+  `maude_disjoint` hint and disjointness argument (its first clause contains shape constructions, whose case premises
+  prevent stating its complement).
 - `maude_subsort "instr"` on `val` is exact in 1.0 (values are `CONST`) and 3.0 (`instr` includes the
   administrative instructions), but in 2.0 `val` contains `REF.FUNC_ADDR` and `REF.HOST_ADDR`, which are
   `admininstr` but not `instr`. So `val < instr` makes a Maude variable of sort `instr` also match these two
@@ -852,17 +853,8 @@ These cases follow the IL meaning directly; none names a Wasm construct.
 
 ## Upstream reports
 
-Translating Wasm 1.0–3.0 and running each official suite on the result found these source problems, reported to
-WebAssembly/spec (status as of 2026-11-04):
-
-| Report | Problem | Upstream status | Here |
-| --- | --- | --- | --- |
-| [issue #2319](https://github.com/WebAssembly/spec/issues/2319) | `$binop_` passes a 64-bit shift amount to the `u32` parameter of `$ishl_`/`$ishr_`; under the IL, `i64.shl` with a count of 2^32 or more has no result (all versions). | Confirmed by the maintainers: the parameters should be `iN(N)`. Already fixed in Wasm-DSL/spectec ([c1ff19a](https://github.com/Wasm-DSL/spectec/commit/c1ff19a68ec6e5668004e0eca69ac19f8391fcda)), not yet in WebAssembly/spec. | not changed; `i64.wast` fails in every version |
-| [issue #2321](https://github.com/WebAssembly/spec/issues/2321) | wasm-2.0 `$vextunop__`/`$vextbinop__` are defined only for `Inn`, so I8/I16-lane `extadd_pairwise`, `extmul`, and `dot` have no result. | Confirmed; already fixed in Wasm-DSL/spectec ([5f77115](https://github.com/Wasm-DSL/spectec/commit/5f77115bfbc3306831ca71b6d0304b0c791f95fb)), not yet in WebAssembly/spec. | fixed locally (`Jnn`, as in wasm-3.0) |
-| [PR #2322](https://github.com/WebAssembly/spec/pull/2322) | wasm-2.0 lacks the context-rule fix #2218 made for wasm-1.0 (`Step/ctxt-instrs`, the frame update in `Step/ctxt-frame`, `admininstr*` in `Step/pure`, `Step/read`, `Step/ctxt-label`). | Merged ([c4a1a33](https://github.com/WebAssembly/spec/commit/c4a1a336ce725158dd52bb25e8e77b161232b37c)); the maintainers believe it was also fixed downstream. | applied locally (same change) |
-| [PR #2320](https://github.com/WebAssembly/spec/pull/2320) | The SpecTec interpreter's AL encoding of `return_call_ref`. | merged (6d03200) | interpreter only; no change here |
-
-#2319 and #2321 were found independently of the downstream fixes: they are in the pinned WebAssembly/spec
-revision (spectec/REVISION) and still on its main branch. The SpecTec interpreter passes the tests of #2321 and does
-not use the context rules of #2322: its AL translation does not check that `Inn_1` is `I32` or `I64`, and treats
-the `ctxt` rules as administrative.
+Source problems found by translating Wasm 1.0–3.0 and running the official suites, all fixed upstream before the pinned
+revision: [#2319](https://github.com/WebAssembly/spec/issues/2319) (shift amount of `$ishl_`/`$ishr_`),
+[#2321](https://github.com/WebAssembly/spec/issues/2321) (wasm-2.0 `$vextunop__`/`$vextbinop__` only for `Inn`),
+[#2322](https://github.com/WebAssembly/spec/pull/2322) (wasm-2.0 context rules), and
+[#2320](https://github.com/WebAssembly/spec/pull/2320) (interpreter `return_call_ref`).

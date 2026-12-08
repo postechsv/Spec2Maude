@@ -5,7 +5,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 version=${WASM_VERSION:-3.0}
 case "$version" in
   3.0) suite="$root/benchmarks/wasm-spec/test/core"
-       semantics="$root/translator/backend/main.maude"; generated=generated; expected_files=259 ;;
+       semantics="$root/translator/backend/main.maude"; generated=generated; expected_files=260 ;;
   2.0) suite="$root/benchmarks/wasm-spec-2.0/test/core"
        semantics="$root/translator/backend/main-wasm-2.0.maude"; generated=generated/wasm-2.0; expected_files=148 ;;
   1.0) suite="$root/benchmarks/wasm-spec-1.0/test/core"
@@ -23,7 +23,7 @@ usage() {
   cat <<EOF
 usage: test/wasm_core_suite.sh
 
-Runs the official WebAssembly core .wast files of WASM_VERSION (3.0: 259,
+Runs the official WebAssembly core .wast files of WASM_VERSION (3.0: 260,
 2.0: 148, 1.0: 73 files) with a ${short_timeout}s
 wall-clock timeout, then reruns only TIMEOUT files with a ${long_timeout}s
 timeout. Results are written to:

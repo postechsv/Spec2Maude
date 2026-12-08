@@ -82,8 +82,8 @@ cat benchmarks/wasm-spec-1.0/REVISION
 The expected commits are:
 
 ```text
-SpecTec:                 e22ec2272bfbc06b995b00c1f1172a61d613fdd8
-WebAssembly suite:       e22ec2272bfbc06b995b00c1f1172a61d613fdd8
+SpecTec:                 b07507e80210a8640b7655355714b8e931a0b807
+WebAssembly suite:       b07507e80210a8640b7655355714b8e931a0b807
 WebAssembly 2.0 suite:   fffc6e12fa454e475455a7b58d3b5dc343980c10 (wg-2.0)
 WebAssembly 1.0 suite:   977f97014c962f7bd1291fcc6d28b41a924882bf (wg-1.0)
 ```
@@ -293,7 +293,7 @@ finite protocol model.
 
 ## Official WebAssembly core suite
 
-The pinned 3.0 suite contains 259 `.wast` files (2.0: 148, 1.0: 73), including the `bulk-memory`,
+The pinned 3.0 suite contains 260 `.wast` files (2.0: 148, 1.0: 73), including the `bulk-memory`,
 `exceptions`, `gc`, `memory64`, `multi-memory`, `relaxed-simd`, and
 `simd` sub-suites.
 
@@ -310,9 +310,9 @@ inputs without executing Maude.
 Expected output:
 
 ```text
-files: 259
-modules: 2523
-encoded: 2523
+files: 260
+modules: 2547
+encoded: 2547
 ```
 
 ### Run the suite
@@ -329,7 +329,7 @@ RESULT_DIR=/tmp/spec2maude-wasm-core \
 test/wasm_core_suite.sh
 ```
 
-The script verifies that the suite contains exactly 259 distinct `.wast`
+The script verifies that the suite contains exactly 260 distinct `.wast`
 files (148 for 2.0, 73 for 1.0). It first runs all files with a 300-second wall-clock timeout and then
 reruns only `TIMEOUT` files with a 3600-second timeout. It uses call depth
 256.
@@ -389,12 +389,6 @@ script:
 - 1.0 and 2.0 have no host functions. A `spectest` print function is a
   function instance with an empty body: it returns no value and changes no
   state, as the spectest functions do for a test.
-
-Expected result (Maude 3.5.1, default timeouts): 1.0 has 72 of 73 files
-`PASS` (18413 checked assertions, 25 unchecked static assertions), and 2.0 has
-147 of 148 (52209 checked, 21 unchecked). In both, `i64.wast` is `STUCK`: the
-shift-amount problem of WebAssembly/spec#2319 (docs/TRANSLATION.md, "Upstream
-reports"), so the script exits nonzero.
 
 ## Model-checking claims
 

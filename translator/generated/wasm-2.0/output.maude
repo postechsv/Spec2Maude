@@ -1,6 +1,10 @@
 mod SPEC2MAUDE-GENERATED is
   protecting SPECTEC-SEMANTICS .
 
+  sort spectec-vcvtop---Request .
+
+  subsort Nat < spectec-vcvtop---Request .
+
   sort Step-pure-Request .
 
   subsort AdmininstrList < Step-pure-Request .
@@ -275,6 +279,12 @@ mod SPEC2MAUDE-GENERATED is
 
   op dim : -> SpectecType .
 
+  op psize : SpectecTerminal -> Nat .
+
+  op spectec-size : SpectecTerminal ~> Nat .
+
+  op lsize : SpectecTerminal -> Nat .
+
   op shape : -> SpectecType .
 
   op _X_ : SpectecTerminal Nat -> SpectecTerminal [ctor] .
@@ -283,11 +293,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op unpack : SpectecTerminal -> SpectecTerminal .
 
-  op spectec-size : SpectecTerminal ~> Nat .
-
-  op psize : SpectecTerminal -> Nat .
-
-  op lsize : SpectecTerminal -> Nat .
+  op vsize : SpectecTerminal -> Nat .
 
   op isize : SpectecTerminal -> Nat .
 
@@ -415,13 +421,15 @@ mod SPEC2MAUDE-GENERATED is
 
   op spectec-GE : -> SpectecTerminal [ctor] .
 
-  op cvtop : -> SpectecType .
+  op cvtop-- : SpectecTerminal SpectecTerminal -> SpectecType .
 
   op EXTEND : SpectecTerminal -> SpectecTerminal [ctor] .
 
   op WRAP : -> SpectecTerminal [ctor] .
 
   op CONVERT : SpectecTerminal -> SpectecTerminal [ctor] .
+
+  op REINTERPRET : -> SpectecTerminal [ctor] .
 
   op spectec-TRUNC : SpectecTerminal -> SpectecTerminal [ctor] .
 
@@ -430,8 +438,6 @@ mod SPEC2MAUDE-GENERATED is
   op PROMOTE : -> SpectecTerminal [ctor] .
 
   op DEMOTE : -> SpectecTerminal [ctor] .
-
-  op REINTERPRET : -> SpectecTerminal [ctor] .
 
   op ishape : -> SpectecType .
 
@@ -497,13 +503,13 @@ mod SPEC2MAUDE-GENERATED is
 
   op ZERO : -> SpectecTerminal [ctor] .
 
-  op vcvtop : -> SpectecType .
+  op vcvtop-- : SpectecTerminal SpectecTerminal -> SpectecType .
 
-  op spectec-EXTEND : SpectecTerminal SpectecTerminal -> instr [ctor] .
-
-  op spectec-TRUNC-SAT : SpectecTerminal SpectecTerminals -> SpectecTerminal [ctor] .
+  op spectec-EXTEND : SpectecTerminal SpectecTerminal -> SpectecTerminal [ctor] .
 
   op spectec-CONVERT : SpectecTerminals SpectecTerminal -> SpectecTerminal [ctor] .
+
+  op spectec-TRUNC-SAT : SpectecTerminal SpectecTerminals -> SpectecTerminal [ctor] .
 
   op spectec-DEMOTE : SpectecTerminal -> SpectecTerminal [ctor] .
 
@@ -511,11 +517,11 @@ mod SPEC2MAUDE-GENERATED is
 
   op vshiftop- : SpectecTerminal -> SpectecType .
 
-  op vextunop- : SpectecTerminal -> SpectecType .
+  op vextunop-- : SpectecTerminal SpectecTerminal -> SpectecType .
 
   op EXTADD-PAIRWISE : SpectecTerminal -> SpectecTerminal [ctor] .
 
-  op vextbinop- : SpectecTerminal -> SpectecType .
+  op vextbinop-- : SpectecTerminal SpectecTerminal -> SpectecType .
 
   op EXTMUL : SpectecTerminal SpectecTerminal -> SpectecTerminal [ctor] .
 
@@ -527,7 +533,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op spectec-_-_ : Nat SpectecTerminal -> SpectecTerminal [ctor] .
 
-  op vloadop : -> SpectecType .
+  op vloadop- : SpectecTerminal -> SpectecType .
 
   op SHAPE_X_-_ : Nat Nat SpectecTerminal -> SpectecTerminal [ctor] .
 
@@ -580,8 +586,6 @@ mod SPEC2MAUDE-GENERATED is
   op RELOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
 
   op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
-
-  op spectec-EXTEND : SpectecTerminal Nat -> instr [ctor] .
 
   op VCONST : SpectecTerminal Nat -> val [ctor] .
 
@@ -849,7 +853,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op ixor- : Nat Nat Nat -> Nat .
 
-  op spectec-binop- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal ~> SpectecTerminals .
+  op spectec-binop- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
   op ieqz- : Nat Nat ~> Nat .
 
@@ -893,7 +897,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op trunc-sat-- : Nat Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
-  op cvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op spectec-cvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
   op narrow-- : Nat Nat SpectecTerminal Nat -> Nat .
 
@@ -959,9 +963,9 @@ mod SPEC2MAUDE-GENERATED is
 
   op inv-lanes- : SpectecTerminal SpectecTerminals -> Nat .
 
-  op zeroop : SpectecTerminal -> SpectecTerminals .
+  op zeroop : SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
-  op halfop : SpectecTerminal -> SpectecTerminals .
+  op halfop : SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
   op spectec-half : SpectecTerminal Nat Nat -> Nat .
 
@@ -971,17 +975,21 @@ mod SPEC2MAUDE-GENERATED is
 
   op vvternop- : SpectecTerminal SpectecTerminal Nat Nat Nat -> Nat .
 
-  op spectec-vunop- : SpectecTerminal SpectecTerminal Nat -> SpectecTerminals .
+  op spectec-vunop- : SpectecTerminal SpectecTerminal Nat ~> SpectecTerminals .
 
-  op spectec-vbinop- : SpectecTerminal SpectecTerminal Nat Nat -> SpectecTerminals .
+  op spectec-vbinop- : SpectecTerminal SpectecTerminal Nat Nat ~> SpectecTerminals .
 
   op spectec-vrelop- : SpectecTerminal SpectecTerminal Nat Nat ~> Nat .
 
-  op vcvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op lcvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
-  op vextunop-- : SpectecTerminal SpectecTerminal SpectecTerminal Nat ~> Nat .
+  op spectec-vcvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal Nat ~> spectec-vcvtop---Request [frozen (1 2 3 4)] .
 
-  op vextbinop-- : SpectecTerminal SpectecTerminal SpectecTerminal Nat Nat ~> Nat .
+  op choose-vcvtop : SpectecTerminals -> spectec-vcvtop---Request [frozen (1)] .
+
+  op spectec-vextunop-- : SpectecTerminal SpectecTerminal SpectecTerminal Nat ~> Nat .
+
+  op spectec-vextbinop-- : SpectecTerminal SpectecTerminal SpectecTerminal Nat Nat ~> Nat .
 
   op spectec-vshiftop- : SpectecTerminal SpectecTerminal SpectecTerminal Nat ~> SpectecTerminal .
 
@@ -1313,6 +1321,10 @@ mod SPEC2MAUDE-GENERATED is
 
   op map-vrelop-extend-12 : SpectecTerminal SpectecTerminals SpectecTerminals ~> SpectecTerminals .
 
+  op map-vcvtop-lcvtop : SpectecTerminal SpectecTerminal Nat SpectecTerminal SpectecTerminals ~> SpectecTerminals .
+
+  op map-vcvtop-lcvtop-2 : SpectecTerminal SpectecTerminal Nat Nat SpectecTerminal SpectecTerminals ~> SpectecTerminals .
+
   op map-vextunop : SpectecTerminal SpectecTerminals SpectecTerminals ~> SpectecTerminals .
 
   op unzip-vextunop : SpectecTerminal SpectecTerminals ~> SpectecTerminal .
@@ -1332,10 +1344,6 @@ mod SPEC2MAUDE-GENERATED is
   op map-Step-pure-vswizzle : SpectecTerminal Nat SpectecTerminals SpectecTerminals Nat Nat ~> SpectecTerminals .
 
   op map-narrow : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminals ~> SpectecTerminals .
-
-  op map-Step-pure-vcvtop-full : SpectecTerminal SpectecTerminal Nat SpectecTerminal SpectecTerminals ~> SpectecTerminals .
-
-  op map-Step-pure-vcvtop-half : SpectecTerminal SpectecTerminal Nat Nat SpectecTerminal SpectecTerminals ~> SpectecTerminals .
 
   op unzip-LOCAL : SpectecTerminals ~> SpectecTerminals .
 
@@ -1383,6 +1391,8 @@ mod SPEC2MAUDE-GENERATED is
 
   op bind-exp : SpectecTerminal SpectecTerminals ~> SpectecTerminals .
 
+  op all-vunop : SpectecTerminal Nat SpectecTerminals ~> Bool .
+
   op all-vrelop : SpectecTerminal SpectecTerminals SpectecTerminals ~> Bool .
 
   op all-vrelop-2 : SpectecTerminal SpectecTerminals SpectecTerminals ~> Bool .
@@ -1409,6 +1419,8 @@ mod SPEC2MAUDE-GENERATED is
 
   op all-vrelop-13 : SpectecTerminal SpectecTerminals SpectecTerminals ~> Bool .
 
+  op all-vcvtop : SpectecTerminal Nat SpectecTerminals ~> Bool .
+
   op all-growtable : Nat SpectecTerminals ~> Bool .
 
   op all-growmemory : SpectecTerminal SpectecTerminals ~> Bool .
@@ -1417,7 +1429,11 @@ mod SPEC2MAUDE-GENERATED is
 
   op all-Step-pure-vshiftop : Nat SpectecTerminals ~> Bool .
 
-  op all-Step-pure-vshiftop-2 : Nat SpectecTerminals ~> Bool .
+  op all-Step-pure-vshiftop-2 : SpectecTerminal Nat SpectecTerminals ~> Bool .
+
+  op bind-Step-pure-vshiftop : SpectecTerminal Nat SpectecTerminals ~> SpectecTerminals .
+
+  op all-Step-pure-vshiftop-3 : Nat SpectecTerminals ~> Bool .
 
   op all-Step-pure-vbitmask : SpectecTerminal SpectecTerminals ~> Bool .
 
@@ -1445,13 +1461,13 @@ mod SPEC2MAUDE-GENERATED is
 
   var LIFT-ELEMENT-3 : admininstr .
 
-  vars VALUE I J N-3 N-2 M-3 U32 DIM M-2 VALUE-5 SZ NAT NAT-2 LABELIDX TABLEIDX TYPEIDX VALUE2-2 LANEIDX-2 TABLEIDX-2 ELEMIDX MEMIDX X-4 IN-3 N' I_1 I_2 IN_1 IN_2 C-3 V128-2 V128_1 V128_2 V128_3 M_1 M_2 C_1 C_2 LANE-3 FA GA TA MA I' INPUT-FIELD L L' C_3 CI-2 N_1 N_2 A Y K CASE-PART1 EA DA N_FUNC N_GLOBAL N_TABLE N_MEM N_ELEM N_DATA N_F N_E N_D LANE_1-2 LANE_2-2 CJ_1-2 CJ_2-2 CI_1-2 CI_2-2 C'-3 ITER-COUNT I_FUNC I_GLOBAL I_TABLE I_MEM I_ELEM I_DATA LANE_3-2 J-1-2 J-3-2 SZ-33-2 : Nat .
+  vars VALUE I J N-3 N-2 M-3 U32 DIM M-2 M_1 M_2 VALUE-5 SZ LABELIDX TABLEIDX TYPEIDX VALUE2-2 LANEIDX-2 TABLEIDX-2 ELEMIDX MEMIDX X-4 IN-3 N' I_1 I_2 IN_1 IN_2 C-2 V128-2 V128_1 V128_2 V128_3 C_1-3 C_2 LANE-3 FA GA TA MA I' INPUT-FIELD L L' C_3 CI-2 N_1 N_2 A Y K CASE-PART1 EA DA N_FUNC N_GLOBAL N_TABLE N_MEM N_ELEM N_DATA N_F N_E N_D LANE_1-2 LANE_2-2 CJ_1-2 CJ_2-2 CI_1-2 CI_2-2 C'-3 ITER-COUNT I_FUNC I_GLOBAL I_TABLE I_MEM I_ELEM I_DATA LANE_3-2 J-1-2 J-3-2 SZ-303-2 : Nat .
 
-  vars N'* W* W'** W'* W** W_1* X* CHAR* VALUE-4 U32? MUT-2 RESULTTYPE RESULTTYPE-2 EXTERNTYPE* EXTERNTYPE*-2 ZERO? HALF? LABELIDX* LANEIDX* SX? VALUE2-3 SZ? INN? VLOADOP? LOCAL* EXPR* BYTE* NAME NAME-2 TYPE* IMPORT* FUNC* GLOBAL* TABLE* MEM* ELEM* DATA* START? EXPORT* B* B'** XT* LOC* FUNC'* LANE_1* LANE** V128* LANE_2* LANE_3* IN_2? FN_2* CI* CJ_1* CJ_2* CI_1* CI_2* VALUE-8 VALUE-9 VALUE-10 VALUE-11 VALUE-12 VALUE-13 VALUE-14 XV* R* J? R'* VALUE-18 VALUE-19 T*? L* MEMBER-PREFIX MEMBER-SUFFIX C'* I* CJ** T_1* T_2* CASE-PART2 T* J* INN?-1 INN?-2 INN?-3 INN?-4 EXTERNADDR'* FA'* GLOBALTYPE'* GA'* TABLETYPE'* TA'* MEMTYPE'* MA'* REF* RT'* REF'** EA'* BYTE'** DA'* FA* GA* TA* MA* CASE-PART1-2 CASE-PART3-2 CASE-PART4 CASE-PART5 CASE-PART6 CASE-PART7 CASE-PART8 CASE-PART9 CASE-PART10 FT* EXPR_1* GLOBALTYPE* TABLETYPE* MEMTYPE* ELEMMODE* EXPR_2** RT* BYTE** DATAMODE* EXTERNADDR* FA_EX* GA_EX* TA_EX* MA_EX* EA* DA* XI* REF** FUNCTYPE* EXPR_G* EXPR_E** REFTYPE* X? LANE_1*-REST LANE* LANE**-REST LANE_2*-REST CJ_1*-REST CJ_2*-REST PROJECT-REST PROJECT-COLUMN-1 PROJECT-COLUMN-2 CI*-REST CI_1*-REST CI_2*-REST C'*-REST T*-REST J*-REST PROJECT-COLUMN-3 EXPR_2* EXPORT*-REST EXPR_E* LANE_3*-REST EXPR_G*-REST REST-2 EXPR_E**-REST EXPR_E*-REST : SpectecTerminals .
+  vars N'* W* W'** W'* W** W_1* X* CHAR* VALUE-4 U32? MUT-2 RESULTTYPE RESULTTYPE-2 EXTERNTYPE* EXTERNTYPE*-2 HALF? ZERO? LABELIDX* LANEIDX* SX? VALUE2-3 SZ? INN? LOCAL* EXPR* BYTE* NAME NAME-2 TYPE* IMPORT* FUNC* GLOBAL* TABLE* MEM* ELEM* DATA* START? EXPORT* B* B'** XT* LOC* FUNC'* LANE_1* LANE** V128* LANE_2* LANE_3* IN_2? FN_2* C_1* C** CHOICE-PREFIX CHOICE-REST CI* CJ_1* CJ_2* CI_1* CI_2* VALUE-8 VALUE-9 VALUE-10 VALUE-11 VALUE-12 VALUE-13 VALUE-14 XV* R* J? R'* VALUE-18 VALUE-19 T*? L* MEMBER-PREFIX MEMBER-SUFFIX C'* JNN-1* I* T_1* T_2* CASE-PART2 T* J* INN?-1 INN?-2 INN?-3 INN?-4 EXTERNADDR'* FA'* GLOBALTYPE'* GA'* TABLETYPE'* TA'* MEMTYPE'* MA'* REF* RT'* REF'** EA'* BYTE'** DA'* FA* GA* TA* MA* CASE-PART1-2 CASE-PART3-2 CASE-PART4 CASE-PART5 CASE-PART6 CASE-PART7 CASE-PART8 CASE-PART9 CASE-PART10 FT* EXPR_1* GLOBALTYPE* TABLETYPE* MEMTYPE* ELEMMODE* EXPR_2** RT* BYTE** DATAMODE* EXTERNADDR* FA_EX* GA_EX* TA_EX* MA_EX* EA* DA* XI* REF** FUNCTYPE* EXPR_G* EXPR_E** REFTYPE* X? LANE_1*-REST LANE* LANE**-REST LANE_2*-REST C_1*-REST CJ_1*-REST CJ_2*-REST PROJECT-REST PROJECT-COLUMN-1 PROJECT-COLUMN-2 CI*-REST CI_1*-REST CI_2*-REST C'*-REST T*-REST J*-REST PROJECT-COLUMN-3 EXPR_2* EXPORT*-REST EXPR_E* LANE_3*-REST EXPR_G*-REST REST-2 EXPR_E**-REST EXPR_E*-REST : SpectecTerminals .
 
   var X : SpectecType .
 
-  vars W W_1 VALUE-3 VALTYPE LIMITS REFTYPE LANETYPE LNN NUMTYPE PACKTYPE INN JNN FNN NT LT-2 PNN VNN SX HALF BLOCKTYPE VALUE2 NUMTYPE_1 NUMTYPE_2 CVTOP-2 VECTYPE VVUNOP-2 VVBINOP-2 VVTERNOP-2 VVTESTOP-2 SHAPE ISHAPE ISHAPE_1 ISHAPE_2 VALUE3 SHAPE-2 VCVTOP-2 MEMARG GLOBALTYPE ELEMMODE DATAMODE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FUNC-2 FN FN_1 FN_2 INN_2 INN_1 FNN_1 FNN_2 C-2 ZERO-2 JNN_1 JNN_2 VALUE-15 VALUE-16 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI RT TI' I'-2 MI' BT UNOP-2 C_1-2 BINOP-2 C_2-2 TESTOP-2 RELOP-2 NT_1 NT_2 SH VUNOP-2 VBINOP-2 VRELOP-2 VSHIFTOP-2 INPUT-FIELD-2 PT SH_1 SH_2 VEXTUNOP-2 VEXTBINOP-2 LNN_1 LNN_2 Z T ENABLED-INPUT1-2 MM AO RESULT-2 F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE EI DI MODULE-2 S_3 S_4 S_5 S_6 MODULEINST_INIT F_INIT LANE_1-3 LANE_2-3 CI-3 EXPORT-3 INN-1-2 : SpectecTerminal .
+  vars W W_1 VALUE-3 VALTYPE LIMITS REFTYPE NUMTYPE PACKTYPE LANETYPE LNN INN JNN FNN NT LT-2 PNN VNN INN_1 INN_2 FNN_2 FNN_1 SHAPE SX JNN_1 JNN_2 HALF VECTYPE BLOCKTYPE VALUE2 NUMTYPE_1 NUMTYPE_2 VALUE3 VVUNOP-2 VVBINOP-2 VVTERNOP-2 VVTESTOP-2 ISHAPE ISHAPE_1 ISHAPE_2 SHAPE_1 SHAPE_2 MEMARG GLOBALTYPE ELEMMODE DATAMODE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FUNC-2 FN FN_1 FN_2 C-3 ZERO-3 LNN_1 LNN_2 VCVTOP-2 VALUE-15 VALUE-16 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI RT TI' I'-2 MI' BT UNOP-2 C_1-2 BINOP-2 C_2-2 TESTOP-2 RELOP-2 NT_1 NT_2 CVTOP-2 SH VUNOP-2 VBINOP-2 VRELOP-2 VSHIFTOP-2 INPUT-FIELD-2 PT SH_1 SH_2 VEXTUNOP-2 VEXTBINOP-2 Z T ENABLED-INPUT1-2 MM AO RESULT-2 F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE EI DI MODULE-2 S_3 S_4 S_5 S_6 MODULEINST_INIT F_INIT LANE_1-3 LANE_2-3 EXPORT-3 JNN-1-2 INN-1-2 : SpectecTerminal .
 
   vars I-2 VALUE-2 EXP EXP-1 J_1 J_2 : Int .
 
@@ -1780,18 +1796,9 @@ mod SPEC2MAUDE-GENERATED is
   ceq typecheck(# I, dim) = true
     if _or_(_or_(_or_(_or_(I == 1, I == 2), I == 4), I == 8), I == 16) .
 
-  ceq typecheck(_X_(LANETYPE, DIM), shape) = true
-    if typecheck(LANETYPE, lanetype)
-      /\ typecheck(# DIM, dim) .
+  eq psize(I8) = 8 .
 
-  ceq spectec-lanetype(_X_(LNN, N-2)) = LNN
-    if typecheck(LNN, Lnn) .
-
-  ceq unpack(NUMTYPE) = NUMTYPE
-    if typecheck(NUMTYPE, numtype) .
-
-  ceq unpack(PACKTYPE) = I32
-    if typecheck(PACKTYPE, packtype) .
+  eq psize(I16) = 16 .
 
   eq spectec-size(I32) = 32 .
 
@@ -1803,15 +1810,27 @@ mod SPEC2MAUDE-GENERATED is
 
   eq spectec-size(V128) = 128 .
 
-  eq psize(I8) = 8 .
-
-  eq psize(I16) = 16 .
-
   ceq lsize(NUMTYPE) = spectec-size(NUMTYPE)
     if typecheck(NUMTYPE, numtype) .
 
   ceq lsize(PACKTYPE) = psize(PACKTYPE)
     if typecheck(PACKTYPE, packtype) .
+
+  ceq typecheck(_X_(LANETYPE, DIM), shape) = true
+    if (lsize(LANETYPE) * DIM) == 128
+      /\ typecheck(LANETYPE, lanetype)
+      /\ typecheck(# DIM, dim) .
+
+  ceq spectec-lanetype(_X_(LNN, N-2)) = LNN
+    if typecheck(LNN, Lnn) .
+
+  ceq unpack(NUMTYPE) = NUMTYPE
+    if typecheck(NUMTYPE, numtype) .
+
+  ceq unpack(PACKTYPE) = I32
+    if typecheck(PACKTYPE, packtype) .
+
+  eq vsize(V128) = 128 .
 
   eq isize(INN) = spectec-size(INN) .
 
@@ -1856,14 +1875,11 @@ mod SPEC2MAUDE-GENERATED is
   ceq typecheck(# VALUE, pack-(PNN)) = typecheck(# VALUE, iN(psize(PNN)))
     if typecheck(PNN, Pnn) .
 
-  ceq typecheck(VALUE-3, lane-(NUMTYPE)) = typecheck(VALUE-3, num-(NUMTYPE))
-    if typecheck(NUMTYPE, numtype) .
-
-  ceq typecheck(# VALUE, lane-(PACKTYPE)) = typecheck(# VALUE, pack-(PACKTYPE))
-    if typecheck(PACKTYPE, packtype) .
-
   ceq typecheck(# VALUE, lane-(JNN)) = typecheck(# VALUE, iN(lsize(JNN)))
     if typecheck(JNN, Jnn) .
+
+  ceq typecheck(VALUE-3, lane-(FNN)) = typecheck(VALUE-3, fN(sizenn(FNN)))
+    if typecheck(FNN, Fnn) .
 
   ceq typecheck(# VALUE, vec-(VNN)) = typecheck(# VALUE, vN(spectec-size(VNN)))
     if typecheck(VNN, Vnn) .
@@ -2018,37 +2034,66 @@ mod SPEC2MAUDE-GENERATED is
   ceq typecheck(spectec-GE, relop-(FNN)) = true
     if typecheck(FNN, Fnn) .
 
-  ceq typecheck(EXTEND(VALUE-3), cvtop) = true
-    if typecheck(VALUE-3, sx) .
+  ceq typecheck(EXTEND(VALUE-3), cvtop--(INN_1, INN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(INN_2, Inn)
+      /\ sizenn1(INN_1) < sizenn2(INN_2)
+      /\ typecheck(VALUE-3, sx) .
 
-  eq typecheck(WRAP, cvtop) = true .
+  ceq typecheck(WRAP, cvtop--(INN_1, INN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(INN_2, Inn)
+      /\ sizenn1(INN_1) > sizenn2(INN_2) .
 
-  ceq typecheck(CONVERT(VALUE-3), cvtop) = true
-    if typecheck(VALUE-3, sx) .
+  ceq typecheck(CONVERT(VALUE-3), cvtop--(INN_1, FNN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ typecheck(VALUE-3, sx) .
 
-  ceq typecheck(spectec-TRUNC(VALUE-3), cvtop) = true
-    if typecheck(VALUE-3, sx) .
+  ceq typecheck(REINTERPRET, cvtop--(INN_1, FNN_2)) = true
+    if typecheck(INN_1, Inn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ sizenn1(INN_1) == sizenn2(FNN_2) .
 
-  ceq typecheck(TRUNC-SAT(VALUE-3), cvtop) = true
-    if typecheck(VALUE-3, sx) .
+  ceq typecheck(spectec-TRUNC(VALUE-3), cvtop--(FNN_1, INN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(INN_2, Inn)
+      /\ typecheck(VALUE-3, sx) .
 
-  eq typecheck(PROMOTE, cvtop) = true .
+  ceq typecheck(TRUNC-SAT(VALUE-3), cvtop--(FNN_1, INN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(INN_2, Inn)
+      /\ typecheck(VALUE-3, sx) .
 
-  eq typecheck(DEMOTE, cvtop) = true .
+  ceq typecheck(REINTERPRET, cvtop--(FNN_1, INN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(INN_2, Inn)
+      /\ sizenn1(FNN_1) == sizenn2(INN_2) .
 
-  eq typecheck(REINTERPRET, cvtop) = true .
+  ceq typecheck(PROMOTE, cvtop--(FNN_1, FNN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ sizenn1(FNN_1) < sizenn2(FNN_2) .
 
-  ceq typecheck(_X_(JNN, DIM), ishape) = true
-    if typecheck(JNN, Jnn)
-      /\ typecheck(# DIM, dim) .
+  ceq typecheck(DEMOTE, cvtop--(FNN_1, FNN_2)) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ sizenn1(FNN_1) > sizenn2(FNN_2) .
 
-  ceq typecheck(_X_(FNN, DIM), fshape) = true
-    if typecheck(FNN, Fnn)
-      /\ typecheck(# DIM, dim) .
+  ceq typecheck(SHAPE, ishape) = true
+    if JNN := spectec-lanetype(SHAPE)
+      /\ typecheck(JNN, Jnn)
+      /\ typecheck(SHAPE, shape) .
 
-  ceq typecheck(_X_(PNN, DIM), pshape) = true
-    if typecheck(PNN, Pnn)
-      /\ typecheck(# DIM, dim) .
+  ceq typecheck(SHAPE, fshape) = true
+    if FNN := spectec-lanetype(SHAPE)
+      /\ typecheck(FNN, Fnn)
+      /\ typecheck(SHAPE, shape) .
+
+  ceq typecheck(SHAPE, pshape) = true
+    if PNN := spectec-lanetype(SHAPE)
+      /\ typecheck(PNN, Pnn)
+      /\ typecheck(SHAPE, shape) .
 
   eq typecheck(# VALUE, spectec-M) = typecheck(# VALUE, dim) .
 
@@ -2259,22 +2304,47 @@ mod SPEC2MAUDE-GENERATED is
 
   eq typecheck(ZERO, spectec-zero) = true .
 
-  ceq typecheck(spectec-EXTEND(HALF, SX), vcvtop) = true
-    if typecheck(HALF, half)
+  ceq typecheck(spectec-EXTEND(HALF, SX), vcvtop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2))) = true
+    if typecheck(JNN_1, Jnn)
+      /\ typecheck(JNN_2, Jnn)
+      /\ lsizenn2(JNN_2) == (2 * lsizenn1(JNN_1))
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M)
+      /\ typecheck(HALF, half)
       /\ typecheck(SX, sx) .
 
-  ceq typecheck(spectec-TRUNC-SAT(SX, ZERO?), vcvtop) = true
-    if typecheck(SX, sx)
+  ceq typecheck(spectec-CONVERT(HALF?, SX), vcvtop--(_X_(JNN_1, M_1), _X_(FNN_2, M_2))) = true
+    if typecheck(JNN_1, Jnn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ _or_(_and_(_and_(sizenn2(FNN_2) == lsizenn1(JNN_1), lsizenn1(JNN_1) == 32), HALF? == nil), _and_(sizenn2(FNN_2) == (2 * lsizenn1(JNN_1)), HALF? == (LOW ?)))
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M)
+      /\ typecheck(HALF?, iterOpt(half))
+      /\ typecheck(SX, sx) .
+
+  ceq typecheck(spectec-TRUNC-SAT(SX, ZERO?), vcvtop--(_X_(FNN_1, M_1), _X_(INN_2, M_2))) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(INN_2, Inn)
+      /\ _or_(_and_(_and_(sizenn1(FNN_1) == lsizenn2(INN_2), lsizenn2(INN_2) == 32), ZERO? == nil), _and_(sizenn1(FNN_1) == (2 * lsizenn2(INN_2)), ZERO? == (ZERO ?)))
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M)
+      /\ typecheck(SX, sx)
       /\ typecheck(ZERO?, iterOpt(spectec-zero)) .
 
-  ceq typecheck(spectec-CONVERT(HALF?, SX), vcvtop) = true
-    if typecheck(HALF?, iterOpt(half))
-      /\ typecheck(SX, sx) .
+  ceq typecheck(spectec-DEMOTE(VALUE-3), vcvtop--(_X_(FNN_1, M_1), _X_(FNN_2, M_2))) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ sizenn1(FNN_1) == (2 * sizenn2(FNN_2))
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M)
+      /\ typecheck(VALUE-3, spectec-zero) .
 
-  ceq typecheck(spectec-DEMOTE(VALUE-3), vcvtop) = true
-    if typecheck(VALUE-3, spectec-zero) .
-
-  eq typecheck(PROMOTELOW, vcvtop) = true .
+  ceq typecheck(PROMOTELOW, vcvtop--(_X_(FNN_1, M_1), _X_(FNN_2, M_2))) = true
+    if typecheck(FNN_1, Fnn)
+      /\ typecheck(FNN_2, Fnn)
+      /\ (2 * sizenn1(FNN_1)) == sizenn2(FNN_2)
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M) .
 
   ceq typecheck(SHL, vshiftop-(_X_(JNN, M-2))) = true
     if typecheck(JNN, Jnn)
@@ -2285,22 +2355,29 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(# M-2, spectec-M)
       /\ typecheck(VALUE-3, sx) .
 
-  ceq typecheck(EXTADD-PAIRWISE(VALUE-3), vextunop-(_X_(JNN, M-2))) = true
-    if _and_(16 <= lsizenn(JNN), lsizenn(JNN) <= 32)
-      /\ typecheck(JNN, Jnn)
-      /\ typecheck(# M-2, spectec-M)
+  ceq typecheck(EXTADD-PAIRWISE(VALUE-3), vextunop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2))) = true
+    if typecheck(JNN_1, Jnn)
+      /\ typecheck(JNN_2, Jnn)
+      /\ _and_(16 <= (2 * lsizenn1(JNN_1)), _and_((2 * lsizenn1(JNN_1)) == lsizenn2(JNN_2), lsizenn2(JNN_2) <= 32))
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M)
       /\ typecheck(VALUE-3, sx) .
 
-  ceq typecheck(EXTMUL(HALF, SX), vextbinop-(_X_(JNN, M-2))) = true
-    if typecheck(JNN, Jnn)
-      /\ typecheck(# M-2, spectec-M)
+  ceq typecheck(EXTMUL(HALF, SX), vextbinop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2))) = true
+    if typecheck(JNN_1, Jnn)
+      /\ typecheck(JNN_2, Jnn)
+      /\ _and_((2 * lsizenn1(JNN_1)) == lsizenn2(JNN_2), lsizenn2(JNN_2) >= 16)
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M)
       /\ typecheck(HALF, half)
       /\ typecheck(SX, sx) .
 
-  ceq typecheck(DOTS, vextbinop-(_X_(JNN, M-2))) = true
-    if lsizenn(JNN) == 32
-      /\ typecheck(JNN, Jnn)
-      /\ typecheck(# M-2, spectec-M) .
+  ceq typecheck(DOTS, vextbinop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2))) = true
+    if typecheck(JNN_1, Jnn)
+      /\ typecheck(JNN_2, Jnn)
+      /\ _and_((2 * lsizenn1(JNN_1)) == lsizenn2(JNN_2), lsizenn2(JNN_2) == 32)
+      /\ typecheck(# M_1, spectec-M)
+      /\ typecheck(# M_2, spectec-M) .
 
   ceq typecheck({ (field('ALIGN, # VALUE) ; field('OFFSET, # VALUE-5)) }, memarg) = true
     if typecheck(# VALUE, u32)
@@ -2312,12 +2389,21 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(# SZ, sz)
       /\ typecheck(SX, sx) .
 
-  ceq typecheck(SHAPE_X_-_(NAT, NAT-2, SX), vloadop) = true
-    if typecheck(SX, sx) .
+  ceq typecheck(SHAPE_X_-_(SZ, M-2, SX), vloadop-(VECTYPE)) = true
+    if _and_((# ((SZ * M-2) : nat <:> rat)) == (# ((vsize(VECTYPE) : nat <:> rat) / 2)), M-2 > 1)
+      /\ typecheck(VECTYPE, vectype)
+      /\ typecheck(# SZ, sz)
+      /\ typecheck(# M-2, spectec-M)
+      /\ typecheck(SX, sx) .
 
-  eq typecheck(SPLAT(VALUE), vloadop) = true .
+  ceq typecheck(SPLAT(VALUE), vloadop-(VECTYPE)) = true
+    if typecheck(VECTYPE, vectype)
+      /\ typecheck(# VALUE, sz) .
 
-  eq typecheck(spectec-ZERO(VALUE), vloadop) = true .
+  ceq typecheck(spectec-ZERO(SZ), vloadop-(VECTYPE)) = true
+    if SZ >= 32
+      /\ typecheck(VECTYPE, vectype)
+      /\ typecheck(# SZ, sz) .
 
   ceq typecheck(-RESULT(VALUE-4), blocktype) = true
     if typecheck(VALUE-4, iterOpt(valtype)) .
@@ -2382,14 +2468,11 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(NUMTYPE, numtype)
       /\ typecheck(VALUE2, relop-(NUMTYPE)) .
 
-  ceq typecheck(CVTOP(NUMTYPE_1, NUMTYPE_2, CVTOP-2), instr) = true
+  ceq typecheck(CVTOP(NUMTYPE_1, NUMTYPE_2, VALUE3), instr) = true
     if NUMTYPE_1 =/= NUMTYPE_2
       /\ typecheck(NUMTYPE_1, numtype)
       /\ typecheck(NUMTYPE_2, numtype)
-      /\ typecheck(CVTOP-2, cvtop) .
-
-  ceq typecheck(spectec-EXTEND(NUMTYPE, N-3), instr) = true
-    if typecheck(NUMTYPE, numtype) .
+      /\ typecheck(VALUE3, cvtop--(NUMTYPE_2, NUMTYPE_1)) .
 
   ceq typecheck(VCONST(VECTYPE, VALUE2-2), instr) = true
     if typecheck(VECTYPE, vectype)
@@ -2447,7 +2530,7 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(VALUE-3, shape) .
 
   ceq typecheck(VEXTRACT-LANE(SHAPE, SX?, LANEIDX-2), instr) = true
-    if (SX? =/= nil) == (spectec-lanetype(SHAPE) =/= unpack(spectec-lanetype(SHAPE)))
+    if occurs(spectec-lanetype(SHAPE), I32 (I64 (F32 F64))) == (SX? == nil)
       /\ typecheck(SHAPE, shape)
       /\ typecheck(SX?, iterOpt(sx))
       /\ typecheck(# LANEIDX-2, laneidx) .
@@ -2457,16 +2540,14 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(# LANEIDX-2, laneidx) .
 
   ceq typecheck(VEXTUNOP(ISHAPE_1, ISHAPE_2, VALUE3), instr) = true
-    if lsize(spectec-lanetype(ISHAPE_1)) == (2 * lsize(spectec-lanetype(ISHAPE_2)))
-      /\ typecheck(ISHAPE_1, ishape)
+    if typecheck(ISHAPE_1, ishape)
       /\ typecheck(ISHAPE_2, ishape)
-      /\ typecheck(VALUE3, vextunop-(ISHAPE_1)) .
+      /\ typecheck(VALUE3, vextunop--(ISHAPE_2, ISHAPE_1)) .
 
   ceq typecheck(VEXTBINOP(ISHAPE_1, ISHAPE_2, VALUE3), instr) = true
-    if lsize(spectec-lanetype(ISHAPE_1)) == (2 * lsize(spectec-lanetype(ISHAPE_2)))
-      /\ typecheck(ISHAPE_1, ishape)
+    if typecheck(ISHAPE_1, ishape)
       /\ typecheck(ISHAPE_2, ishape)
-      /\ typecheck(VALUE3, vextbinop-(ISHAPE_1)) .
+      /\ typecheck(VALUE3, vextbinop--(ISHAPE_2, ISHAPE_1)) .
 
   ceq typecheck(VNARROW(ISHAPE_1, ISHAPE_2, SX), instr) = true
     if _and_(lsize(spectec-lanetype(ISHAPE_2)) == (2 * lsize(spectec-lanetype(ISHAPE_1))), (2 * lsize(spectec-lanetype(ISHAPE_1))) <= 32)
@@ -2474,10 +2555,10 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(ISHAPE_2, ishape)
       /\ typecheck(SX, sx) .
 
-  ceq typecheck(VCVTOP(SHAPE, SHAPE-2, VCVTOP-2), instr) = true
-    if typecheck(SHAPE, shape)
-      /\ typecheck(SHAPE-2, shape)
-      /\ typecheck(VCVTOP-2, vcvtop) .
+  ceq typecheck(VCVTOP(SHAPE_1, SHAPE_2, VALUE3), instr) = true
+    if typecheck(SHAPE_1, shape)
+      /\ typecheck(SHAPE_2, shape)
+      /\ typecheck(VALUE3, vcvtop--(SHAPE_2, SHAPE_1)) .
 
   ceq typecheck(REF.NULL(VALUE-3), instr) = true
     if typecheck(VALUE-3, reftype) .
@@ -2540,9 +2621,9 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(SZ?, iterOpt(sz))
       /\ typecheck(MEMARG, memarg) .
 
-  ceq typecheck(VLOAD(VECTYPE, VLOADOP?, MEMARG), instr) = true
+  ceq typecheck(VLOAD(VECTYPE, VALUE2-3, MEMARG), instr) = true
     if typecheck(VECTYPE, vectype)
-      /\ typecheck(VLOADOP?, iterOpt(vloadop))
+      /\ typecheck(VALUE2-3, iterOpt(vloadop-(VECTYPE)))
       /\ typecheck(MEMARG, memarg) .
 
   ceq typecheck(VLOAD-LANE(VECTYPE, SZ, MEMARG, LANEIDX-2), instr) = true
@@ -2825,11 +2906,9 @@ mod SPEC2MAUDE-GENERATED is
 
   eq spectec-binop-(INN, XOR, # IN_1, # IN_2) = # ixor-(sizenn(INN), IN_1, IN_2) .
 
-  ceq spectec-binop-(INN, SHL, # IN_1, # IN_2) = # ishl-(sizenn(INN), IN_1, IN_2)
-    if _and_(IN_2 >= 0, IN_2 <= 4294967295) .
+  eq spectec-binop-(INN, SHL, # IN_1, # IN_2) = # ishl-(sizenn(INN), IN_1, IN_2) .
 
-  ceq spectec-binop-(INN, SHR(SX), # IN_1, # IN_2) = # ishr-(sizenn(INN), SX, IN_1, IN_2)
-    if _and_(IN_2 >= 0, IN_2 <= 4294967295) .
+  eq spectec-binop-(INN, SHR(SX), # IN_1, # IN_2) = # ishr-(sizenn(INN), SX, IN_1, IN_2) .
 
   eq spectec-binop-(INN, ROTL, # IN_1, # IN_2) = # irotl-(sizenn(INN), IN_1, IN_2) .
 
@@ -2913,36 +2992,25 @@ mod SPEC2MAUDE-GENERATED is
 
   eq spectec-relop-(FNN, spectec-GE, FN_1, FN_2) = fge-(sizenn(FNN), FN_1, FN_2) .
 
-  ceq cvtop--(INN_1, INN_2, EXTEND(SX), # IN_1) = # extend--(sizenn1(INN_1), sizenn2(INN_2), SX, IN_1)
-    if typecheck(INN_2, Inn) .
+  eq spectec-cvtop--(INN_1, INN_2, EXTEND(SX), # IN_1) = # extend--(sizenn1(INN_1), sizenn2(INN_2), SX, IN_1) .
 
-  ceq cvtop--(INN_1, INN_2, WRAP, # IN_1) = # wrap--(sizenn1(INN_1), sizenn2(INN_2), IN_1)
-    if typecheck(INN_2, Inn) .
+  eq spectec-cvtop--(INN_1, INN_2, WRAP, # IN_1) = # wrap--(sizenn1(INN_1), sizenn2(INN_2), IN_1) .
 
-  ceq cvtop--(FNN_1, INN_2, spectec-TRUNC(SX), FN_1) = list-(num-(INN_2), trunc--(sizenn1(FNN_1), sizenn2(INN_2), SX, FN_1))
-    if typecheck(FNN_1, Fnn)
-      /\ typecheck(INN_2, Inn) .
+  eq spectec-cvtop--(FNN_1, INN_2, spectec-TRUNC(SX), FN_1) = list-(num-(INN_2), trunc--(sizenn1(FNN_1), sizenn2(INN_2), SX, FN_1)) .
 
-  ceq cvtop--(FNN_1, INN_2, TRUNC-SAT(SX), FN_1) = list-(num-(INN_2), trunc-sat--(sizenn1(FNN_1), sizenn2(INN_2), SX, FN_1))
-    if typecheck(FNN_1, Fnn)
-      /\ typecheck(INN_2, Inn) .
+  eq spectec-cvtop--(FNN_1, INN_2, TRUNC-SAT(SX), FN_1) = list-(num-(INN_2), trunc-sat--(sizenn1(FNN_1), sizenn2(INN_2), SX, FN_1)) .
 
-  ceq cvtop--(INN_1, FNN_2, CONVERT(SX), # IN_1) = convert--(sizenn1(INN_1), sizenn2(FNN_2), SX, IN_1)
-    if typecheck(FNN_2, Fnn) .
+  eq spectec-cvtop--(INN_1, FNN_2, CONVERT(SX), # IN_1) = convert--(sizenn1(INN_1), sizenn2(FNN_2), SX, IN_1) .
 
-  ceq cvtop--(FNN_1, FNN_2, PROMOTE, FN_1) = promote--(sizenn1(FNN_1), sizenn2(FNN_2), FN_1)
-    if typecheck(FNN_1, Fnn)
-      /\ typecheck(FNN_2, Fnn) .
+  eq spectec-cvtop--(FNN_1, FNN_2, PROMOTE, FN_1) = promote--(sizenn1(FNN_1), sizenn2(FNN_2), FN_1) .
 
-  ceq cvtop--(FNN_1, FNN_2, DEMOTE, FN_1) = demote--(sizenn1(FNN_1), sizenn2(FNN_2), FN_1)
-    if typecheck(FNN_1, Fnn)
-      /\ typecheck(FNN_2, Fnn) .
+  eq spectec-cvtop--(FNN_1, FNN_2, DEMOTE, FN_1) = demote--(sizenn1(FNN_1), sizenn2(FNN_2), FN_1) .
 
-  ceq cvtop--(INN_1, FNN_2, REINTERPRET, # IN_1) = reinterpret--(INN_1, FNN_2, # IN_1)
+  ceq spectec-cvtop--(INN_1, FNN_2, REINTERPRET, # IN_1) = reinterpret--(INN_1, FNN_2, # IN_1)
     if typecheck(FNN_2, Fnn)
       /\ spectec-size(INN_1) == spectec-size(FNN_2) .
 
-  ceq cvtop--(FNN_1, INN_2, REINTERPRET, FN_1) = # #rat(reinterpret--(FNN_1, INN_2, FN_1))
+  ceq spectec-cvtop--(FNN_1, INN_2, REINTERPRET, FN_1) = # #rat(reinterpret--(FNN_1, INN_2, FN_1))
     if typecheck(FNN_1, Fnn)
       /\ typecheck(INN_2, Inn)
       /\ spectec-size(FNN_1) == spectec-size(INN_2) .
@@ -2992,41 +3060,47 @@ mod SPEC2MAUDE-GENERATED is
   ceq isub-sat-(N-2, S, I_1, I_2) = inv-signed-(N-2, sat-s-(N-2, _-_(signed-(N-2, I_1), signed-(N-2, I_2))))
     if _and_(inv-signed-(N-2, sat-s-(N-2, _-_(signed-(N-2, I_1), signed-(N-2, I_2)))) >= 0, inv-signed-(N-2, sat-s-(N-2, _-_(signed-(N-2, I_1), signed-(N-2, I_2)))) <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat)) .
 
-  ceq packnum-(NUMTYPE, C-2) = C-2
-    if typecheck(NUMTYPE, numtype) .
+  ceq packnum-(INN, # C-2) = # C-2
+    if typecheck(INN, Inn) .
 
-  ceq packnum-(PACKTYPE, # C-3) = # wrap--(spectec-size(unpack(PACKTYPE)), psize(PACKTYPE), C-3)
+  ceq packnum-(FNN, C-3) = C-3
+    if typecheck(FNN, Fnn) .
+
+  ceq packnum-(PACKTYPE, # C-2) = # wrap--(spectec-size(unpack(PACKTYPE)), psize(PACKTYPE), C-2)
     if typecheck(PACKTYPE, packtype) .
 
-  ceq unpacknum-(NUMTYPE, C-2) = C-2
-    if typecheck(NUMTYPE, numtype) .
+  ceq unpacknum-(INN, # C-2) = # C-2
+    if typecheck(INN, Inn) .
 
-  ceq unpacknum-(PACKTYPE, # C-3) = # extend--(psize(PACKTYPE), spectec-size(unpack(PACKTYPE)), U, C-3)
+  ceq unpacknum-(FNN, C-3) = C-3
+    if typecheck(FNN, Fnn) .
+
+  ceq unpacknum-(PACKTYPE, # C-2) = # extend--(psize(PACKTYPE), spectec-size(unpack(PACKTYPE)), U, C-2)
     if typecheck(PACKTYPE, packtype) .
 
-  eq zeroop(spectec-EXTEND(HALF, SX)) = nil .
+  eq zeroop(_X_(JNN_1, M_1), _X_(JNN_2, M_2), spectec-EXTEND(HALF, SX)) = nil .
 
-  ceq zeroop(spectec-CONVERT(HALF?, SX)) = nil
+  ceq zeroop(_X_(JNN_1, M_1), _X_(FNN_2, M_2), spectec-CONVERT(HALF?, SX)) = nil
     if size(HALF?) <= 1 .
 
-  ceq zeroop(spectec-TRUNC-SAT(SX, ZERO?)) = ZERO?
+  ceq zeroop(_X_(FNN_1, M_1), _X_(INN_2, M_2), spectec-TRUNC-SAT(SX, ZERO?)) = ZERO?
     if size(ZERO?) <= 1 .
 
-  eq zeroop(spectec-DEMOTE(ZERO-2)) = ZERO-2 ? .
+  eq zeroop(_X_(FNN_1, M_1), _X_(FNN_2, M_2), spectec-DEMOTE(ZERO-3)) = ZERO-3 ? .
 
-  eq zeroop(PROMOTELOW) = nil .
+  eq zeroop(_X_(FNN_1, M_1), _X_(FNN_2, M_2), PROMOTELOW) = nil .
 
-  eq halfop(spectec-EXTEND(HALF, SX)) = HALF ? .
+  eq halfop(_X_(JNN_1, M_1), _X_(JNN_2, M_2), spectec-EXTEND(HALF, SX)) = HALF ? .
 
-  ceq halfop(spectec-CONVERT(HALF?, SX)) = HALF?
+  ceq halfop(_X_(JNN_1, M_1), _X_(FNN_2, M_2), spectec-CONVERT(HALF?, SX)) = HALF?
     if size(HALF?) <= 1 .
 
-  ceq halfop(spectec-TRUNC-SAT(SX, ZERO?)) = nil
+  ceq halfop(_X_(FNN_1, M_1), _X_(INN_2, M_2), spectec-TRUNC-SAT(SX, ZERO?)) = nil
     if size(ZERO?) <= 1 .
 
-  eq halfop(spectec-DEMOTE(ZERO-2)) = nil .
+  eq halfop(_X_(FNN_1, M_1), _X_(FNN_2, M_2), spectec-DEMOTE(ZERO-3)) = nil .
 
-  eq halfop(PROMOTELOW) = LOW ? .
+  eq halfop(_X_(FNN_1, M_1), _X_(FNN_2, M_2), PROMOTELOW) = LOW ? .
 
   eq spectec-half(LOW, I, J) = I .
 
@@ -3046,156 +3120,199 @@ mod SPEC2MAUDE-GENERATED is
 
   ceq spectec-vunop-(_X_(JNN, M-2), ABS, V128_1) = # V128-2
     if typecheck(JNN, Jnn)
+      /\ (lsize(JNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-iabs(JNN, M-2, LANE_1*)) .
 
   ceq spectec-vunop-(_X_(JNN, M-2), spectec-NEG, V128_1) = # V128-2
     if typecheck(JNN, Jnn)
+      /\ (lsize(JNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-ineg(JNN, M-2, LANE_1*)) .
 
   ceq spectec-vunop-(_X_(JNN, M-2), POPCNT, V128_1) = # V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-ipopcnt(JNN, M-2, LANE_1*)) .
 
   ceq spectec-vunop-(_X_(FNN, M-2), ABS, V128_1) = V128*
     if typecheck(FNN, Fnn)
+      /\ (lsize(FNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE** := setproduct-(lane-(FNN), map-fabs(FNN, LANE_1*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vunop-(_X_(FNN, M-2), spectec-NEG, V128_1) = V128*
     if typecheck(FNN, Fnn)
+      /\ (lsize(FNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE** := setproduct-(lane-(FNN), map-fneg(FNN, LANE_1*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vunop-(_X_(FNN, M-2), SQRT, V128_1) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE** := setproduct-(lane-(FNN), map-fsqrt(FNN, LANE_1*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vunop-(_X_(FNN, M-2), CEIL, V128_1) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE** := setproduct-(lane-(FNN), map-fceil(FNN, LANE_1*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vunop-(_X_(FNN, M-2), FLOOR, V128_1) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE** := setproduct-(lane-(FNN), map-ffloor(FNN, LANE_1*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vunop-(_X_(FNN, M-2), TRUNC, V128_1) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE** := setproduct-(lane-(FNN), map-ftrunc(FNN, LANE_1*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vunop-(_X_(FNN, M-2), NEAREST, V128_1) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE** := setproduct-(lane-(FNN), map-fnearest(FNN, LANE_1*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), ADD, V128_1, V128_2) = # V128-2
     if typecheck(JNN, Jnn)
+      /\ (lsize(JNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-vbinop-iadd(JNN, M-2, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), SUB, V128_1, V128_2) = # V128-2
     if typecheck(JNN, Jnn)
+      /\ (lsize(JNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-isub(JNN, M-2, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), spectec-MIN(SX), V128_1, V128_2) = # V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-imin(JNN, M-2, SX, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), spectec-MAX(SX), V128_1, V128_2) = # V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-imax(JNN, M-2, SX, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), ADD-SAT(SX), V128_1, V128_2) = # V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-iadd-sat(JNN, M-2, SX, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), SUB-SAT(SX), V128_1, V128_2) = # V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-isub-sat(JNN, M-2, SX, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), MUL, V128_1, V128_2) = # V128-2
     if typecheck(JNN, Jnn)
+      /\ (lsize(JNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-vbinop-imul(JNN, M-2, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), AVGRU, V128_1, V128_2) = # V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-iavgr(JNN, M-2, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(JNN, M-2), Q15MULR-SATS, V128_1, V128_2) = # V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), map-iq15mulr-sat(JNN, M-2, LANE_1*, LANE_2*)) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), ADD, V128_1, V128_2) = V128*
     if typecheck(FNN, Fnn)
+      /\ (lsize(FNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fadd(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), SUB, V128_1, V128_2) = V128*
     if typecheck(FNN, Fnn)
+      /\ (lsize(FNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fsub(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), MUL, V128_1, V128_2) = V128*
     if typecheck(FNN, Fnn)
+      /\ (lsize(FNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fmul(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), spectec-DIV, V128_1, V128_2) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fdiv(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), MIN, V128_1, V128_2) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fmin(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), MAX, V128_1, V128_2) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fmax(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), PMIN, V128_1, V128_2) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fpmin(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vbinop-(_X_(FNN, M-2), PMAX, V128_1, V128_2) = V128*
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ LANE** := setproduct-(lane-(FNN), map-fpmax(FNN, LANE_1*, LANE_2*))
+      /\ all-vunop(FNN, M-2, LANE**)
       /\ V128* := map-inv-lanes(FNN, M-2, LANE**) .
 
   ceq spectec-vrelop-(_X_(JNN, M-2), EQ, V128_1, V128_2) = V128-2
     if typecheck(JNN, Jnn)
+      /\ (lsize(JNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ all-vrelop(JNN, LANE_1*, LANE_2*)
@@ -3204,6 +3321,7 @@ mod SPEC2MAUDE-GENERATED is
 
   ceq spectec-vrelop-(_X_(JNN, M-2), NE, V128_1, V128_2) = V128-2
     if typecheck(JNN, Jnn)
+      /\ (lsize(JNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ all-vrelop-2(JNN, LANE_1*, LANE_2*)
@@ -3211,28 +3329,32 @@ mod SPEC2MAUDE-GENERATED is
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(JNN, M-2), LT(SX), V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ all-vrelop-3(JNN, SX, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-3(JNN, SX, LANE_1*, LANE_2*)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(JNN, M-2), GT(SX), V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ all-vrelop-4(JNN, SX, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-4(JNN, SX, LANE_1*, LANE_2*)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(JNN, M-2), LE(SX), V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ all-vrelop-5(JNN, SX, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-5(JNN, SX, LANE_1*, LANE_2*)
       /\ V128-2 := inv-lanes-(_X_(JNN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(JNN, M-2), GE(SX), V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
+    if (lsize(JNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(JNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(JNN, M-2), V128_2)
       /\ all-vrelop-6(JNN, SX, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-6(JNN, SX, LANE_1*, LANE_2*)
@@ -3240,117 +3362,163 @@ mod SPEC2MAUDE-GENERATED is
 
   ceq spectec-vrelop-(_X_(FNN, M-2), EQ, V128_1, V128_2) = V128-2
     if typecheck(FNN, Fnn)
+      /\ (lsize(FNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ all-vrelop-7(FNN, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-7(FNN, LANE_1*, LANE_2*)
       /\ INN := inv-isize(spectec-size(FNN))
       /\ isize(INN) == spectec-size(FNN)
+      /\ (lsize(INN) * M-2) == 128
       /\ all-vrelop-8(FNN, INN, LANE_3*)
       /\ V128-2 := inv-lanes-(_X_(INN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(FNN, M-2), NE, V128_1, V128_2) = V128-2
     if typecheck(FNN, Fnn)
+      /\ (lsize(FNN) * M-2) == 128
       /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ all-vrelop-9(FNN, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-8(FNN, LANE_1*, LANE_2*)
       /\ INN := inv-isize(spectec-size(FNN))
       /\ isize(INN) == spectec-size(FNN)
+      /\ (lsize(INN) * M-2) == 128
       /\ all-vrelop-8(FNN, INN, LANE_3*)
       /\ V128-2 := inv-lanes-(_X_(INN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(FNN, M-2), spectec-LT, V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ all-vrelop-10(FNN, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-9(FNN, LANE_1*, LANE_2*)
       /\ INN := inv-isize(spectec-size(FNN))
       /\ isize(INN) == spectec-size(FNN)
+      /\ (lsize(INN) * M-2) == 128
       /\ all-vrelop-8(FNN, INN, LANE_3*)
       /\ V128-2 := inv-lanes-(_X_(INN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(FNN, M-2), spectec-GT, V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ all-vrelop-11(FNN, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-10(FNN, LANE_1*, LANE_2*)
       /\ INN := inv-isize(spectec-size(FNN))
       /\ isize(INN) == spectec-size(FNN)
+      /\ (lsize(INN) * M-2) == 128
       /\ all-vrelop-8(FNN, INN, LANE_3*)
       /\ V128-2 := inv-lanes-(_X_(INN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(FNN, M-2), spectec-LE, V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ all-vrelop-12(FNN, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-11(FNN, LANE_1*, LANE_2*)
       /\ INN := inv-isize(spectec-size(FNN))
       /\ isize(INN) == spectec-size(FNN)
+      /\ (lsize(INN) * M-2) == 128
       /\ all-vrelop-8(FNN, INN, LANE_3*)
       /\ V128-2 := inv-lanes-(_X_(INN, M-2), LANE_3*) .
 
   ceq spectec-vrelop-(_X_(FNN, M-2), spectec-GE, V128_1, V128_2) = V128-2
-    if LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
+    if (lsize(FNN) * M-2) == 128
+      /\ LANE_1* := lanes-(_X_(FNN, M-2), V128_1)
       /\ LANE_2* := lanes-(_X_(FNN, M-2), V128_2)
       /\ all-vrelop-13(FNN, LANE_1*, LANE_2*)
       /\ LANE_3* := map-vrelop-extend-12(FNN, LANE_1*, LANE_2*)
       /\ INN := inv-isize(spectec-size(FNN))
       /\ isize(INN) == spectec-size(FNN)
+      /\ (lsize(INN) * M-2) == 128
       /\ all-vrelop-8(FNN, INN, LANE_3*)
       /\ V128-2 := inv-lanes-(_X_(INN, M-2), LANE_3*) .
 
-  ceq vcvtop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), spectec-EXTEND(HALF, SX), # IN_1) = # IN_2
-    if typecheck(JNN_1, Jnn)
-      /\ typecheck(JNN_2, Jnn)
-      /\ IN_2 := extend--(lsizenn1(JNN_1), lsizenn2(JNN_2), SX, IN_1) .
+  ceq lcvtop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), spectec-EXTEND(HALF, SX), # IN_1) = # IN_2
+    if IN_2 := extend--(lsizenn1(JNN_1), lsizenn2(JNN_2), SX, IN_1) .
 
-  ceq vcvtop--(_X_(JNN_1, M_1), _X_(FNN_2, M_2), spectec-CONVERT(HALF?, SX), # IN_1) = FN_2
-    if typecheck(JNN_1, Jnn)
-      /\ typecheck(FNN_2, Fnn)
-      /\ size(HALF?) <= 1
+  ceq lcvtop--(_X_(JNN_1, M_1), _X_(FNN_2, M_2), spectec-CONVERT(HALF?, SX), # IN_1) = FN_2
+    if size(HALF?) <= 1
       /\ FN_2 := convert--(lsizenn1(JNN_1), lsizenn2(FNN_2), SX, IN_1) .
 
-  ceq vcvtop--(_X_(FNN_1, M_1), _X_(INN_2, M_2), spectec-TRUNC-SAT(SX, ZERO?), FN_1) = list-(lane-(INN_2), IN_2?)
-    if typecheck(FNN_1, Fnn)
-      /\ typecheck(INN_2, Inn)
-      /\ size(ZERO?) <= 1
+  ceq lcvtop--(_X_(FNN_1, M_1), _X_(INN_2, M_2), spectec-TRUNC-SAT(SX, ZERO?), FN_1) = list-(lane-(INN_2), IN_2?)
+    if size(ZERO?) <= 1
       /\ IN_2? := trunc-sat--(lsizenn1(FNN_1), lsizenn2(INN_2), SX, FN_1)
       /\ size(IN_2?) <= 1 .
 
-  ceq vcvtop--(_X_(FNN_1, M_1), _X_(FNN_2, M_2), spectec-DEMOTE(ZERO), FN_1) = FN_2*
-    if typecheck(FNN_1, Fnn)
-      /\ typecheck(FNN_2, Fnn)
-      /\ FN_2* := demote--(lsizenn1(FNN_1), lsizenn2(FNN_2), FN_1) .
+  ceq lcvtop--(_X_(FNN_1, M_1), _X_(FNN_2, M_2), spectec-DEMOTE(ZERO), FN_1) = FN_2*
+    if FN_2* := demote--(lsizenn1(FNN_1), lsizenn2(FNN_2), FN_1) .
 
-  ceq vcvtop--(_X_(FNN_1, M_1), _X_(FNN_2, M_2), PROMOTELOW, FN_1) = FN_2*
-    if typecheck(FNN_1, Fnn)
-      /\ typecheck(FNN_2, Fnn)
-      /\ FN_2* := promote--(lsizenn1(FNN_1), lsizenn2(FNN_2), FN_1) .
+  ceq lcvtop--(_X_(FNN_1, M_1), _X_(FNN_2, M_2), PROMOTELOW, FN_1) = FN_2*
+    if FN_2* := promote--(lsizenn1(FNN_1), lsizenn2(FNN_2), FN_1) .
 
-  ceq vextunop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), EXTADD-PAIRWISE(SX), C_1) = C-3
-    if CI* := lanes-(_X_(JNN_2, M_2), C_1)
-      /\ tuple(seq(CJ_1*) seq(CJ_2*)) := unzip-vextunop(JNN_1, inv-concat-(iN(lsizenn1(JNN_1)), map-vextunop-extend(JNN_1, JNN_2, SX, CI*)))
-      /\ concat-(iN(lsizenn1(JNN_1)), map-vextunop(JNN_1, CJ_1*, CJ_2*)) == map-vextunop-extend(JNN_1, JNN_2, SX, CI*)
-      /\ C-3 := inv-lanes-(_X_(JNN_1, M_1), map-vextunop-iadd(JNN_1, M_1, CJ_1*, CJ_2*)) .
+  ceq spectec-vcvtop--(_X_(LNN_1, M-2), _X_(LNN_2, M-2), VCVTOP-2, V128_1) = choose-vcvtop(map-inv-lanes(LNN_2, M-2, C**))
+    if (lsize(LNN_1) * M-2) == 128
+      /\ (lsize(LNN_2) * M-2) == 128
+      /\ _and_(halfop(_X_(LNN_1, M-2), _X_(LNN_2, M-2), VCVTOP-2) == nil, zeroop(_X_(LNN_1, M-2), _X_(LNN_2, M-2), VCVTOP-2) == nil)
+      /\ typecheck(LNN_1, Lnn)
+      /\ typecheck(LNN_2, Lnn)
+      /\ C_1* := lanes-(_X_(LNN_1, M-2), V128_1)
+      /\ all-vcvtop(LNN_1, M-2, C_1*)
+      /\ all-vcvtop(LNN_2, M-2, C_1*)
+      /\ C** := setproduct-(lane-(LNN_2), map-vcvtop-lcvtop(LNN_2, LNN_1, M-2, VCVTOP-2, C_1*))
+      /\ all-vunop(LNN_2, M-2, C**) .
 
-  ceq vextbinop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), EXTMUL(HALF, SX), C_1, C_2) = C-3
-    if CI_1* := lanes-(_X_(JNN_2, M_2), C_1) [ spectec-half(HALF, 0, M_1) : M_1 ]
-      /\ CI_2* := lanes-(_X_(JNN_2, M_2), C_2) [ spectec-half(HALF, 0, M_1) : M_1 ]
-      /\ C-3 := inv-lanes-(_X_(JNN_1, M_1), map-vextbinop-imul(JNN_1, M_1, JNN_2, SX, CI_1*, CI_2*)) .
+  rl choose-vcvtop(CHOICE-PREFIX ((# V128-2) CHOICE-REST)) => V128-2 .
 
-  ceq vextbinop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), DOTS, C_1, C_2) = C-3
-    if CI_1* := lanes-(_X_(JNN_2, M_2), C_1)
-      /\ CI_2* := lanes-(_X_(JNN_2, M_2), C_2)
-      /\ tuple(seq(CJ_1*) seq(CJ_2*)) := unzip-vextunop(JNN_1, inv-concat-(iN(lsizenn1(JNN_1)), map-vextbinop-imul-2(JNN_1, JNN_2, CI_1*, CI_2*)))
-      /\ concat-(iN(lsizenn1(JNN_1)), map-vextunop(JNN_1, CJ_1*, CJ_2*)) == map-vextbinop-imul-2(JNN_1, JNN_2, CI_1*, CI_2*)
-      /\ C-3 := inv-lanes-(_X_(JNN_1, M_1), map-vextunop-iadd(JNN_1, M_1, CJ_1*, CJ_2*)) .
+  ceq spectec-vcvtop--(_X_(LNN_1, M_1), _X_(LNN_2, M_2), VCVTOP-2, V128_1) = choose-vcvtop(map-inv-lanes(LNN_2, M_2, C**))
+    if (lsize(LNN_1) * M_1) == 128
+      /\ (lsize(LNN_2) * M_2) == 128
+      /\ typecheck(LNN_1, Lnn)
+      /\ typecheck(LNN_2, Lnn)
+      /\ HALF ? := halfop(_X_(LNN_1, M_1), _X_(LNN_2, M_2), VCVTOP-2)
+      /\ C_1* := lanes-(_X_(LNN_1, M_1), V128_1) [ spectec-half(HALF, 0, M_2) : M_2 ]
+      /\ all-vcvtop(LNN_1, M_1, C_1*)
+      /\ all-vcvtop(LNN_2, M_2, C_1*)
+      /\ C** := setproduct-(lane-(LNN_2), map-vcvtop-lcvtop-2(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, C_1*))
+      /\ all-vunop(LNN_2, M_2, C**) .
 
-  ceq spectec-vshiftop-(_X_(JNN, M-2), SHL, # LANE-3, N-3) = # ishl-(lsizenn(JNN), LANE-3, N-3)
-    if _and_(N-3 >= 0, N-3 <= 4294967295) .
+  ceq spectec-vcvtop--(_X_(LNN_1, M_1), _X_(LNN_2, M_2), VCVTOP-2, V128_1) = choose-vcvtop(map-inv-lanes(LNN_2, M_2, C**))
+    if (lsize(LNN_1) * M_1) == 128
+      /\ (lsize(LNN_2) * M_2) == 128
+      /\ zeroop(_X_(LNN_1, M_1), _X_(LNN_2, M_2), VCVTOP-2) == (ZERO ?)
+      /\ typecheck(LNN_1, Lnn)
+      /\ typecheck(LNN_2, Lnn)
+      /\ C_1* := lanes-(_X_(LNN_1, M_1), V128_1)
+      /\ all-vcvtop(LNN_1, M_1, C_1*)
+      /\ all-vcvtop(LNN_2, M_2, C_1*)
+      /\ C** := setproduct-(lane-(LNN_2), map-vcvtop-lcvtop-2(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, C_1*) repeatSeq(M_1, seq(packnum-(LNN_2, zero(unpack(LNN_2))))))
+      /\ all-vunop(LNN_2, M_2, C**) .
 
-  ceq spectec-vshiftop-(_X_(JNN, M-2), SHR(SX), # LANE-3, N-3) = # ishr-(lsizenn(JNN), SX, LANE-3, N-3)
-    if _and_(N-3 >= 0, N-3 <= 4294967295) .
+  ceq spectec-vextunop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), EXTADD-PAIRWISE(SX), C_1-3) = C-2
+    if (lsize(JNN_1) * M_1) == 128
+      /\ (lsize(JNN_2) * M_2) == 128
+      /\ CI* := lanes-(_X_(JNN_1, M_1), C_1-3)
+      /\ tuple(seq(CJ_1*) seq(CJ_2*)) := unzip-vextunop(JNN_2, inv-concat-(iN(lsizenn1(JNN_2)), map-vextunop-extend(JNN_2, JNN_1, SX, CI*)))
+      /\ concat-(iN(lsizenn1(JNN_2)), map-vextunop(JNN_2, CJ_1*, CJ_2*)) == map-vextunop-extend(JNN_2, JNN_1, SX, CI*)
+      /\ C-2 := inv-lanes-(_X_(JNN_2, M_2), map-vextunop-iadd(JNN_2, M_2, CJ_1*, CJ_2*)) .
+
+  ceq spectec-vextbinop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), EXTMUL(HALF, SX), C_1-3, C_2) = C-2
+    if (lsize(JNN_1) * M_1) == 128
+      /\ (lsize(JNN_2) * M_2) == 128
+      /\ CI_1* := lanes-(_X_(JNN_1, M_1), C_1-3) [ spectec-half(HALF, 0, M_2) : M_2 ]
+      /\ CI_2* := lanes-(_X_(JNN_1, M_1), C_2) [ spectec-half(HALF, 0, M_2) : M_2 ]
+      /\ C-2 := inv-lanes-(_X_(JNN_2, M_2), map-vextbinop-imul(JNN_2, M_2, JNN_1, SX, CI_1*, CI_2*)) .
+
+  ceq spectec-vextbinop--(_X_(JNN_1, M_1), _X_(JNN_2, M_2), DOTS, C_1-3, C_2) = C-2
+    if (lsize(JNN_1) * M_1) == 128
+      /\ (lsize(JNN_2) * M_2) == 128
+      /\ CI_1* := lanes-(_X_(JNN_1, M_1), C_1-3)
+      /\ CI_2* := lanes-(_X_(JNN_1, M_1), C_2)
+      /\ tuple(seq(CJ_1*) seq(CJ_2*)) := unzip-vextunop(JNN_2, inv-concat-(iN(lsizenn2(JNN_2)), map-vextbinop-imul-2(JNN_2, JNN_1, CI_1*, CI_2*)))
+      /\ concat-(iN(lsizenn2(JNN_2)), map-vextunop(JNN_2, CJ_1*, CJ_2*)) == map-vextbinop-imul-2(JNN_2, JNN_1, CI_1*, CI_2*)
+      /\ C-2 := inv-lanes-(_X_(JNN_2, M_2), map-vextunop-iadd(JNN_2, M_2, CJ_1*, CJ_2*)) .
+
+  ceq spectec-vshiftop-(_X_(JNN, M-2), SHL, # LANE-3, N-3) = # ishl-(lsizenn(JNN), LANE-3, _rem_(N-3, lsizenn(JNN)))
+    if _and_(_rem_(N-3, lsizenn(JNN)) >= 0, _rem_(N-3, lsizenn(JNN)) <= (_-_((2 ^ lsize(JNN)) : nat <:> int, 1) : int <:> nat)) .
+
+  ceq spectec-vshiftop-(_X_(JNN, M-2), SHR(SX), # LANE-3, N-3) = # ishr-(lsizenn(JNN), SX, LANE-3, _rem_(N-3, lsizenn(JNN)))
+    if _and_(_rem_(N-3, lsizenn(JNN)) >= 0, _rem_(N-3, lsizenn(JNN)) <= (_-_((2 ^ lsize(JNN)) : nat <:> int, 1) : int <:> nat)) .
 
   eq typecheck(# VALUE, addr) = typecheck(# VALUE, nat) .
 
@@ -3526,14 +3694,11 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(NUMTYPE, numtype)
       /\ typecheck(VALUE2, relop-(NUMTYPE)) .
 
-  ceq typecheck(CVTOP(NUMTYPE_1, NUMTYPE_2, CVTOP-2), admininstr) = true
+  ceq typecheck(CVTOP(NUMTYPE_1, NUMTYPE_2, VALUE3), admininstr) = true
     if NUMTYPE_1 =/= NUMTYPE_2
       /\ typecheck(NUMTYPE_1, numtype)
       /\ typecheck(NUMTYPE_2, numtype)
-      /\ typecheck(CVTOP-2, cvtop) .
-
-  ceq typecheck(spectec-EXTEND(NUMTYPE, N-3), admininstr) = true
-    if typecheck(NUMTYPE, numtype) .
+      /\ typecheck(VALUE3, cvtop--(NUMTYPE_2, NUMTYPE_1)) .
 
   ceq typecheck(VCONST(VECTYPE, VALUE2-2), admininstr) = true
     if typecheck(VECTYPE, vectype)
@@ -3591,7 +3756,7 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(VALUE-3, shape) .
 
   ceq typecheck(VEXTRACT-LANE(SHAPE, SX?, LANEIDX-2), admininstr) = true
-    if (SX? =/= nil) == (spectec-lanetype(SHAPE) =/= unpack(spectec-lanetype(SHAPE)))
+    if occurs(spectec-lanetype(SHAPE), I32 (I64 (F32 F64))) == (SX? == nil)
       /\ typecheck(SHAPE, shape)
       /\ typecheck(SX?, iterOpt(sx))
       /\ typecheck(# LANEIDX-2, laneidx) .
@@ -3601,16 +3766,14 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(# LANEIDX-2, laneidx) .
 
   ceq typecheck(VEXTUNOP(ISHAPE_1, ISHAPE_2, VALUE3), admininstr) = true
-    if lsize(spectec-lanetype(ISHAPE_1)) == (2 * lsize(spectec-lanetype(ISHAPE_2)))
-      /\ typecheck(ISHAPE_1, ishape)
+    if typecheck(ISHAPE_1, ishape)
       /\ typecheck(ISHAPE_2, ishape)
-      /\ typecheck(VALUE3, vextunop-(ISHAPE_1)) .
+      /\ typecheck(VALUE3, vextunop--(ISHAPE_2, ISHAPE_1)) .
 
   ceq typecheck(VEXTBINOP(ISHAPE_1, ISHAPE_2, VALUE3), admininstr) = true
-    if lsize(spectec-lanetype(ISHAPE_1)) == (2 * lsize(spectec-lanetype(ISHAPE_2)))
-      /\ typecheck(ISHAPE_1, ishape)
+    if typecheck(ISHAPE_1, ishape)
       /\ typecheck(ISHAPE_2, ishape)
-      /\ typecheck(VALUE3, vextbinop-(ISHAPE_1)) .
+      /\ typecheck(VALUE3, vextbinop--(ISHAPE_2, ISHAPE_1)) .
 
   ceq typecheck(VNARROW(ISHAPE_1, ISHAPE_2, SX), admininstr) = true
     if _and_(lsize(spectec-lanetype(ISHAPE_2)) == (2 * lsize(spectec-lanetype(ISHAPE_1))), (2 * lsize(spectec-lanetype(ISHAPE_1))) <= 32)
@@ -3618,10 +3781,10 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(ISHAPE_2, ishape)
       /\ typecheck(SX, sx) .
 
-  ceq typecheck(VCVTOP(SHAPE, SHAPE-2, VCVTOP-2), admininstr) = true
-    if typecheck(SHAPE, shape)
-      /\ typecheck(SHAPE-2, shape)
-      /\ typecheck(VCVTOP-2, vcvtop) .
+  ceq typecheck(VCVTOP(SHAPE_1, SHAPE_2, VALUE3), admininstr) = true
+    if typecheck(SHAPE_1, shape)
+      /\ typecheck(SHAPE_2, shape)
+      /\ typecheck(VALUE3, vcvtop--(SHAPE_2, SHAPE_1)) .
 
   ceq typecheck(REF.NULL(VALUE-3), admininstr) = true
     if typecheck(VALUE-3, reftype) .
@@ -3684,9 +3847,9 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(SZ?, iterOpt(sz))
       /\ typecheck(MEMARG, memarg) .
 
-  ceq typecheck(VLOAD(VECTYPE, VLOADOP?, MEMARG), admininstr) = true
+  ceq typecheck(VLOAD(VECTYPE, VALUE2-3, MEMARG), admininstr) = true
     if typecheck(VECTYPE, vectype)
-      /\ typecheck(VLOADOP?, iterOpt(vloadop))
+      /\ typecheck(VALUE2-3, iterOpt(vloadop-(VECTYPE)))
       /\ typecheck(MEMARG, memarg) .
 
   ceq typecheck(VLOAD-LANE(VECTYPE, SZ, MEMARG, LANEIDX-2), admininstr) = true
@@ -3862,9 +4025,10 @@ mod SPEC2MAUDE-GENERATED is
 
   eq Step-pure-ref-is-null-true-enabled(ENABLED-INPUT1) = false [owise] .
 
-  ceq Step-pure-vtestop-true-enabled(VCONST(V128, C-3) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = true
+  ceq Step-pure-vtestop-true-enabled(VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = true
     if _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ CI_1* := lanes-(_X_(JNN, N-2), C-3)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ CI_1* := lanes-(_X_(JNN, N-2), C-2)
       /\ all-Step-pure-vtestop-true(JNN, N-2, CI_1*) .
 
   eq Step-pure-vtestop-true-enabled(ENABLED-INPUT1) = false [owise] .
@@ -3876,38 +4040,38 @@ mod SPEC2MAUDE-GENERATED is
   crl Step-pure(VAL DROP) => nil
     if typecheck(VAL, val) .
 
-  crl Step-pure(VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT(T*?)))) => VAL_1
+  crl Step-pure(VAL_1 (VAL_2 (CONST(I32, # C-2) SELECT(T*?)))) => VAL_1
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
       /\ size(T*?) <= 1
-      /\ C-3 =/= 0 .
+      /\ C-2 =/= 0 .
 
-  crl Step-pure(VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT(T*?)))) => VAL_2
+  crl Step-pure(VAL_1 (VAL_2 (CONST(I32, # C-2) SELECT(T*?)))) => VAL_2
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
       /\ size(T*?) <= 1
-      /\ C-3 == 0 .
+      /\ C-2 == 0 .
 
-  crl Step-pure(CONST(I32, # C-3) IF__ELSE_(BT, INSTR_1*, INSTR_2*)) => BLOCK(BT, INSTR_1*)
-    if C-3 =/= 0 .
+  crl Step-pure(CONST(I32, # C-2) IF__ELSE_(BT, INSTR_1*, INSTR_2*)) => BLOCK(BT, INSTR_1*)
+    if C-2 =/= 0 .
 
-  crl Step-pure(CONST(I32, # C-3) IF__ELSE_(BT, INSTR_1*, INSTR_2*)) => BLOCK(BT, INSTR_2*)
-    if C-3 == 0 .
+  crl Step-pure(CONST(I32, # C-2) IF__ELSE_(BT, INSTR_1*, INSTR_2*)) => BLOCK(BT, INSTR_2*)
+    if C-2 == 0 .
 
   rl Step-pure(LABEL- N-3 { INSTR* } VAL*) => VAL* .
 
-  crl Step-pure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) => VAL* INSTR'*
+  crl Step-pure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) => VAL* INSTR'*
     if size(VAL*) = N-3 .
 
-  crl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) => VAL* BR(L)
+  crl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) => VAL* BR(L)
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  crl Step-pure(CONST(I32, # C-3) BR-IF(L)) => BR(L)
-    if C-3 =/= 0 .
+  crl Step-pure(CONST(I32, # C-2) BR-IF(L)) => BR(L)
+    if C-2 =/= 0 .
 
-  crl Step-pure(CONST(I32, # C-3) BR-IF(L)) => nil
-    if C-3 == 0 .
+  crl Step-pure(CONST(I32, # C-2) BR-IF(L)) => nil
+    if C-2 == 0 .
 
   crl Step-pure(CONST(I32, # I) BR-TABLE(L*, L')) => RESULT
     if I < size(L*)
@@ -3919,41 +4083,41 @@ mod SPEC2MAUDE-GENERATED is
   crl Step-pure(FRAME- N-3 { F } VAL*) => VAL*
     if size(VAL*) = N-3 .
 
-  crl Step-pure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) => VAL*
+  crl Step-pure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) => VAL*
     if size(VAL*) = N-3 .
 
-  rl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) => VAL* RETURN .
+  rl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) => VAL* RETURN .
 
-  crl Step-pure(VAL* (TRAP INSTR*)) => TRAP
-    if _or_(VAL* =/= nil, INSTR* =/= nil) .
+  crl Step-pure(VAL* (TRAP ADMININSTR*)) => TRAP
+    if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
   rl Step-pure(LABEL- N-3 { INSTR'* } TRAP) => TRAP .
 
   rl Step-pure(FRAME- N-3 { F } TRAP) => TRAP .
 
-  crl Step-pure(CONST(NT, C_1-2) UNOP(NT, UNOP-2)) => CONST(NT, C-2)
-    if MEMBER-PREFIX (C-2 MEMBER-SUFFIX) := spectec-unop-(NT, UNOP-2, C_1-2) .
+  crl Step-pure(CONST(NT, C_1-2) UNOP(NT, UNOP-2)) => CONST(NT, C-3)
+    if MEMBER-PREFIX (C-3 MEMBER-SUFFIX) := spectec-unop-(NT, UNOP-2, C_1-2) .
 
   crl Step-pure(CONST(NT, C_1-2) UNOP(NT, UNOP-2)) => TRAP
     if spectec-unop-(NT, UNOP-2, C_1-2) == nil .
 
-  crl Step-pure(CONST(NT, C_1-2) (CONST(NT, C_2-2) BINOP(NT, BINOP-2))) => CONST(NT, C-2)
-    if MEMBER-PREFIX (C-2 MEMBER-SUFFIX) := spectec-binop-(NT, BINOP-2, C_1-2, C_2-2) .
+  crl Step-pure(CONST(NT, C_1-2) (CONST(NT, C_2-2) BINOP(NT, BINOP-2))) => CONST(NT, C-3)
+    if MEMBER-PREFIX (C-3 MEMBER-SUFFIX) := spectec-binop-(NT, BINOP-2, C_1-2, C_2-2) .
 
   crl Step-pure(CONST(NT, C_1-2) (CONST(NT, C_2-2) BINOP(NT, BINOP-2))) => TRAP
     if spectec-binop-(NT, BINOP-2, C_1-2, C_2-2) == nil .
 
-  crl Step-pure(CONST(NT, C_1-2) TESTOP(NT, TESTOP-2)) => CONST(I32, # C-3)
-    if C-3 := spectec-testop-(NT, TESTOP-2, C_1-2) .
+  crl Step-pure(CONST(NT, C_1-2) TESTOP(NT, TESTOP-2)) => CONST(I32, # C-2)
+    if C-2 := spectec-testop-(NT, TESTOP-2, C_1-2) .
 
-  crl Step-pure(CONST(NT, C_1-2) (CONST(NT, C_2-2) RELOP(NT, RELOP-2))) => CONST(I32, # C-3)
-    if C-3 := spectec-relop-(NT, RELOP-2, C_1-2, C_2-2) .
+  crl Step-pure(CONST(NT, C_1-2) (CONST(NT, C_2-2) RELOP(NT, RELOP-2))) => CONST(I32, # C-2)
+    if C-2 := spectec-relop-(NT, RELOP-2, C_1-2, C_2-2) .
 
-  crl Step-pure(CONST(NT_1, C_1-2) CVTOP(NT_2, NT_1, CVTOP-2)) => CONST(NT_2, C-2)
-    if MEMBER-PREFIX (C-2 MEMBER-SUFFIX) := cvtop--(NT_1, NT_2, CVTOP-2, C_1-2) .
+  crl Step-pure(CONST(NT_1, C_1-2) CVTOP(NT_2, NT_1, CVTOP-2)) => CONST(NT_2, C-3)
+    if MEMBER-PREFIX (C-3 MEMBER-SUFFIX) := spectec-cvtop--(NT_1, NT_2, CVTOP-2, C_1-2) .
 
   crl Step-pure(CONST(NT_1, C_1-2) CVTOP(NT_2, NT_1, CVTOP-2)) => TRAP
-    if cvtop--(NT_1, NT_2, CVTOP-2, C_1-2) == nil .
+    if spectec-cvtop--(NT_1, NT_2, CVTOP-2, C_1-2) == nil .
 
   crl Step-pure(REF (REF.IS-NULL)) => CONST(I32, # 1)
     if typecheck(REF, ref)
@@ -3963,125 +4127,125 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(REF, ref)
       /\ Step-pure-ref-is-null-true-enabled(REF (REF.IS-NULL)) = false .
 
-  crl Step-pure(VCONST(V128, C_1) VVUNOP(V128, VVUNOP-2)) => VCONST(V128, C-3)
-    if C-3 := vvunop-(V128, VVUNOP-2, C_1) .
+  crl Step-pure(VCONST(V128, C_1-3) VVUNOP(V128, VVUNOP-2)) => VCONST(V128, C-2)
+    if C-2 := vvunop-(V128, VVUNOP-2, C_1-3) .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2))) => VCONST(V128, C-3)
-    if C-3 := vvbinop-(V128, VVBINOP-2, C_1, C_2) .
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2))) => VCONST(V128, C-2)
+    if C-2 := vvbinop-(V128, VVBINOP-2, C_1-3, C_2) .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2)))) => VCONST(V128, C-3)
-    if C-3 := vvternop-(V128, VVTERNOP-2, C_1, C_2, C_3) .
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2)))) => VCONST(V128, C-2)
+    if C-2 := vvternop-(V128, VVTERNOP-2, C_1-3, C_2, C_3) .
 
-  crl Step-pure(VCONST(V128, C_1) VVTESTOP(V128, ANY-TRUE)) => CONST(I32, # C-3)
-    if C-3 := ine-(spectec-size(V128), C_1, 0) .
+  crl Step-pure(VCONST(V128, C_1-3) VVTESTOP(V128, ANY-TRUE)) => CONST(I32, # C-2)
+    if C-2 := ine-(spectec-size(V128), C_1-3, 0) .
 
-  crl Step-pure(VCONST(V128, C_1) VUNOP(SH, VUNOP-2)) => VCONST(V128, C-3)
-    if MEMBER-PREFIX ((# C-3) MEMBER-SUFFIX) := spectec-vunop-(SH, VUNOP-2, C_1) .
+  crl Step-pure(VCONST(V128, C_1-3) VUNOP(SH, VUNOP-2)) => VCONST(V128, C-2)
+    if MEMBER-PREFIX ((# C-2) MEMBER-SUFFIX) := spectec-vunop-(SH, VUNOP-2, C_1-3) .
 
-  crl Step-pure(VCONST(V128, C_1) VUNOP(SH, VUNOP-2)) => TRAP
-    if spectec-vunop-(SH, VUNOP-2, C_1) == nil .
+  crl Step-pure(VCONST(V128, C_1-3) VUNOP(SH, VUNOP-2)) => TRAP
+    if spectec-vunop-(SH, VUNOP-2, C_1-3) == nil .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2))) => VCONST(V128, C-3)
-    if MEMBER-PREFIX ((# C-3) MEMBER-SUFFIX) := spectec-vbinop-(SH, VBINOP-2, C_1, C_2) .
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2))) => VCONST(V128, C-2)
+    if MEMBER-PREFIX ((# C-2) MEMBER-SUFFIX) := spectec-vbinop-(SH, VBINOP-2, C_1-3, C_2) .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2))) => TRAP
-    if spectec-vbinop-(SH, VBINOP-2, C_1, C_2) == nil .
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2))) => TRAP
+    if spectec-vbinop-(SH, VBINOP-2, C_1-3, C_2) == nil .
 
-  crl Step-pure(VCONST(V128, C-3) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) => CONST(I32, # 1)
+  crl Step-pure(VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) => CONST(I32, # 1)
     if _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ CI_1* := lanes-(_X_(JNN, N-2), C-3)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ CI_1* := lanes-(_X_(JNN, N-2), C-2)
       /\ all-Step-pure-vtestop-true(JNN, N-2, CI_1*) .
 
-  crl Step-pure(VCONST(V128, C-3) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) => CONST(I32, # 0)
-    if Step-pure-vtestop-true-enabled(VCONST(V128, C-3) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = false
-      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16) .
+  crl Step-pure(VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) => CONST(I32, # 0)
+    if Step-pure-vtestop-true-enabled(VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = false
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(JNN) * N-2) == 128 .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2))) => VCONST(V128, C-3)
-    if C-3 := spectec-vrelop-(SH, VRELOP-2, C_1, C_2) .
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2))) => VCONST(V128, C-2)
+    if C-2 := spectec-vrelop-(SH, VRELOP-2, C_1-3, C_2) .
 
-  crl Step-pure(VCONST(V128, C_1) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2))) => VCONST(V128, C-3)
+  crl Step-pure(VCONST(V128, C_1-3) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2))) => VCONST(V128, C-2)
     if _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ C'* := lanes-(_X_(JNN, N-2), C_1)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ C'* := lanes-(_X_(JNN, N-2), C_1-3)
       /\ all-Step-pure-vshiftop(N-2, C'*)
-      /\ all-Step-pure-vshiftop-2(N-3, C'*)
-      /\ C-3 := inv-lanes-(_X_(JNN, N-2), map-vshiftop(JNN, N-2, VSHIFTOP-2, N-3, C'*)) .
+      /\ all-Step-pure-vshiftop-2(JNN, N-2, C'*)
+      /\ JNN-1* := bind-Step-pure-vshiftop(JNN, N-2, C'*)
+      /\ all-Step-pure-vshiftop-3(N-3, C'*)
+      /\ C-2 := inv-lanes-(_X_(JNN, N-2), map-vshiftop(JNN, N-2, VSHIFTOP-2, N-3, C'*)) .
 
-  crl Step-pure(VCONST(V128, C-3) VBITMASK(_X_(JNN, N-2))) => RESULT
-    if _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ CI_1* := lanes-(_X_(JNN, N-2), C-3)
+  crl Step-pure(VCONST(V128, C-2) VBITMASK(_X_(JNN, N-2))) => RESULT
+    if typecheck(JNN, Jnn)
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ CI_1* := lanes-(_X_(JNN, N-2), C-2)
       /\ all-Step-pure-vbitmask(JNN, CI_1*)
       /\ all-Step-pure-vbitmask-2(JNN, CI_1*)
       /\ CI-2 := inv-ibits-(32, map-Step-pure-vbitmask(JNN, CI_1*) repeatSeq(_-_(32, N-2 : nat <:> int) : int <:> nat, # 0))
       /\ ibits-(32, CI-2) == (map-Step-pure-vbitmask(JNN, CI_1*) repeatSeq(_-_(32, N-2 : nat <:> int) : int <:> nat, # 0))
       /\ RESULT := CONST(I32, # irev-(32, CI-2)) .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2)))) => VCONST(V128, C-3)
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2)))) => VCONST(V128, C-2)
     if typecheck(PNN, Pnn)
+      /\ (lsize(PNN) * M-2) == 128
       /\ CI* := lanes-(_X_(PNN, M-2), C_2)
       /\ all-Step-pure-vswizzle(PNN, _-_(256, M-2 : nat <:> int) : int <:> nat)
-      /\ C'* := lanes-(_X_(PNN, M-2), C_1) repeatSeq(_-_(256, M-2 : nat <:> int) : int <:> nat, # 0)
-      /\ C-3 := inv-lanes-(_X_(PNN, M-2), map-Step-pure-vswizzle(PNN, M-2, C'*, CI*, M-2, 0)) .
+      /\ C'* := lanes-(_X_(PNN, M-2), C_1-3) repeatSeq(_-_(256, M-2 : nat <:> int) : int <:> nat, # 0)
+      /\ C-2 := inv-lanes-(_X_(PNN, M-2), map-Step-pure-vswizzle(PNN, M-2, C'*, CI*, M-2, 0)) .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*))) => VCONST(V128, C-3)
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*))) => VCONST(V128, C-2)
     if typecheck(PNN, Pnn)
       /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ C'* := lanes-(_X_(PNN, N-2), C_1) lanes-(_X_(PNN, N-2), C_2)
-      /\ C-3 := inv-lanes-(_X_(PNN, N-2), map-Step-pure-vswizzle(PNN, N-2, C'*, I*, N-2, 0)) .
+      /\ (lsize(PNN) * N-2) == 128
+      /\ C'* := lanes-(_X_(PNN, N-2), C_1-3) lanes-(_X_(PNN, N-2), C_2)
+      /\ C-2 := inv-lanes-(_X_(PNN, N-2), map-Step-pure-vswizzle(PNN, N-2, C'*, I*, N-2, 0)) .
 
-  crl Step-pure(CONST(INPUT-FIELD-2, C_1-2) VSPLAT(_X_(LNN, N-2))) => VCONST(V128, C-3)
+  crl Step-pure(CONST(INPUT-FIELD-2, C_1-2) VSPLAT(_X_(LNN, N-2))) => VCONST(V128, C-2)
     if unpack(LNN) = INPUT-FIELD-2
       /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ C-3 := inv-lanes-(_X_(LNN, N-2), repeatSeq(N-2, packnum-(LNN, C_1-2))) .
+      /\ (lsize(LNN) * N-2) == 128
+      /\ C-2 := inv-lanes-(_X_(LNN, N-2), repeatSeq(N-2, packnum-(LNN, C_1-2))) .
 
-  crl Step-pure(VCONST(V128, C_1) VEXTRACT-LANE(_X_(NT, N-2), nil, I)) => CONST(NT, C_2-2)
+  crl Step-pure(VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(NT, N-2), nil, I)) => CONST(NT, C_2-2)
     if typecheck(NT, numtype)
       /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ C_2-2 := lanes-(_X_(NT, N-2), C_1) [ I ] .
+      /\ (lsize(NT) * N-2) == 128
+      /\ C_2-2 := unpacknum-(NT, lanes-(_X_(NT, N-2), C_1-3) [ I ]) .
 
-  crl Step-pure(VCONST(V128, C_1) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I)) => CONST(I32, # C_2)
+  crl Step-pure(VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I)) => CONST(I32, # C_2)
     if typecheck(PT, packtype)
       /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ C_2 := extend--(psize(PT), 32, SX, #rat(lanes-(_X_(PT, N-2), C_1) [ I ])) .
+      /\ (lsize(PT) * N-2) == 128
+      /\ C_2 := extend--(psize(PT), 32, SX, #rat(lanes-(_X_(PT, N-2), C_1-3) [ I ])) .
 
-  crl Step-pure(VCONST(V128, C_1) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I))) => VCONST(V128, C-3)
+  crl Step-pure(VCONST(V128, C_1-3) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I))) => VCONST(V128, C-2)
     if unpack(LNN) = INPUT-FIELD-2
       /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ C-3 := inv-lanes-(_X_(LNN, N-2), lanes-(_X_(LNN, N-2), C_1) [ I = packnum-(LNN, C_2-2) ]) .
+      /\ (lsize(LNN) * N-2) == 128
+      /\ C-2 := inv-lanes-(_X_(LNN, N-2), lanes-(_X_(LNN, N-2), C_1-3) [ I = packnum-(LNN, C_2-2) ]) .
 
-  crl Step-pure(VCONST(V128, C_1) VEXTUNOP(SH_1, SH_2, VEXTUNOP-2)) => VCONST(V128, C-3)
-    if C-3 := vextunop--(SH_1, SH_2, VEXTUNOP-2, C_1) .
+  crl Step-pure(VCONST(V128, C_1-3) VEXTUNOP(SH_2, SH_1, VEXTUNOP-2)) => VCONST(V128, C-2)
+    if C-2 := spectec-vextunop--(SH_1, SH_2, VEXTUNOP-2, C_1-3) .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VEXTBINOP(SH_1, SH_2, VEXTBINOP-2))) => VCONST(V128, C-3)
-    if C-3 := vextbinop--(SH_1, SH_2, VEXTBINOP-2, C_1, C_2) .
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VEXTBINOP(SH_2, SH_1, VEXTBINOP-2))) => VCONST(V128, C-2)
+    if C-2 := spectec-vextbinop--(SH_1, SH_2, VEXTBINOP-2, C_1-3, C_2) .
 
-  crl Step-pure(VCONST(V128, C_1) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX))) => VCONST(V128, C-3)
-    if _or_(_or_(_or_(_or_(N_1 == 1, N_1 == 2), N_1 == 4), N_1 == 8), N_1 == 16)
-      /\ CI_1* := lanes-(_X_(JNN_1, N_1), C_1)
+  crl Step-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX))) => VCONST(V128, C-2)
+    if typecheck(JNN_2, Jnn)
+      /\ typecheck(JNN_1, Jnn)
+      /\ _or_(_or_(_or_(_or_(N_1 == 1, N_1 == 2), N_1 == 4), N_1 == 8), N_1 == 16)
+      /\ (lsize(JNN_1) * N_1) == 128
+      /\ CI_1* := lanes-(_X_(JNN_1, N_1), C_1-3)
       /\ CI_2* := lanes-(_X_(JNN_1, N_1), C_2)
       /\ CJ_1* := map-narrow(JNN_2, JNN_1, SX, CI_1*)
       /\ CJ_2* := map-narrow(JNN_2, JNN_1, SX, CI_2*)
       /\ _or_(_or_(_or_(_or_(N_2 == 1, N_2 == 2), N_2 == 4), N_2 == 8), N_2 == 16)
-      /\ C-3 := inv-lanes-(_X_(JNN_2, N_2), CJ_1* CJ_2*) .
+      /\ (lsize(JNN_2) * N_2) == 128
+      /\ C-2 := inv-lanes-(_X_(JNN_2, N_2), CJ_1* CJ_2*) .
 
-  crl Step-pure(VCONST(V128, C_1) VCVTOP(_X_(LNN_2, M-2), _X_(LNN_1, M-2), VCVTOP-2)) => VCONST(V128, C-3)
-    if _and_(halfop(VCVTOP-2) == nil, zeroop(VCVTOP-2) == nil)
-      /\ CI* := lanes-(_X_(LNN_1, M-2), C_1)
-      /\ CJ** := setproduct-(lane-(LNN_2), map-Step-pure-vcvtop-full(LNN_2, LNN_1, M-2, VCVTOP-2, CI*))
-      /\ MEMBER-PREFIX ((# C-3) MEMBER-SUFFIX) := map-inv-lanes(LNN_2, M-2, CJ**) .
-
-  crl Step-pure(VCONST(V128, C_1) VCVTOP(_X_(LNN_2, M_2), _X_(LNN_1, M_1), VCVTOP-2)) => VCONST(V128, C-3)
-    if HALF ? := halfop(VCVTOP-2)
-      /\ CI* := lanes-(_X_(LNN_1, M_1), C_1) [ spectec-half(HALF, 0, M_2) : M_2 ]
-      /\ CJ** := setproduct-(lane-(LNN_2), map-Step-pure-vcvtop-half(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, CI*))
-      /\ MEMBER-PREFIX ((# C-3) MEMBER-SUFFIX) := map-inv-lanes(LNN_2, M_2, CJ**) .
-
-  crl Step-pure(VCONST(V128, C_1) VCVTOP(_X_(NT_2, M_2), _X_(NT_1, M_1), VCVTOP-2)) => VCONST(V128, C-3)
-    if typecheck(NT_2, numtype)
-      /\ typecheck(NT_1, numtype)
-      /\ zeroop(VCVTOP-2) == (ZERO ?)
-      /\ CI* := lanes-(_X_(NT_1, M_1), C_1)
-      /\ CJ** := setproduct-(lane-(NT_2), map-Step-pure-vcvtop-half(NT_2, NT_1, M_1, M_2, VCVTOP-2, CI*) repeatSeq(M_1, seq(zero(NT_2))))
-      /\ MEMBER-PREFIX ((# C-3) MEMBER-SUFFIX) := map-inv-lanes(NT_2, M_2, CJ**) .
+  crl Step-pure(VCONST(V128, C_1-3) VCVTOP(SH_2, SH_1, VCVTOP-2)) => VCONST(V128, C-2)
+    if spectec-vcvtop--(SH_1, SH_2, VCVTOP-2, C_1-3) => C-2 .
 
   crl Step-pure(VAL LOCAL.TEE(X-4)) => VAL (VAL LOCAL.SET(X-4))
     if typecheck(VAL, val) .
@@ -4214,68 +4378,71 @@ mod SPEC2MAUDE-GENERATED is
   crl Step-read(Z ; (CONST(I32, # I) LOAD(NT, nil, AO))) => TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step-read(Z ; (CONST(I32, # I) LOAD(NT, nil, AO))) => CONST(NT, C-2)
-    if C-2 := inv-nbytes-(NT, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat))
-      /\ nbytes-(NT, C-2) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat) .
+  crl Step-read(Z ; (CONST(I32, # I) LOAD(NT, nil, AO))) => CONST(NT, C-3)
+    if C-3 := inv-nbytes-(NT, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat))
+      /\ nbytes-(NT, C-3) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat) .
 
   crl Step-read(Z ; (CONST(I32, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, AO))) => TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(I32, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, AO))) => RESULT
-    if C-3 := inv-ibytes-(N-3, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat))
-      /\ ibytes-(N-3, C-3) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat)
-      /\ RESULT := CONST(INN, # extend--(N-3, spectec-size(INN), SX, C-3)) .
+    if C-2 := inv-ibytes-(N-3, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat))
+      /\ ibytes-(N-3, C-2) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat)
+      /\ RESULT := CONST(INN, # extend--(N-3, spectec-size(INN), SX, C-2)) .
 
   crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, nil, AO))) => TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(V128) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, nil, AO))) => VCONST(V128, C-3)
-    if C-3 := inv-vbytes-(V128, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / 8) : rat <:> nat))
-      /\ vbytes-(V128, C-3) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / 8) : rat <:> nat) .
+  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, nil, AO))) => VCONST(V128, C-2)
+    if C-2 := inv-vbytes-(V128, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / 8) : rat <:> nat))
+      /\ vbytes-(V128, C-2) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / 8) : rat <:> nat) .
 
   crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO))) => TRAP
     if M-2 := INPUT-FIELD
       /\ ((I + #rat(AO . 'OFFSET)) + ((((M-2 * N-2) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO))) => VCONST(V128, C-3)
+  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO))) => VCONST(V128, C-2)
     if M-2 := INPUT-FIELD
       /\ J* := bind-Step-read-vload-shape-val(M-2, Z, I, AO, N-2, 0)
       /\ JNN := inv-jsize(M-2 * 2)
       /\ jsize(JNN) == (M-2 * 2)
       /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
-      /\ C-3 := inv-lanes-(_X_(JNN, N-2), map-Step-read-vload-shape-val(JNN, N-2, M-2, SX, N-2, J*)) .
+      /\ (lsize(JNN) * N-2) == 128
+      /\ C-2 := inv-lanes-(_X_(JNN, N-2), map-Step-read-vload-shape-val(JNN, N-2, M-2, SX, N-2, J*)) .
 
   crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, SPLAT(N-2) ?, AO))) => TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, SPLAT(N-2) ?, AO))) => VCONST(V128, C-3)
+  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, SPLAT(N-2) ?, AO))) => VCONST(V128, C-2)
     if J := inv-ibytes-(N-2, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat))
       /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat)
       /\ JNN := inv-jsize(N-2)
       /\ N-2 == jsize(JNN)
       /\ M-2 := (128 / (N-2 : nat <:> rat)) : rat <:> nat
+      /\ (lsize(JNN) * M-2) == 128
       /\ all-Step-read-vload-splat-val(N-2, J, JNN, M-2)
-      /\ C-3 := inv-lanes-(_X_(JNN, M-2), repeatSeq(M-2, # J)) .
+      /\ C-2 := inv-lanes-(_X_(JNN, M-2), repeatSeq(M-2, # J)) .
 
   crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, spectec-ZERO(N-2) ?, AO))) => TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, spectec-ZERO(N-2) ?, AO))) => VCONST(V128, C-3)
+  crl Step-read(Z ; (CONST(I32, # I) VLOAD(V128, spectec-ZERO(N-2) ?, AO))) => VCONST(V128, C-2)
     if J := inv-ibytes-(N-2, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat))
       /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat)
-      /\ C-3 := extend--(N-2, 128, U, J) .
+      /\ C-2 := extend--(N-2, 128, U, J) .
 
-  crl Step-read(Z ; (CONST(I32, # I) (VCONST(V128, C_1) VLOAD-LANE(V128, N-2, AO, J)))) => TRAP
+  crl Step-read(Z ; (CONST(I32, # I) (VCONST(V128, C_1-3) VLOAD-LANE(V128, N-2, AO, J)))) => TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step-read(Z ; (CONST(I32, # I) (VCONST(V128, C_1) VLOAD-LANE(V128, N-2, AO, J)))) => VCONST(V128, C-3)
+  crl Step-read(Z ; (CONST(I32, # I) (VCONST(V128, C_1-3) VLOAD-LANE(V128, N-2, AO, J)))) => VCONST(V128, C-2)
     if K := inv-ibytes-(N-2, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat))
       /\ ibytes-(N-2, K) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat)
       /\ JNN := inv-jsize(N-2)
       /\ N-2 == jsize(JNN)
       /\ M-2 := (128 / (N-2 : nat <:> rat)) : rat <:> nat
+      /\ (lsize(JNN) * M-2) == 128
       /\ _and_(K >= 0, K <= (_-_((2 ^ lsize(JNN)) : nat <:> int, 1) : int <:> nat))
-      /\ C-3 := inv-lanes-(_X_(JNN, M-2), lanes-(_X_(JNN, M-2), C_1) [ J = (# K) ]) .
+      /\ C-2 := inv-lanes-(_X_(JNN, M-2), lanes-(_X_(JNN, M-2), C_1-3) [ J = (# K) ]) .
 
   crl Step-read(Z ; (MEMORY.SIZE)) => CONST(I32, # N-3)
     if Ki =/= 0
@@ -4299,9 +4466,8 @@ mod SPEC2MAUDE-GENERATED is
       /\ ((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
       /\ N-3 =/= 0
       /\ INN?-1 := bind-Step-read-memory-fill-succ((# 8) ?)
-      /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT := CONST(I32, # I) (VAL (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # (I + 1)) (VAL (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) (MEMORY.FILL)))))) .
+      /\ RESULT := CONST(I32, # I) (VAL (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, I, 1)) (VAL (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) (MEMORY.FILL)))))) .
 
   crl Step-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) (MEMORY.COPY))))) => TRAP
     if _or_((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) .
@@ -4316,10 +4482,8 @@ mod SPEC2MAUDE-GENERATED is
       /\ J <= I
       /\ 8 < sizenn(I32)
       /\ INN?-2 := bind-Step-read-memory-fill-succ((# 8) ?)
-      /\ _and_((J + 1) >= 0, (J + 1) <= 4294967295)
-      /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT := CONST(I32, # J) (CONST(I32, # I) (LOAD(I32, spectec-_-_(8, U) ?, memarg0) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # (J + 1)) (CONST(I32, # (I + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) (MEMORY.COPY))))))) .
+      /\ RESULT := CONST(I32, # J) (CONST(I32, # I) (LOAD(I32, spectec-_-_(8, U) ?, memarg0) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # iadd-(32, I, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) (MEMORY.COPY))))))) .
 
   crl Step-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) (MEMORY.COPY))))) => RESULT
     if _or_((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
@@ -4344,10 +4508,8 @@ mod SPEC2MAUDE-GENERATED is
       /\ N-3 =/= 0
       /\ _and_(#rat(array-read(spectec-data(Z, X-4) . 'BYTES, I, 1)) >= 0, #rat(array-read(spectec-data(Z, X-4) . 'BYTES, I, 1)) <= 4294967295)
       /\ INN?-4 := bind-Step-read-memory-fill-succ((# 8) ?)
-      /\ _and_((J + 1) >= 0, (J + 1) <= 4294967295)
-      /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT := CONST(I32, # J) (CONST(I32, # #rat(array-read(spectec-data(Z, X-4) . 'BYTES, I, 1))) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # (J + 1)) (CONST(I32, # (I + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.INIT(X-4)))))) .
+      /\ RESULT := CONST(I32, # J) (CONST(I32, # #rat(array-read(spectec-data(Z, X-4) . 'BYTES, I, 1))) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # iadd-(32, I, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.INIT(X-4)))))) .
 
   crl Step(Z ; (VAL LOCAL.SET(X-4))) => RESULT-2
     if typecheck(VAL, val)
@@ -4380,36 +4542,37 @@ mod SPEC2MAUDE-GENERATED is
   crl Step(Z ; ELEM.DROP(X-4)) => RESULT-2
     if RESULT-2 := with-elem(Z, X-4, nil) ; nil .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(NT, C-2) STORE(NT, nil, AO)))) => Z ; TRAP
+  crl Step(Z ; (CONST(I32, # I) (CONST(NT, C-3) STORE(NT, nil, AO)))) => Z ; TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(NT, C-2) STORE(NT, nil, AO)))) => RESULT-2
-    if B* := nbytes-(NT, C-2)
+  crl Step(Z ; (CONST(I32, # I) (CONST(NT, C-3) STORE(NT, nil, AO)))) => RESULT-2
+    if B* := nbytes-(NT, C-3)
       /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, AO)))) => Z ; TRAP
+  crl Step(Z ; (CONST(I32, # I) (CONST(INN, # C-2) STORE(INN, (# N-3) ?, AO)))) => Z ; TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, AO)))) => RESULT-2
-    if B* := ibytes-(N-3, wrap--(spectec-size(INN), N-3, C-3))
+  crl Step(Z ; (CONST(I32, # I) (CONST(INN, # C-2) STORE(INN, (# N-3) ?, AO)))) => RESULT-2
+    if B* := ibytes-(N-3, wrap--(spectec-size(INN), N-3, C-2))
       /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-3) VSTORE(V128, AO)))) => Z ; TRAP
+  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE(V128, AO)))) => Z ; TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(V128) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-3) VSTORE(V128, AO)))) => RESULT-2
-    if B* := vbytes-(V128, C-3)
+  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE(V128, AO)))) => RESULT-2
+    if B* := vbytes-(V128, C-2)
       /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-3) VSTORE-LANE(V128, N-2, AO, J)))) => Z ; TRAP
+  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE-LANE(V128, N-2, AO, J)))) => Z ; TRAP
     if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-3) VSTORE-LANE(V128, N-2, AO, J)))) => RESULT-2
+  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE-LANE(V128, N-2, AO, J)))) => RESULT-2
     if JNN := inv-jsize(N-2)
       /\ N-2 == jsize(JNN)
       /\ M-2 := (128 / (N-2 : nat <:> rat)) : rat <:> nat
-      /\ _and_(#rat(lanes-(_X_(JNN, M-2), C-3) [ J ]) >= 0, #rat(lanes-(_X_(JNN, M-2), C-3) [ J ]) <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat))
-      /\ B* := ibytes-(N-2, #rat(lanes-(_X_(JNN, M-2), C-3) [ J ]))
+      /\ (lsize(JNN) * M-2) == 128
+      /\ _and_(#rat(lanes-(_X_(JNN, M-2), C-2) [ J ]) >= 0, #rat(lanes-(_X_(JNN, M-2), C-2) [ J ]) <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat))
+      /\ B* := ibytes-(N-2, #rat(lanes-(_X_(JNN, M-2), C-2) [ J ]))
       /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
 
   crl Step(Z ; (CONST(I32, # N-3) (MEMORY.GROW))) => RESULT-2
@@ -4438,41 +4601,41 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-drop] : identifyFocusContext(Z ; (VAL* (VAL (DROP ADMININSTR_1*)))) = true
     if typecheck(VAL, val) .
 
-  crl [focus-select-true] : identifyFocus(Z ; (VAL* (VAL_1 (VAL_2 (CONST(I32, # C-3) (SELECT(T*?) ADMININSTR_1*)))))) => { VAL* | (Z ; (VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT(T*?))))) | ADMININSTR_1* }
+  crl [focus-select-true] : identifyFocus(Z ; (VAL* (VAL_1 (VAL_2 (CONST(I32, # C-2) (SELECT(T*?) ADMININSTR_1*)))))) => { VAL* | (Z ; (VAL_1 (VAL_2 (CONST(I32, # C-2) SELECT(T*?))))) | ADMININSTR_1* }
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
       /\ size(T*?) <= 1 .
 
-  ceq [context-focus-select-true] : identifyFocusContext(Z ; (VAL* (VAL_1 (VAL_2 (CONST(I32, # C-3) (SELECT(T*?) ADMININSTR_1*)))))) = true
+  ceq [context-focus-select-true] : identifyFocusContext(Z ; (VAL* (VAL_1 (VAL_2 (CONST(I32, # C-2) (SELECT(T*?) ADMININSTR_1*)))))) = true
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
       /\ size(T*?) <= 1 .
 
-  rl [focus-if-true] : identifyFocus(Z ; (VAL* (CONST(I32, # C-3) (IF__ELSE_(BT, INSTR_1*, INSTR_2*) ADMININSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # C-3) IF__ELSE_(BT, INSTR_1*, INSTR_2*))) | ADMININSTR_1* } .
+  rl [focus-if-true] : identifyFocus(Z ; (VAL* (CONST(I32, # C-2) (IF__ELSE_(BT, INSTR_1*, INSTR_2*) ADMININSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # C-2) IF__ELSE_(BT, INSTR_1*, INSTR_2*))) | ADMININSTR_1* } .
 
-  eq [context-focus-if-true] : identifyFocusContext(Z ; (VAL* (CONST(I32, # C-3) (IF__ELSE_(BT, INSTR_1*, INSTR_2*) ADMININSTR_1*)))) = true .
+  eq [context-focus-if-true] : identifyFocusContext(Z ; (VAL* (CONST(I32, # C-2) (IF__ELSE_(BT, INSTR_1*, INSTR_2*) ADMININSTR_1*)))) = true .
 
   rl [focus-label-vals] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR* } VAL*) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR* } VAL*)) | ADMININSTR_1* } .
 
   eq [context-focus-label-vals] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR* } VAL*) ADMININSTR_1*))) = true .
 
-  crl [focus-br-zero] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*))) | ADMININSTR_1* }
+  crl [focus-br-zero] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*))) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
-  ceq [context-focus-br-zero] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) ADMININSTR_1*))) = true
+  ceq [context-focus-br-zero] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) ADMININSTR_1*))) = true
     if size(VAL*) = N-3 .
 
-  crl [focus-br-succ] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*))) | ADMININSTR_1* }
+  crl [focus-br-succ] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*))) | ADMININSTR_1* }
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  ceq [context-focus-br-succ] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) ADMININSTR_1*))) = true
+  ceq [context-focus-br-succ] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) ADMININSTR_1*))) = true
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  rl [focus-br-if-true] : identifyFocus(Z ; (VAL* (CONST(I32, # C-3) (BR-IF(L) ADMININSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # C-3) BR-IF(L))) | ADMININSTR_1* } .
+  rl [focus-br-if-true] : identifyFocus(Z ; (VAL* (CONST(I32, # C-2) (BR-IF(L) ADMININSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # C-2) BR-IF(L))) | ADMININSTR_1* } .
 
-  eq [context-focus-br-if-true] : identifyFocusContext(Z ; (VAL* (CONST(I32, # C-3) (BR-IF(L) ADMININSTR_1*)))) = true .
+  eq [context-focus-br-if-true] : identifyFocusContext(Z ; (VAL* (CONST(I32, # C-2) (BR-IF(L) ADMININSTR_1*)))) = true .
 
   rl [focus-br-table-lt] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (BR-TABLE(L*, L') ADMININSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # I) BR-TABLE(L*, L'))) | ADMININSTR_1* } .
 
@@ -4484,19 +4647,19 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-frame-vals] : identifyFocusContext(Z ; (VAL*-1 ((FRAME- N-3 { F } VAL*) ADMININSTR_1*))) = true
     if size(VAL*) = N-3 .
 
-  crl [focus-return-frame] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*))) | ADMININSTR_1* }
+  crl [focus-return-frame] : identifyFocus(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*))) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
-  ceq [context-focus-return-frame] : identifyFocusContext(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) ADMININSTR_1*))) = true
+  ceq [context-focus-return-frame] : identifyFocusContext(Z ; (VAL*-1 ((FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) ADMININSTR_1*))) = true
     if size(VAL*) = N-3 .
 
-  rl [focus-return-label] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*))) | ADMININSTR_1* } .
+  rl [focus-return-label] : identifyFocus(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) ADMININSTR_1*))) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*))) | ADMININSTR_1* } .
 
-  eq [context-focus-return-label] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) ADMININSTR_1*))) = true .
+  eq [context-focus-return-label] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) ADMININSTR_1*))) = true .
 
-  rl [focus-trap-vals] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (INSTR* ADMININSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | ADMININSTR_1* } .
+  rl [focus-trap-vals] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP ADMININSTR*))) | ADMININSTR_1* } .
 
-  eq [context-focus-trap-vals] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (INSTR* ADMININSTR_1*))))) = true .
+  eq [context-focus-trap-vals] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) = true .
 
   rl [focus-trap-label] : identifyFocus(Z ; (VAL* ((LABEL- N-3 { INSTR'* } TRAP) ADMININSTR_1*))) => { VAL* | (Z ; (LABEL- N-3 { INSTR'* } TRAP)) | ADMININSTR_1* } .
 
@@ -4532,56 +4695,58 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-ref-is-null-true] : identifyFocusContext(Z ; (VAL* (REF ((REF.IS-NULL) ADMININSTR_1*)))) = true
     if typecheck(REF, ref) .
 
-  rl [focus-vvunop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VVUNOP(V128, VVUNOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VVUNOP(V128, VVUNOP-2))) | ADMININSTR_1* } .
+  rl [focus-vvunop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VVUNOP(V128, VVUNOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-3) VVUNOP(V128, VVUNOP-2))) | ADMININSTR_1* } .
 
-  eq [context-focus-vvunop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VVUNOP(V128, VVUNOP-2) ADMININSTR_1*)))) = true .
+  eq [context-focus-vvunop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VVUNOP(V128, VVUNOP-2) ADMININSTR_1*)))) = true .
 
-  rl [focus-vvbinop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VVBINOP(V128, VVBINOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2)))) | ADMININSTR_1* } .
+  rl [focus-vvbinop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VVBINOP(V128, VVBINOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vvbinop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VVBINOP(V128, VVBINOP-2) ADMININSTR_1*))))) = true .
+  eq [context-focus-vvbinop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VVBINOP(V128, VVBINOP-2) ADMININSTR_1*))))) = true .
 
-  rl [focus-vvternop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VCONST(V128, C_3) (VVTERNOP(V128, VVTERNOP-2) ADMININSTR_1*)))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2))))) | ADMININSTR_1* } .
+  rl [focus-vvternop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VCONST(V128, C_3) (VVTERNOP(V128, VVTERNOP-2) ADMININSTR_1*)))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2))))) | ADMININSTR_1* } .
 
-  eq [context-focus-vvternop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VCONST(V128, C_3) (VVTERNOP(V128, VVTERNOP-2) ADMININSTR_1*)))))) = true .
+  eq [context-focus-vvternop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VCONST(V128, C_3) (VVTERNOP(V128, VVTERNOP-2) ADMININSTR_1*)))))) = true .
 
-  rl [focus-vvtestop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VVTESTOP(V128, ANY-TRUE) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VVTESTOP(V128, ANY-TRUE))) | ADMININSTR_1* } .
+  rl [focus-vvtestop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VVTESTOP(V128, ANY-TRUE) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-3) VVTESTOP(V128, ANY-TRUE))) | ADMININSTR_1* } .
 
-  eq [context-focus-vvtestop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VVTESTOP(V128, ANY-TRUE) ADMININSTR_1*)))) = true .
+  eq [context-focus-vvtestop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VVTESTOP(V128, ANY-TRUE) ADMININSTR_1*)))) = true .
 
-  rl [focus-vunop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VUNOP(SH, VUNOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VUNOP(SH, VUNOP-2))) | ADMININSTR_1* } .
+  rl [focus-vunop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VUNOP(SH, VUNOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-3) VUNOP(SH, VUNOP-2))) | ADMININSTR_1* } .
 
-  eq [context-focus-vunop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VUNOP(SH, VUNOP-2) ADMININSTR_1*)))) = true .
+  eq [context-focus-vunop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VUNOP(SH, VUNOP-2) ADMININSTR_1*)))) = true .
 
-  rl [focus-vbinop-val] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VBINOP(SH, VBINOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2)))) | ADMININSTR_1* } .
+  rl [focus-vbinop-val] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VBINOP(SH, VBINOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vbinop-val] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VBINOP(SH, VBINOP-2) ADMININSTR_1*))))) = true .
+  eq [context-focus-vbinop-val] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VBINOP(SH, VBINOP-2) ADMININSTR_1*))))) = true .
 
-  rl [focus-vtestop-true] : identifyFocus(Z ; (VAL* (VCONST(V128, C-3) (VTESTOP(_X_(JNN, N-2), ALL-TRUE) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C-3) VTESTOP(_X_(JNN, N-2), ALL-TRUE))) | ADMININSTR_1* } .
+  rl [focus-vtestop-true] : identifyFocus(Z ; (VAL* (VCONST(V128, C-2) (VTESTOP(_X_(JNN, N-2), ALL-TRUE) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE))) | ADMININSTR_1* } .
 
-  eq [context-focus-vtestop-true] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C-3) (VTESTOP(_X_(JNN, N-2), ALL-TRUE) ADMININSTR_1*)))) = true .
+  eq [context-focus-vtestop-true] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C-2) (VTESTOP(_X_(JNN, N-2), ALL-TRUE) ADMININSTR_1*)))) = true .
 
-  rl [focus-vrelop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VRELOP(SH, VRELOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2)))) | ADMININSTR_1* } .
+  rl [focus-vrelop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VRELOP(SH, VRELOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vrelop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VRELOP(SH, VRELOP-2) ADMININSTR_1*))))) = true .
+  eq [context-focus-vrelop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VRELOP(SH, VRELOP-2) ADMININSTR_1*))))) = true .
 
-  rl [focus-vshiftop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (CONST(I32, # N-3) (VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2)))) | ADMININSTR_1* } .
+  rl [focus-vshiftop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (CONST(I32, # N-3) (VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vshiftop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (CONST(I32, # N-3) (VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2) ADMININSTR_1*))))) = true .
+  eq [context-focus-vshiftop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (CONST(I32, # N-3) (VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2) ADMININSTR_1*))))) = true .
 
-  rl [focus-vbitmask] : identifyFocus(Z ; (VAL* (VCONST(V128, C-3) (VBITMASK(_X_(JNN, N-2)) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C-3) VBITMASK(_X_(JNN, N-2)))) | ADMININSTR_1* } .
+  crl [focus-vbitmask] : identifyFocus(Z ; (VAL* (VCONST(V128, C-2) (VBITMASK(_X_(JNN, N-2)) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C-2) VBITMASK(_X_(JNN, N-2)))) | ADMININSTR_1* }
+    if typecheck(JNN, Jnn) .
 
-  eq [context-focus-vbitmask] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C-3) (VBITMASK(_X_(JNN, N-2)) ADMININSTR_1*)))) = true .
+  ceq [context-focus-vbitmask] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C-2) (VBITMASK(_X_(JNN, N-2)) ADMININSTR_1*)))) = true
+    if typecheck(JNN, Jnn) .
 
-  crl [focus-vswizzle] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VSWIZZLE(_X_(PNN, M-2)) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2))))) | ADMININSTR_1* }
+  crl [focus-vswizzle] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VSWIZZLE(_X_(PNN, M-2)) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2))))) | ADMININSTR_1* }
     if typecheck(PNN, Pnn) .
 
-  ceq [context-focus-vswizzle] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VSWIZZLE(_X_(PNN, M-2)) ADMININSTR_1*))))) = true
+  ceq [context-focus-vswizzle] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VSWIZZLE(_X_(PNN, M-2)) ADMININSTR_1*))))) = true
     if typecheck(PNN, Pnn) .
 
-  crl [focus-vshuffle] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VSHUFFLE(_X_(PNN, N-2), I*) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*)))) | ADMININSTR_1* }
+  crl [focus-vshuffle] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VSHUFFLE(_X_(PNN, N-2), I*) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*)))) | ADMININSTR_1* }
     if typecheck(PNN, Pnn) .
 
-  ceq [context-focus-vshuffle] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VSHUFFLE(_X_(PNN, N-2), I*) ADMININSTR_1*))))) = true
+  ceq [context-focus-vshuffle] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VSHUFFLE(_X_(PNN, N-2), I*) ADMININSTR_1*))))) = true
     if typecheck(PNN, Pnn) .
 
   crl [focus-vsplat] : identifyFocus(Z ; (VAL* (CONST(INPUT-FIELD-2, C_1-2) (VSPLAT(_X_(LNN, N-2)) ADMININSTR_1*)))) => { VAL* | (Z ; (CONST(INPUT-FIELD-2, C_1-2) VSPLAT(_X_(LNN, N-2)))) | ADMININSTR_1* }
@@ -4590,51 +4755,43 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-vsplat] : identifyFocusContext(Z ; (VAL* (CONST(INPUT-FIELD-2, C_1-2) (VSPLAT(_X_(LNN, N-2)) ADMININSTR_1*)))) = true
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  crl [focus-vextract-lane-num] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VEXTRACT-LANE(_X_(NT, N-2), nil, I) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VEXTRACT-LANE(_X_(NT, N-2), nil, I))) | ADMININSTR_1* }
+  crl [focus-vextract-lane-num] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VEXTRACT-LANE(_X_(NT, N-2), nil, I) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(NT, N-2), nil, I))) | ADMININSTR_1* }
     if typecheck(NT, numtype) .
 
-  ceq [context-focus-vextract-lane-num] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VEXTRACT-LANE(_X_(NT, N-2), nil, I) ADMININSTR_1*)))) = true
+  ceq [context-focus-vextract-lane-num] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VEXTRACT-LANE(_X_(NT, N-2), nil, I) ADMININSTR_1*)))) = true
     if typecheck(NT, numtype) .
 
-  crl [focus-vextract-lane-pack] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VEXTRACT-LANE(_X_(PT, N-2), SX ?, I) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I))) | ADMININSTR_1* }
+  crl [focus-vextract-lane-pack] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VEXTRACT-LANE(_X_(PT, N-2), SX ?, I) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I))) | ADMININSTR_1* }
     if typecheck(PT, packtype) .
 
-  ceq [context-focus-vextract-lane-pack] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VEXTRACT-LANE(_X_(PT, N-2), SX ?, I) ADMININSTR_1*)))) = true
+  ceq [context-focus-vextract-lane-pack] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VEXTRACT-LANE(_X_(PT, N-2), SX ?, I) ADMININSTR_1*)))) = true
     if typecheck(PT, packtype) .
 
-  crl [focus-vreplace-lane] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (CONST(INPUT-FIELD-2, C_2-2) (VREPLACE-LANE(_X_(LNN, N-2), I) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I)))) | ADMININSTR_1* }
+  crl [focus-vreplace-lane] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (CONST(INPUT-FIELD-2, C_2-2) (VREPLACE-LANE(_X_(LNN, N-2), I) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I)))) | ADMININSTR_1* }
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  ceq [context-focus-vreplace-lane] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (CONST(INPUT-FIELD-2, C_2-2) (VREPLACE-LANE(_X_(LNN, N-2), I) ADMININSTR_1*))))) = true
+  ceq [context-focus-vreplace-lane] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (CONST(INPUT-FIELD-2, C_2-2) (VREPLACE-LANE(_X_(LNN, N-2), I) ADMININSTR_1*))))) = true
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  rl [focus-vextunop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VEXTUNOP(SH_1, SH_2, VEXTUNOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VEXTUNOP(SH_1, SH_2, VEXTUNOP-2))) | ADMININSTR_1* } .
+  rl [focus-vextunop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VEXTUNOP(SH_2, SH_1, VEXTUNOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-3) VEXTUNOP(SH_2, SH_1, VEXTUNOP-2))) | ADMININSTR_1* } .
 
-  eq [context-focus-vextunop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VEXTUNOP(SH_1, SH_2, VEXTUNOP-2) ADMININSTR_1*)))) = true .
+  eq [context-focus-vextunop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VEXTUNOP(SH_2, SH_1, VEXTUNOP-2) ADMININSTR_1*)))) = true .
 
-  rl [focus-vextbinop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VEXTBINOP(SH_1, SH_2, VEXTBINOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) VEXTBINOP(SH_1, SH_2, VEXTBINOP-2)))) | ADMININSTR_1* } .
+  rl [focus-vextbinop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VEXTBINOP(SH_2, SH_1, VEXTBINOP-2) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VEXTBINOP(SH_2, SH_1, VEXTBINOP-2)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vextbinop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VEXTBINOP(SH_1, SH_2, VEXTBINOP-2) ADMININSTR_1*))))) = true .
+  eq [context-focus-vextbinop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VEXTBINOP(SH_2, SH_1, VEXTBINOP-2) ADMININSTR_1*))))) = true .
 
-  rl [focus-vnarrow] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX)))) | ADMININSTR_1* } .
+  crl [focus-vnarrow] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX) ADMININSTR_1*))))) => { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX)))) | ADMININSTR_1* }
+    if typecheck(JNN_2, Jnn)
+      /\ typecheck(JNN_1, Jnn) .
 
-  eq [context-focus-vnarrow] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCONST(V128, C_2) (VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX) ADMININSTR_1*))))) = true .
+  ceq [context-focus-vnarrow] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX) ADMININSTR_1*))))) = true
+    if typecheck(JNN_2, Jnn)
+      /\ typecheck(JNN_1, Jnn) .
 
-  rl [focus-vcvtop-full] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCVTOP(_X_(LNN_2, M-2), _X_(LNN_1, M-2), VCVTOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VCVTOP(_X_(LNN_2, M-2), _X_(LNN_1, M-2), VCVTOP-2))) | ADMININSTR_1* } .
+  rl [focus-vcvtop] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1-3) (VCVTOP(SH_2, SH_1, VCVTOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1-3) VCVTOP(SH_2, SH_1, VCVTOP-2))) | ADMININSTR_1* } .
 
-  eq [context-focus-vcvtop-full] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCVTOP(_X_(LNN_2, M-2), _X_(LNN_1, M-2), VCVTOP-2) ADMININSTR_1*)))) = true .
-
-  rl [focus-vcvtop-half] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCVTOP(_X_(LNN_2, M_2), _X_(LNN_1, M_1), VCVTOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VCVTOP(_X_(LNN_2, M_2), _X_(LNN_1, M_1), VCVTOP-2))) | ADMININSTR_1* } .
-
-  eq [context-focus-vcvtop-half] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCVTOP(_X_(LNN_2, M_2), _X_(LNN_1, M_1), VCVTOP-2) ADMININSTR_1*)))) = true .
-
-  crl [focus-vcvtop-zero] : identifyFocus(Z ; (VAL* (VCONST(V128, C_1) (VCVTOP(_X_(NT_2, M_2), _X_(NT_1, M_1), VCVTOP-2) ADMININSTR_1*)))) => { VAL* | (Z ; (VCONST(V128, C_1) VCVTOP(_X_(NT_2, M_2), _X_(NT_1, M_1), VCVTOP-2))) | ADMININSTR_1* }
-    if typecheck(NT_2, numtype)
-      /\ typecheck(NT_1, numtype) .
-
-  ceq [context-focus-vcvtop-zero] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1) (VCVTOP(_X_(NT_2, M_2), _X_(NT_1, M_1), VCVTOP-2) ADMININSTR_1*)))) = true
-    if typecheck(NT_2, numtype)
-      /\ typecheck(NT_1, numtype) .
+  eq [context-focus-vcvtop] : identifyFocusContext(Z ; (VAL* (VCONST(V128, C_1-3) (VCVTOP(SH_2, SH_1, VCVTOP-2) ADMININSTR_1*)))) = true .
 
   crl [focus-local-tee] : identifyFocus(Z ; (VAL* (VAL (LOCAL.TEE(X-4) ADMININSTR_1*)))) => { VAL* | (Z ; (VAL LOCAL.TEE(X-4))) | ADMININSTR_1* }
     if typecheck(VAL, val) .
@@ -4746,9 +4903,9 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [context-focus-vload-zero-oob] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (VLOAD(V128, spectec-ZERO(N-2) ?, AO) ADMININSTR_1*)))) = true .
 
-  rl [focus-vload-lane-oob] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C_1) (VLOAD-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C_1) VLOAD-LANE(V128, N-2, AO, J)))) | ADMININSTR_1* } .
+  rl [focus-vload-lane-oob] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C_1-3) (VLOAD-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C_1-3) VLOAD-LANE(V128, N-2, AO, J)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vload-lane-oob] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C_1) (VLOAD-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) = true .
+  eq [context-focus-vload-lane-oob] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C_1-3) (VLOAD-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) = true .
 
   rl [focus-memory-size] : identifyFocus(Z ; (VAL* ((MEMORY.SIZE) ADMININSTR_1*))) => { VAL* | (Z ; (MEMORY.SIZE)) | ADMININSTR_1* } .
 
@@ -4804,21 +4961,21 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [context-focus-elem-drop] : identifyFocusContext(Z ; (VAL* (ELEM.DROP(X-4) ADMININSTR_1*))) = true .
 
-  rl [focus-store-num-trap] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (CONST(NT, C-2) (STORE(NT, nil, AO) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (CONST(NT, C-2) STORE(NT, nil, AO)))) | ADMININSTR_1* } .
+  rl [focus-store-num-trap] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (CONST(NT, C-3) (STORE(NT, nil, AO) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (CONST(NT, C-3) STORE(NT, nil, AO)))) | ADMININSTR_1* } .
 
-  eq [context-focus-store-num-trap] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (CONST(NT, C-2) (STORE(NT, nil, AO) ADMININSTR_1*))))) = true .
+  eq [context-focus-store-num-trap] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (CONST(NT, C-3) (STORE(NT, nil, AO) ADMININSTR_1*))))) = true .
 
-  rl [focus-store-pack-trap] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (CONST(INN, # C-3) (STORE(INN, (# N-3) ?, AO) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, AO)))) | ADMININSTR_1* } .
+  rl [focus-store-pack-trap] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (CONST(INN, # C-2) (STORE(INN, (# N-3) ?, AO) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (CONST(INN, # C-2) STORE(INN, (# N-3) ?, AO)))) | ADMININSTR_1* } .
 
-  eq [context-focus-store-pack-trap] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (CONST(INN, # C-3) (STORE(INN, (# N-3) ?, AO) ADMININSTR_1*))))) = true .
+  eq [context-focus-store-pack-trap] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (CONST(INN, # C-2) (STORE(INN, (# N-3) ?, AO) ADMININSTR_1*))))) = true .
 
-  rl [focus-vstore-oob] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-3) (VSTORE(V128, AO) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C-3) VSTORE(V128, AO)))) | ADMININSTR_1* } .
+  rl [focus-vstore-oob] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-2) (VSTORE(V128, AO) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE(V128, AO)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vstore-oob] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-3) (VSTORE(V128, AO) ADMININSTR_1*))))) = true .
+  eq [context-focus-vstore-oob] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-2) (VSTORE(V128, AO) ADMININSTR_1*))))) = true .
 
-  rl [focus-vstore-lane-oob] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-3) (VSTORE-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C-3) VSTORE-LANE(V128, N-2, AO, J)))) | ADMININSTR_1* } .
+  rl [focus-vstore-lane-oob] : identifyFocus(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-2) (VSTORE-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) => { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE-LANE(V128, N-2, AO, J)))) | ADMININSTR_1* } .
 
-  eq [context-focus-vstore-lane-oob] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-3) (VSTORE-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) = true .
+  eq [context-focus-vstore-lane-oob] : identifyFocusContext(Z ; (VAL* (CONST(I32, # I) (VCONST(V128, C-2) (VSTORE-LANE(V128, N-2, AO, J) ADMININSTR_1*))))) = true .
 
   rl [focus-memory-grow-succeed] : identifyFocus(Z ; (VAL* (CONST(I32, # N-3) ((MEMORY.GROW) ADMININSTR_1*)))) => { VAL* | (Z ; (CONST(I32, # N-3) (MEMORY.GROW))) | ADMININSTR_1* } .
 
@@ -4846,35 +5003,35 @@ mod SPEC2MAUDE-GENERATED is
   ceq [focus-pure-drop] : identifyFocusPure(VAL DROP) = true
     if typecheck(VAL, val) .
 
-  ceq [focus-pure-select-true] : identifyFocusPure(VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT(T*?)))) = true
+  ceq [focus-pure-select-true] : identifyFocusPure(VAL_1 (VAL_2 (CONST(I32, # C-2) SELECT(T*?)))) = true
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
       /\ size(T*?) <= 1 .
 
-  eq [focus-pure-if-true] : identifyFocusPure(CONST(I32, # C-3) IF__ELSE_(BT, INSTR_1*, INSTR_2*)) = true .
+  eq [focus-pure-if-true] : identifyFocusPure(CONST(I32, # C-2) IF__ELSE_(BT, INSTR_1*, INSTR_2*)) = true .
 
   eq [focus-pure-label-vals] : identifyFocusPure(LABEL- N-3 { INSTR* } VAL*) = true .
 
-  ceq [focus-pure-br-zero] : identifyFocusPure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) INSTR*)) = true
+  ceq [focus-pure-br-zero] : identifyFocusPure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) = true
     if size(VAL*) = N-3 .
 
-  ceq [focus-pure-br-succ] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) INSTR*)) = true
+  ceq [focus-pure-br-succ] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) = true
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  eq [focus-pure-br-if-true] : identifyFocusPure(CONST(I32, # C-3) BR-IF(L)) = true .
+  eq [focus-pure-br-if-true] : identifyFocusPure(CONST(I32, # C-2) BR-IF(L)) = true .
 
   eq [focus-pure-br-table-lt] : identifyFocusPure(CONST(I32, # I) BR-TABLE(L*, L')) = true .
 
   ceq [focus-pure-frame-vals] : identifyFocusPure(FRAME- N-3 { F } VAL*) = true
     if size(VAL*) = N-3 .
 
-  ceq [focus-pure-return-frame] : identifyFocusPure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) INSTR*)) = true
+  ceq [focus-pure-return-frame] : identifyFocusPure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) = true
     if size(VAL*) = N-3 .
 
-  eq [focus-pure-return-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) INSTR*)) = true .
+  eq [focus-pure-return-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) = true .
 
-  eq [focus-pure-trap-vals] : identifyFocusPure(VAL* (TRAP INSTR*)) = true .
+  eq [focus-pure-trap-vals] : identifyFocusPure(VAL* (TRAP ADMININSTR*)) = true .
 
   eq [focus-pure-trap-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } TRAP) = true .
 
@@ -4893,57 +5050,54 @@ mod SPEC2MAUDE-GENERATED is
   ceq [focus-pure-ref-is-null-true] : identifyFocusPure(REF (REF.IS-NULL)) = true
     if typecheck(REF, ref) .
 
-  eq [focus-pure-vvunop] : identifyFocusPure(VCONST(V128, C_1) VVUNOP(V128, VVUNOP-2)) = true .
+  eq [focus-pure-vvunop] : identifyFocusPure(VCONST(V128, C_1-3) VVUNOP(V128, VVUNOP-2)) = true .
 
-  eq [focus-pure-vvbinop] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2))) = true .
+  eq [focus-pure-vvbinop] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2))) = true .
 
-  eq [focus-pure-vvternop] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2)))) = true .
+  eq [focus-pure-vvternop] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2)))) = true .
 
-  eq [focus-pure-vvtestop] : identifyFocusPure(VCONST(V128, C_1) VVTESTOP(V128, ANY-TRUE)) = true .
+  eq [focus-pure-vvtestop] : identifyFocusPure(VCONST(V128, C_1-3) VVTESTOP(V128, ANY-TRUE)) = true .
 
-  eq [focus-pure-vunop] : identifyFocusPure(VCONST(V128, C_1) VUNOP(SH, VUNOP-2)) = true .
+  eq [focus-pure-vunop] : identifyFocusPure(VCONST(V128, C_1-3) VUNOP(SH, VUNOP-2)) = true .
 
-  eq [focus-pure-vbinop-val] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2))) = true .
+  eq [focus-pure-vbinop-val] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2))) = true .
 
-  eq [focus-pure-vtestop-true] : identifyFocusPure(VCONST(V128, C-3) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = true .
+  eq [focus-pure-vtestop-true] : identifyFocusPure(VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = true .
 
-  eq [focus-pure-vrelop] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2))) = true .
+  eq [focus-pure-vrelop] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2))) = true .
 
-  eq [focus-pure-vshiftop] : identifyFocusPure(VCONST(V128, C_1) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2))) = true .
+  eq [focus-pure-vshiftop] : identifyFocusPure(VCONST(V128, C_1-3) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2))) = true .
 
-  eq [focus-pure-vbitmask] : identifyFocusPure(VCONST(V128, C-3) VBITMASK(_X_(JNN, N-2))) = true .
+  ceq [focus-pure-vbitmask] : identifyFocusPure(VCONST(V128, C-2) VBITMASK(_X_(JNN, N-2))) = true
+    if typecheck(JNN, Jnn) .
 
-  ceq [focus-pure-vswizzle] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2)))) = true
+  ceq [focus-pure-vswizzle] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2)))) = true
     if typecheck(PNN, Pnn) .
 
-  ceq [focus-pure-vshuffle] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*))) = true
+  ceq [focus-pure-vshuffle] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*))) = true
     if typecheck(PNN, Pnn) .
 
   ceq [focus-pure-vsplat] : identifyFocusPure(CONST(INPUT-FIELD-2, C_1-2) VSPLAT(_X_(LNN, N-2))) = true
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  ceq [focus-pure-vextract-lane-num] : identifyFocusPure(VCONST(V128, C_1) VEXTRACT-LANE(_X_(NT, N-2), nil, I)) = true
+  ceq [focus-pure-vextract-lane-num] : identifyFocusPure(VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(NT, N-2), nil, I)) = true
     if typecheck(NT, numtype) .
 
-  ceq [focus-pure-vextract-lane-pack] : identifyFocusPure(VCONST(V128, C_1) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I)) = true
+  ceq [focus-pure-vextract-lane-pack] : identifyFocusPure(VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I)) = true
     if typecheck(PT, packtype) .
 
-  ceq [focus-pure-vreplace-lane] : identifyFocusPure(VCONST(V128, C_1) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I))) = true
+  ceq [focus-pure-vreplace-lane] : identifyFocusPure(VCONST(V128, C_1-3) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I))) = true
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  eq [focus-pure-vextunop] : identifyFocusPure(VCONST(V128, C_1) VEXTUNOP(SH_1, SH_2, VEXTUNOP-2)) = true .
+  eq [focus-pure-vextunop] : identifyFocusPure(VCONST(V128, C_1-3) VEXTUNOP(SH_2, SH_1, VEXTUNOP-2)) = true .
 
-  eq [focus-pure-vextbinop] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) VEXTBINOP(SH_1, SH_2, VEXTBINOP-2))) = true .
+  eq [focus-pure-vextbinop] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VEXTBINOP(SH_2, SH_1, VEXTBINOP-2))) = true .
 
-  eq [focus-pure-vnarrow] : identifyFocusPure(VCONST(V128, C_1) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX))) = true .
+  ceq [focus-pure-vnarrow] : identifyFocusPure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX))) = true
+    if typecheck(JNN_2, Jnn)
+      /\ typecheck(JNN_1, Jnn) .
 
-  eq [focus-pure-vcvtop-full] : identifyFocusPure(VCONST(V128, C_1) VCVTOP(_X_(LNN_2, M-2), _X_(LNN_1, M-2), VCVTOP-2)) = true .
-
-  eq [focus-pure-vcvtop-half] : identifyFocusPure(VCONST(V128, C_1) VCVTOP(_X_(LNN_2, M_2), _X_(LNN_1, M_1), VCVTOP-2)) = true .
-
-  ceq [focus-pure-vcvtop-zero] : identifyFocusPure(VCONST(V128, C_1) VCVTOP(_X_(NT_2, M_2), _X_(NT_1, M_1), VCVTOP-2)) = true
-    if typecheck(NT_2, numtype)
-      /\ typecheck(NT_1, numtype) .
+  eq [focus-pure-vcvtop] : identifyFocusPure(VCONST(V128, C_1-3) VCVTOP(SH_2, SH_1, VCVTOP-2)) = true .
 
   ceq [focus-pure-local-tee] : identifyFocusPure(VAL LOCAL.TEE(X-4)) = true
     if typecheck(VAL, val) .
@@ -5005,7 +5159,7 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [focus-read-vload-zero-oob] : identifyFocusRead(Z ; (CONST(I32, # I) VLOAD(V128, spectec-ZERO(N-2) ?, AO))) = true .
 
-  eq [focus-read-vload-lane-oob] : identifyFocusRead(Z ; (CONST(I32, # I) (VCONST(V128, C_1) VLOAD-LANE(V128, N-2, AO, J)))) = true .
+  eq [focus-read-vload-lane-oob] : identifyFocusRead(Z ; (CONST(I32, # I) (VCONST(V128, C_1-3) VLOAD-LANE(V128, N-2, AO, J)))) = true .
 
   eq [focus-read-memory-size] : identifyFocusRead(Z ; (MEMORY.SIZE)) = true .
 
@@ -5376,30 +5530,38 @@ mod SPEC2MAUDE-GENERATED is
 
   eq map-vrelop-extend-12(FNN, LANE_1-3 LANE_1*-REST, LANE_2-3 LANE_2*-REST) = (# extend--(1, sizenn(FNN), S, fge-(sizenn(FNN), LANE_1-3, LANE_2-3))) map-vrelop-extend-12(FNN, LANE_1*-REST, LANE_2*-REST) .
 
-  eq map-vextunop(JNN_1, nil, nil) = nil .
+  eq map-vcvtop-lcvtop(LNN_2, LNN_1, M-2, VCVTOP-2, nil) = nil .
 
-  eq map-vextunop(JNN_1, (# CJ_1-2) CJ_1*-REST, (# CJ_2-2) CJ_2*-REST) = seq((# CJ_1-2) (# CJ_2-2)) map-vextunop(JNN_1, CJ_1*-REST, CJ_2*-REST) .
+  eq map-vcvtop-lcvtop(LNN_2, LNN_1, M-2, VCVTOP-2, C_1-2 C_1*-REST) = seq(lcvtop--(_X_(LNN_1, M-2), _X_(LNN_2, M-2), VCVTOP-2, C_1-2)) map-vcvtop-lcvtop(LNN_2, LNN_1, M-2, VCVTOP-2, C_1*-REST) .
 
-  eq unzip-vextunop(JNN_1, nil) = tuple(seq(nil) seq(nil)) .
+  eq map-vcvtop-lcvtop-2(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, nil) = nil .
 
-  ceq unzip-vextunop(JNN_1, seq((# CJ_1-2) (# CJ_2-2)) PROJECT-REST) = tuple(seq((# CJ_1-2) PROJECT-COLUMN-1) seq((# CJ_2-2) PROJECT-COLUMN-2))
-    if tuple(seq(PROJECT-COLUMN-1) seq(PROJECT-COLUMN-2)) := unzip-vextunop(JNN_1, PROJECT-REST) .
+  eq map-vcvtop-lcvtop-2(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, C_1-2 C_1*-REST) = seq(lcvtop--(_X_(LNN_1, M_1), _X_(LNN_2, M_2), VCVTOP-2, C_1-2)) map-vcvtop-lcvtop-2(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, C_1*-REST) .
 
-  eq map-vextunop-extend(JNN_1, JNN_2, SX, nil) = nil .
+  eq map-vextunop(JNN_2, nil, nil) = nil .
 
-  eq map-vextunop-extend(JNN_1, JNN_2, SX, (# CI-2) CI*-REST) = (# extend--(lsizenn2(JNN_2), lsizenn1(JNN_1), SX, CI-2)) map-vextunop-extend(JNN_1, JNN_2, SX, CI*-REST) .
+  eq map-vextunop(JNN_2, (# CJ_1-2) CJ_1*-REST, (# CJ_2-2) CJ_2*-REST) = seq((# CJ_1-2) (# CJ_2-2)) map-vextunop(JNN_2, CJ_1*-REST, CJ_2*-REST) .
 
-  eq map-vextunop-iadd(JNN_1, M_1, nil, nil) = nil .
+  eq unzip-vextunop(JNN_2, nil) = tuple(seq(nil) seq(nil)) .
 
-  eq map-vextunop-iadd(JNN_1, M_1, (# CJ_1-2) CJ_1*-REST, (# CJ_2-2) CJ_2*-REST) = (# iadd-(lsizenn1(JNN_1), CJ_1-2, CJ_2-2)) map-vextunop-iadd(JNN_1, M_1, CJ_1*-REST, CJ_2*-REST) .
+  ceq unzip-vextunop(JNN_2, seq((# CJ_1-2) (# CJ_2-2)) PROJECT-REST) = tuple(seq((# CJ_1-2) PROJECT-COLUMN-1) seq((# CJ_2-2) PROJECT-COLUMN-2))
+    if tuple(seq(PROJECT-COLUMN-1) seq(PROJECT-COLUMN-2)) := unzip-vextunop(JNN_2, PROJECT-REST) .
 
-  eq map-vextbinop-imul(JNN_1, M_1, JNN_2, SX, nil, nil) = nil .
+  eq map-vextunop-extend(JNN_2, JNN_1, SX, nil) = nil .
 
-  eq map-vextbinop-imul(JNN_1, M_1, JNN_2, SX, (# CI_1-2) CI_1*-REST, (# CI_2-2) CI_2*-REST) = (# imul-(lsizenn1(JNN_1), extend--(lsizenn2(JNN_2), lsizenn1(JNN_1), SX, CI_1-2), extend--(lsizenn2(JNN_2), lsizenn1(JNN_1), SX, CI_2-2))) map-vextbinop-imul(JNN_1, M_1, JNN_2, SX, CI_1*-REST, CI_2*-REST) .
+  eq map-vextunop-extend(JNN_2, JNN_1, SX, (# CI-2) CI*-REST) = (# extend--(lsizenn1(JNN_1), lsizenn2(JNN_2), SX, CI-2)) map-vextunop-extend(JNN_2, JNN_1, SX, CI*-REST) .
 
-  eq map-vextbinop-imul-2(JNN_1, JNN_2, nil, nil) = nil .
+  eq map-vextunop-iadd(JNN_2, M_2, nil, nil) = nil .
 
-  eq map-vextbinop-imul-2(JNN_1, JNN_2, (# CI_1-2) CI_1*-REST, (# CI_2-2) CI_2*-REST) = (# imul-(lsizenn1(JNN_1), extend--(lsizenn2(JNN_2), lsizenn1(JNN_1), S, CI_1-2), extend--(lsizenn2(JNN_2), lsizenn1(JNN_1), S, CI_2-2))) map-vextbinop-imul-2(JNN_1, JNN_2, CI_1*-REST, CI_2*-REST) .
+  eq map-vextunop-iadd(JNN_2, M_2, (# CJ_1-2) CJ_1*-REST, (# CJ_2-2) CJ_2*-REST) = (# iadd-(lsizenn2(JNN_2), CJ_1-2, CJ_2-2)) map-vextunop-iadd(JNN_2, M_2, CJ_1*-REST, CJ_2*-REST) .
+
+  eq map-vextbinop-imul(JNN_2, M_2, JNN_1, SX, nil, nil) = nil .
+
+  eq map-vextbinop-imul(JNN_2, M_2, JNN_1, SX, (# CI_1-2) CI_1*-REST, (# CI_2-2) CI_2*-REST) = (# imul-(lsizenn2(JNN_2), extend--(lsizenn1(JNN_1), lsizenn2(JNN_2), SX, CI_1-2), extend--(lsizenn1(JNN_1), lsizenn2(JNN_2), SX, CI_2-2))) map-vextbinop-imul(JNN_2, M_2, JNN_1, SX, CI_1*-REST, CI_2*-REST) .
+
+  eq map-vextbinop-imul-2(JNN_2, JNN_1, nil, nil) = nil .
+
+  eq map-vextbinop-imul-2(JNN_2, JNN_1, (# CI_1-2) CI_1*-REST, (# CI_2-2) CI_2*-REST) = (# imul-(lsizenn2(JNN_2), extend--(lsizenn1(JNN_1), lsizenn2(JNN_2), S, CI_1-2), extend--(lsizenn1(JNN_1), lsizenn2(JNN_2), S, CI_2-2))) map-vextbinop-imul-2(JNN_2, JNN_1, CI_1*-REST, CI_2*-REST) .
 
   eq map-vshiftop(JNN, N-2, VSHIFTOP-2, N-3, nil) = nil .
 
@@ -5416,14 +5578,6 @@ mod SPEC2MAUDE-GENERATED is
   eq map-narrow(JNN_2, JNN_1, SX, nil) = nil .
 
   eq map-narrow(JNN_2, JNN_1, SX, (# CI_1-2) CI_1*-REST) = (# narrow--(lsize(JNN_1), lsize(JNN_2), SX, CI_1-2)) map-narrow(JNN_2, JNN_1, SX, CI_1*-REST) .
-
-  eq map-Step-pure-vcvtop-full(LNN_2, LNN_1, M-2, VCVTOP-2, nil) = nil .
-
-  eq map-Step-pure-vcvtop-full(LNN_2, LNN_1, M-2, VCVTOP-2, CI-3 CI*-REST) = seq(vcvtop--(_X_(LNN_1, M-2), _X_(LNN_2, M-2), VCVTOP-2, CI-3)) map-Step-pure-vcvtop-full(LNN_2, LNN_1, M-2, VCVTOP-2, CI*-REST) .
-
-  eq map-Step-pure-vcvtop-half(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, nil) = nil .
-
-  eq map-Step-pure-vcvtop-half(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, CI-3 CI*-REST) = seq(vcvtop--(_X_(LNN_1, M_1), _X_(LNN_2, M_2), VCVTOP-2, CI-3)) map-Step-pure-vcvtop-half(LNN_2, LNN_1, M_1, M_2, VCVTOP-2, CI*-REST) .
 
   eq unzip-LOCAL(nil) = nil .
 
@@ -5529,6 +5683,11 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(INN, Inn)
       /\ SZ < sizenn(INN) .
 
+  eq all-vunop(FNN, M-2, nil) = true .
+
+  ceq all-vunop(FNN, M-2, seq(LANE*) LANE**-REST) = all-vunop(FNN, M-2, LANE**-REST)
+    if (lsize(FNN) * M-2) == 128 .
+
   eq all-vrelop(JNN, nil, nil) = true .
 
   ceq all-vrelop(JNN, (# LANE_1-2) LANE_1*-REST, (# LANE_2-2) LANE_2*-REST) = all-vrelop(JNN, LANE_1*-REST, LANE_2*-REST)
@@ -5594,6 +5753,11 @@ mod SPEC2MAUDE-GENERATED is
   ceq all-vrelop-13(FNN, LANE_1-3 LANE_1*-REST, LANE_2-3 LANE_2*-REST) = all-vrelop-13(FNN, LANE_1*-REST, LANE_2*-REST)
     if _and_(fge-(sizenn(FNN), LANE_1-3, LANE_2-3) >= 0, fge-(sizenn(FNN), LANE_1-3, LANE_2-3) <= 1) .
 
+  eq all-vcvtop(LNN_1, M-2, nil) = true .
+
+  ceq all-vcvtop(LNN_1, M-2, C_1-2 C_1*-REST) = all-vcvtop(LNN_1, M-2, C_1*-REST)
+    if (lsize(LNN_1) * M-2) == 128 .
+
   eq all-growtable(I', nil) = true .
 
   ceq all-growtable(I', (# J-1-2) ?) = true
@@ -5614,9 +5778,20 @@ mod SPEC2MAUDE-GENERATED is
   ceq all-Step-pure-vshiftop(N-2, (# C'-3) C'*-REST) = all-Step-pure-vshiftop(N-2, C'*-REST)
     if _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16) .
 
-  eq all-Step-pure-vshiftop-2(N-3, nil) = true .
+  eq all-Step-pure-vshiftop-2(JNN, N-2, nil) = true .
 
-  ceq all-Step-pure-vshiftop-2(N-3, (# C'-3) C'*-REST) = all-Step-pure-vshiftop-2(N-3, C'*-REST)
+  ceq all-Step-pure-vshiftop-2(JNN, N-2, (# C'-3) C'*-REST) = all-Step-pure-vshiftop-2(JNN, N-2, C'*-REST)
+    if (lsize(JNN) * N-2) == 128 .
+
+  eq bind-Step-pure-vshiftop(JNN, N-2, nil) = nil .
+
+  ceq bind-Step-pure-vshiftop(JNN, N-2, (# C'-3) C'*-REST) = JNN-1-2 bind-Step-pure-vshiftop(JNN, N-2, C'*-REST)
+    if JNN-1-2 := spectec-lanetype(_X_(JNN, N-2))
+      /\ typecheck(JNN-1-2, Jnn) .
+
+  eq all-Step-pure-vshiftop-3(N-3, nil) = true .
+
+  ceq all-Step-pure-vshiftop-3(N-3, (# C'-3) C'*-REST) = all-Step-pure-vshiftop-3(N-3, C'*-REST)
     if _and_(N-3 >= 0, N-3 <= 4294967295) .
 
   eq all-Step-pure-vbitmask(JNN, nil) = true .
@@ -5647,10 +5822,10 @@ mod SPEC2MAUDE-GENERATED is
 
   eq bind-Step-read-memory-fill-succ(nil) = nil .
 
-  ceq bind-Step-read-memory-fill-succ((# SZ-33-2) ?) = INN-1-2 ?
+  ceq bind-Step-read-memory-fill-succ((# SZ-303-2) ?) = INN-1-2 ?
     if INN-1-2 := I32
       /\ typecheck(INN-1-2, Inn)
-      /\ SZ-33-2 < sizenn(INN-1-2) .
+      /\ SZ-303-2 < sizenn(INN-1-2) .
 
   rl bind-instantiate(Z, nil) => nil .
 
