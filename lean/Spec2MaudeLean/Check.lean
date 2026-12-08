@@ -1,20 +1,21 @@
 import Spec2MaudeLean.Goal
 import Spec2MaudeLean.Maude.Invariant
+import Spec2MaudeLean.Encode
 
 /-!
-# `check` for the smallest fragment (step 7 of `PLAN.md`)
+# `check` (steps 7-8 of `PLAN.md`)
 
-The first checker with a complete soundness proof (`check_sound : CheckSound check`, no
-`sorry`). It covers one kind of IL definition:
+A checker with a complete soundness proof (`check_sound : CheckSound check`, no `sorry`).
 
-* IL: a nullary definition with one clause and no premises whose body is a natural number,
-  `def $x = n` (formal IL: `fun_ x [] t [CLAUSE [] [] (NUM n) []]`).
-* Maude: an unconditional, non-`owise` equation `eq x = n` with `n` a natural number
-  literal (`0`, `s_(0)`, `s_^k(0)`).
-
-In Wasm 1.0/2.0/3.0 this is `$Ki = 1024`. Every other definition gets `defOp = none`
-(rejected, with a reason from `reason`). The certificate encodes IL naturals as Maude
-literals (`enc`); `relMode` is empty.
+* Values (step 8): the certificate encodes IL values as in `Encode.lean` (`Enc R .own`), over
+  a representation table `R` read off the store and the module (`table`). The covered types
+  (`cover`) are the certificate's input types. `encOkB` decides, with soundness lemmas, the
+  conditions of `Encode.encOk`.
+* Definitions (step 7): a nullary definition with one clause and no premises whose body is a
+  natural number, `def $x : nat = n` (formal IL: `fun_ x [] nat [CLAUSE [] [] (NUM n) []]`),
+  translated to an unconditional, non-`owise` equation `eq x = n` with `n` a natural number
+  literal (`0`, `s_(0)`, `s_^k(0)`). In Wasm 1.0/2.0/3.0 this is `$Ki = 1024`. Every other
+  definition gets `defOp = none` (rejected, with a reason from `reason`); `relMode` is empty.
 
 What makes the Maude side work for the whole module (`moduleOk`, decided by `Bool`
 functions with soundness lemmas): every left-hand side has an operator on top, no equation,
@@ -156,15 +157,15 @@ theorem idElem?_of {a : Attr} {e : Term} (h : a = .id e ∨ a = .leftId e ∨ a 
     idElem? a = some e := by
   rcases h with rfl | rfl | rfl <;> rfl
 
-/-- `def $x = n`: the number `n`. -/
+/-- `def $x : nat = n`: the number `n`. -/
 def constNat? : FunDef → Option Nat
-  | ⟨[], _, [.mk [] [] (.mk (.num (.nat n)) [])]⟩ => some n
+  | ⟨[], .op (.num .nat), [.mk [] [] (.mk (.num (.nat n)) [])]⟩ => some n
   | _ => none
 
-theorem constNat?_sound {d : FunDef} {n : Nat} (h : constNat? d = some n) : ∃ t, d = ⟨[], t, [cl n]⟩ := by
+theorem constNat?_sound {d : FunDef} {n : Nat} (h : constNat? d = some n) : d = ⟨[], natT, [cl n]⟩ := by
   unfold constNat? at h
   split at h
-  · cases h; exact ⟨_, rfl⟩
+  · cases h; rfl
   · cases h
 
 def constOf? : Term → Option (Name × Name)
@@ -331,6 +332,308 @@ theorem moduleOk_sound {M : Module} (h : moduleOk M = true) : ModuleFacts M := b
     rlNat := fun g h => (hg g (List.mem_append_right _ (rlHead_mem h))).1
     measure := measureOkB_sound hm }
 
+/-! ## The representation table (step 8)
+
+`table` reads the representation of IL values off the store and the module: a shape for each
+non-parametric type with one instance (`rawShapes`), the constructor operator of each variant
+case (`findCtor`, by the translator's `Mixop.name` with its `spectec-`/`-type` fallbacks), the
+classes `Nat`/sequence/other (`clsFix`), and the identities `nil`, `EMPTY`. Types that the
+encoding cannot represent are dropped (`localOkB`, record fields with `hint(maude_array)` or
+`hint(maude_map)`); `cover` keeps the types whose components are all kept. Whatever is dropped,
+the soundness argument only uses the conditions decided by `encOkB` and the construction lemma
+`shape_spec`. -/
+
+open Encode
+
+def atomName (a : Atom) : String := String.map (fun c => if c = '_' then '-' else c) a
+
+def joinMix (m : Mixop) : Name := "_".intercalate (m.map fun g => String.join (g.map atomName))
+
+/-- `Mixop.name` of the translator (`translator/mixop.ml`), on the flattened mixop. -/
+def mixName (m : Mixop) : Name :=
+  match m with
+  | [a] :: rest => if !rest.isEmpty && rest.all List.isEmpty then atomName a else joinMix m
+  | _ => joinMix m
+
+def isHoleOnly (m : Mixop) : Bool := m.all List.isEmpty
+
+/-- The constructor operator of a case with `n` arguments and its range sort: the translator
+names it `name`, `spectec-name`, or `name-y` for the type `y` where the mixop first occurs
+(`constructor_candidate` in `translator/prescan.ml`). -/
+def findCtor (M : Module) (tys : List Id) (m : Mixop) (n : Nat) : Option (Name × Name) :=
+  ([mixName m, "spectec-" ++ mixName m] ++ tys.map (mixName m ++ "-" ++ ·)).findSome? fun op =>
+    match M.ops.filter (fun d => d.name == op && d.domain.length == n && d.attrs.any isCtorB) with
+    | [] => none
+    | d :: ds => if n == 0 && !(ds.all (·.range == d.range)) then none else some (op, d.range)
+
+def caseArgs : Typ → List Typ × Bool
+  | .tup tbs => (tbs.map (·.t), true)
+  | t => ([t], false)
+
+def mkCase (M : Module) (tys : List Id) : TypCase → Option Case
+  | .mk m (.mk t' _) =>
+    if isHoleOnly m then
+      match t' with
+      | .tup [tb] => some (.transp m tb.t)
+      | _ => none
+    else
+      (findCtor M tys m (caseArgs t').1.length).map fun (op, srt) =>
+        .ctor m op srt (caseArgs t').1 (caseArgs t').2
+
+def mkShape (M : Module) (tys : List Id) : DefTyp → Option Shape
+  | .alias_ t => some (.syn t)
+  | .struct tfs => some (.struct (tfs.map fun f => (f.a, f.tp.t)))
+  | .variant tcs => (tcs.mapM (mkCase M tys)).map .variant
+
+def typeIds (st : Store) : List Id := (st.typ.map (·.1)).eraseDups
+
+def entryOf (st : Store) (M : Module) (x : Id) : Option Shape :=
+  match lookupTyp st x with
+  | some ⟨[], [.mk [] [] dt]⟩ => mkShape M (typeIds st) dt
+  | _ => none
+
+def rawShapes (st : Store) (M : Module) : List (Id × Shape) :=
+  (typeIds st).filterMap fun x => (entryOf st M x).map (x, ·)
+
+/-- Record types with a stored field (`hint(maude_array)`, `hint(maude_map)`, step 12). -/
+partial def storedTypes : IL.Script → List Id
+  | [] => []
+  | .typD x _ insts _ :: ds =>
+    let stored := insts.any fun
+      | .instD _ _ (.structT fs) _ => fs.any fun
+        | .mk _ _ _ _ hs => hs.any fun h => h.id == "maude_array" || h.id == "maude_map"
+      | _ => false
+    (if stored then [x] else []) ++ storedTypes ds
+  | .recD inner _ :: ds => storedTypes inner ++ storedTypes ds
+  | _ :: ds => storedTypes ds
+
+def plainB (M : Module) (f : Name) : Bool :=
+  !assocN M f && !commN M f && !idN M f && f != "s_" && !iterPrefixed "s_" f
+
+def notConstB (op srt : Name) : Term → Bool
+  | .const c s => !(c == op && s == srt)
+  | _ => true
+
+def ctorOkB (M : Module) : Case → Bool
+  | .ctor _ op srt _ _ => op != "__" && plainB M op && (idElems M).all (notConstB op srt)
+  | .transp .. => true
+
+def isTranspB : Case → Bool | .transp .. => true | _ => false
+def isCtorCaseB : Case → Bool | .ctor .. => true | _ => false
+
+def opsUniqB (cs : List Case) : Bool :=
+  cs.all fun c₁ => cs.all fun c₂ => match c₁, c₂ with
+    | .ctor m₁ op₁ .., .ctor m₂ op₂ .. => op₁ != op₂ || m₁ == m₂
+    | _, _ => true
+
+/-- The conditions of `RepWF` (and `ModOk.ctor`) on one entry. -/
+def localOkB (M : Module) (stored : List Id) : Id × Shape → Bool
+  | (_, .syn _) => true
+  | (_, .variant cs) => decide (cs.map Case.m).Nodup && opsUniqB cs &&
+      (!(cs.any isTranspB) || cs.length == 1) && cs.all (ctorOkB M)
+  | (x, .struct fs) => !stored.contains x && decide (fs.map (·.1)).Nodup
+
+def clsStep (shapes : List (Id × Shape)) (cls : List (Id × Cls)) : List (Id × Cls) :=
+  let R : Rep := ⟨shapes, cls, default, default⟩
+  shapes.map fun (x, sh) => (x, match sh with
+    | .syn t => R.clsOf t
+    | .variant [.transp _ t] => R.clsOf t
+    | _ => .other)
+
+def clsFix (shapes : List (Id × Shape)) : List (Id × Cls) :=
+  (List.range (shapes.length + 1)).foldl (fun c _ => clsStep shapes c) []
+
+def idOf (M : Module) (f : Name) (range? : Option Name) : Option Term :=
+  M.ops.findSome? fun d =>
+    if d.name == f && range?.all (· == d.range) then d.attrs.findSome? idElemOf else none
+
+def table (S : IL.Script) (st : Store) (M : Module) : Option Rep := do
+  let nilT ← idOf M "__" none
+  let recS ← (M.ops.find? (·.name == "{_}")).bind (·.domain.head?)
+  let emptyT ← idOf M "_;_" (some recS)
+  let shapes := (rawShapes st M).filter (localOkB M (storedTypes S))
+  pure ⟨shapes, clsFix shapes, nilT, emptyT⟩
+
+mutual
+def typOkB (C : List Id) : Typ → Bool
+  | .op (.num .nat) => true
+  | .op .bool => true
+  | .iter t .star => typOkB C t
+  | .iter t .plus => typOkB C t
+  | .iter t .quest => typOkB C t
+  | .tup tbs => tbsOkB C tbs
+  | .var x [] => C.contains x
+  | _ => false
+def tbsOkB (C : List Id) : List TypBind → Bool
+  | [] => true
+  | .mk _ t :: tbs => typOkB C t && tbsOkB C tbs
+end
+
+def caseCompsOkB (C : List Id) : Case → Bool
+  | .ctor _ _ _ args _ => args.all (typOkB C)
+  | .transp _ t => typOkB C t
+
+def compsOkB (C : List Id) : Shape → Bool
+  | .syn t => typOkB C t
+  | .variant cs => cs.all (caseCompsOkB C)
+  | .struct fs => fs.all fun f => typOkB C f.2
+
+def shapeOkB (R : Rep) (C : List Id) (x : Id) : Bool :=
+  match R.shape x with
+  | some sh => compsOkB C sh
+  | none => false
+
+/-- The covered types: the greatest set whose components are covered. -/
+def cover (R : Rep) : List Id :=
+  (List.range (R.shapes.length + 1)).foldl (fun C _ => C.filter (shapeOkB R C)) (R.shapes.map (·.1))
+
+def classOkB (R : Rep) : Bool :=
+  R.shapes.all fun (x, sh) => match sh with
+    | .syn t => R.clsOf (.var x []) == R.clsOf t
+    | .variant cs =>
+      cs.all (fun | .transp _ t => R.clsOf (.var x []) == R.clsOf t | _ => true) &&
+        (!(cs.all isCtorCaseB) || R.clsOf (.var x []) == .other)
+    | .struct _ => R.clsOf (.var x []) == .other
+
+def litB : Term → Bool
+  | .const c s => !(c == "0" && s == "Zero") && !(c == "true" && s == "Bool") &&
+      !(c == "false" && s == "Bool") && s != "Qid"
+  | _ => true
+
+def isConstB : Term → Bool | .const .. => true | _ => false
+
+def obsOkB (M : Module) : Bool :=
+  (idElems M).all isConstB && M.ops.all (fun d => !(d.attrs.any isIterB) || d.name == "s_") &&
+    M.ops.all fun d => !(d.name == "s_" || iterPrefixed "s_" d.name) ||
+      !(d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a)
+
+/-- Everything the encoding needs (`EncOk`) beyond the construction of the table. -/
+def encOkB (M : Module) (R : Rep) (C : List Id) : Bool :=
+  obsOkB M && ["#_", "seq", "_?", "tuple", "{_}", "field"].all (plainB M) && !commN M "__" &&
+    (idElems M).all litB && classOkB R && C.all (shapeOkB R C) &&
+    (eqHeads M).all fun g => !R.encName g
+
+/-! ### Soundness of the table checks -/
+
+theorem plainB_sound {M : Module} {f : Name} (h : plainB M f = true) : Plain M f := by
+  simp only [plainB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at h
+  obtain ⟨⟨⟨⟨ha, hc⟩, hi⟩, hs⟩, hp⟩ := h
+  exact ⟨ha, hc, hi, hs, hp⟩
+
+theorem idOf_mem {M : Module} {f : Name} {r : Option Name} {e : Term} (h : idOf M f r = some e) :
+    e ∈ idElems M := by
+  obtain ⟨d, hd, hde⟩ := List.exists_of_findSome?_eq_some h
+  split at hde
+  · obtain ⟨a, ha, hae⟩ := List.exists_of_findSome?_eq_some hde
+    exact List.mem_flatMap.mpr ⟨d, hd, List.mem_filterMap.mpr ⟨a, ha, hae⟩⟩
+  · cases hde
+
+theorem obsOkB_sound {M : Module} (h : obsOkB M = true) : ObsOk M := by
+  simp only [obsOkB, Bool.and_eq_true, List.all_eq_true] at h
+  obtain ⟨⟨hc, hi⟩, hs⟩ := h
+  refine ⟨fun e he => ?_, fun d hd ha => ?_, fun f hf => ?_⟩
+  · have := hc e he
+    cases e <;> simp [isConstB] at this
+    exact ⟨_, _, rfl⟩
+  · have := hi d hd
+    have hany : d.attrs.any isIterB = true := List.any_eq_true.mpr ⟨_, ha, rfl⟩
+    simpa [hany] using this
+  · have hno : ∀ d ∈ M.ops, d.name = f → ∀ a ∈ d.attrs, isAssocA a = false ∧ isCommA a = false ∧
+        isIdAttr a = false := by
+      intro d hd hn a ha
+      have := hs d hd
+      subst hn
+      have hf' : (d.name == "s_" || iterPrefixed "s_" d.name) = true := by
+        rcases hf with hf | hf <;> simp [hf]
+      simp only [hf', Bool.not_true, Bool.false_or, Bool.not_eq_true', List.any_eq_false] at this
+      have := this a ha
+      simpa [and_assoc] using this
+    refine ⟨?_, ?_, ?_⟩ <;>
+    · simp only [assocN, commN, idN, List.any_eq_false, Bool.and_eq_true, beq_iff_eq, not_and]
+      intro d hd hn
+      simp only [List.any_eq_true, not_exists, not_and, Bool.not_eq_true]
+      intro a ha
+      simp [hno d hd hn a ha]
+
+theorem localOk_variant {M : Module} {st : List Id} {x : Id} {cs : List Case}
+    (h : localOkB M st (x, .variant cs) = true) :
+    (cs.map Case.m).Nodup ∧ opsUniqB cs = true ∧ (cs.any isTranspB = true → cs.length = 1) ∧
+      ∀ c ∈ cs, ctorOkB M c = true := by
+  simp only [localOkB, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, Bool.not_eq_true',
+    beq_iff_eq, List.all_eq_true] at h
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  exact ⟨h1, h2, fun ht => by rcases h3 with h3 | h3 <;> simp_all, h4⟩
+
+theorem table_wf {M : Module} {stored : List Id} {R : Rep}
+    (hs : ∀ p ∈ R.shapes, localOkB M stored p = true) (hc : classOkB R = true) : RepWF R where
+  caseUniq := by
+    intro x cs hx c₁ h₁ c₂ h₂ hm
+    have := (localOk_variant (hs _ (lookup_mem hx))).1
+    exact List.inj_on_of_nodup_map this h₁ h₂ hm
+  opUniq := by
+    intro x cs hx m₁ op srt₁ a₁ t₁ m₂ srt₂ a₂ t₂ h₁ h₂
+    have := (localOk_variant (hs _ (lookup_mem hx))).2.1
+    simp only [opsUniqB, List.all_eq_true] at this
+    simpa using this _ h₁ _ h₂
+  transpOnly := by
+    intro x cs hx m t hc'
+    have := (localOk_variant (hs _ (lookup_mem hx))).2.2.1 (List.any_eq_true.mpr ⟨_, hc', rfl⟩)
+    obtain ⟨c, rfl⟩ := List.length_eq_one_iff.mp this
+    simp at hc'
+    rw [hc']
+  atoms := by
+    intro x fs hx
+    have := hs _ (lookup_mem hx)
+    simp only [localOkB, Bool.and_eq_true, decide_eq_true_eq] at this
+    exact this.2
+  cls := by
+    intro x sh hx
+    simp only [classOkB, List.all_eq_true] at hc
+    have := hc _ (lookup_mem hx)
+    cases sh with
+    | syn t => simpa using this
+    | struct fs => simpa using this
+    | variant cs =>
+      simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+        beq_iff_eq] at this
+      obtain ⟨h1, h2⟩ := this
+      refine ⟨fun m t ht => by simpa using h1 _ ht, fun hall => ?_⟩
+      rcases h2 with h2 | h2
+      · exfalso
+        obtain ⟨c, hc', hcf⟩ := List.all_eq_false.mp h2
+        obtain ⟨_, _, _, _, _, rfl⟩ := hall c hc'
+        simp [isCtorCaseB] at hcf
+      · exact h2
+
+theorem table_mod {M : Module} {stored : List Id} {R : Rep}
+    (hs : ∀ p ∈ R.shapes, localOkB M stored p = true) (hn : R.nilT ∈ idElems M)
+    (he : R.emptyT ∈ idElems M) (h : encOkB M R C = true) : ModOk M R := by
+  simp only [encOkB, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true'] at h
+  obtain ⟨⟨⟨⟨⟨⟨ho, hp⟩, hcm⟩, hl⟩, _⟩, _⟩, _⟩ := h
+  refine ⟨obsOkB_sound ho, fun f hf => plainB_sound (hp f hf), hcm, hn, he, fun e he' => ?_, ?_⟩
+  · have := hl e he'
+    cases e with
+    | const c s =>
+      simp only [litB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at this
+      refine ⟨?_, ?_, ?_, fun a h => ?_⟩
+      · intro h; cases h; simp at this
+      · intro h; cases h; simp at this
+      · intro h; cases h; simp at this
+      · simp [qid] at h; exact this.2 h.2
+    | _ => exact ⟨by simp, by simp, by simp, fun a h => by simp [qid] at h⟩
+  · intro x cs hx m op srt args tp hc'
+    have := (localOk_variant (hs _ (lookup_mem hx))).2.2.2 _ hc'
+    simp only [ctorOkB, Bool.and_eq_true, bne_iff_ne, ne_eq, List.all_eq_true] at this
+    obtain ⟨⟨h1, h2⟩, h3⟩ := this
+    refine ⟨h1, plainB_sound h2, fun hm => ?_⟩
+    have := h3 _ hm
+    simp [notConstB] at this
+
+theorem table_names {M : Module} {R : Rep} (h : encOkB M R C = true) :
+    ∀ g, EqHead M g → R.encName g = false := by
+  simp only [encOkB, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true'] at h
+  exact fun g hg => h.2 g (eqHead_mem hg)
+
 /-! ## The checker -/
 
 /-- The Maude equation for `def $x = n`: `eq x = n`, unconditional, not `owise`. -/
@@ -350,40 +653,148 @@ def reason (st : Store) (M : Module) (x : Id) : String :=
   match lookupFun st x with
   | none => "no definition"
   | some d => match constNat? d with
-    | none => "not of the form `def $x = n` (step 7 covers only these)"
+    | none => "not of the form `def $x : nat = n` (steps 7-8 cover only these)"
     | some n => match M.eqs.find? (eqForB x n) with
       | none => s!"no unconditional Maude equation `eq {x} = {n}`"
       | some _ => "accepted"
 
-def enc (v : Exp) (t : Term) : Prop := ∃ n, v = .num (.nat n) ∧ t = natLit n
-
-def cert (st : Store) (M : Module) : Cert where
-  enc := enc
+def cert (st : Store) (M : Module) (R : Rep) : Cert where
+  enc := Enc R .own
   defOp := defEntry st M
   relMode := fun _ => none
-  inputTypes := []
+  inputTypes := (cover R).map (.var · [])
 
 def check (S : IL.Script) (M : Module) : Except String Cert :=
   match FromIL.script S with
   | .error e => .error s!"toFormal: {e}"
   | .ok F =>
-    if moduleOk M then .ok (cert (FromIL.storeOf F) M)
+    let st := FromIL.storeOf F
+    if moduleOk M then
+      match table S st M with
+      | none => .error "no identity element for `__`, or for `_;_` at the argument sort of `{_}`"
+      | some R =>
+        if encOkB M R (cover R) then .ok (cert st M R)
+        else .error "the Maude module violates the conditions of `encOkB`"
     else .error "the Maude module violates the conditions of `moduleOk`"
 
 /-! ## Soundness -/
 
+/-! ### The table is built from the store -/
+
+theorem mapM_some {α β : Type} {f : α → Option β} :
+    ∀ {xs : List α} {ys : List β}, xs.mapM f = some ys → ∀ x ∈ xs, ∃ y ∈ ys, f x = some y
+  | [], _, _, x, hx => by simp at hx
+  | a :: xs, ys, h, x, hx => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨b, hb, bs, hbs, rfl⟩ := h
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨b, by simp, hb⟩
+    · obtain ⟨y, hy, hfy⟩ := mapM_some hbs x hx
+      exact ⟨y, List.mem_cons_of_mem _ hy, hfy⟩
+
+mutual
+theorem typOkB_sound {C : List Id} : ∀ t, typOkB C t = true → TypOk C t
+  | .op (.num .nat), _ => .nat
+  | .op .bool, _ => .bool
+  | .op (.num .int), h | .op (.num .rat), h | .op (.num .real), h | .op .text, h => by
+    simp [typOkB] at h
+  | .iter t .star, h => .star (typOkB_sound t (by simpa [typOkB] using h))
+  | .iter t .plus, h => .plus (typOkB_sound t (by simpa [typOkB] using h))
+  | .iter t .quest, h => .quest (typOkB_sound t (by simpa [typOkB] using h))
+  | .iter _ (.sup _ _), h => by simp [typOkB] at h
+  | .tup tbs, h => .tup (tbsOkB_sound tbs (by simpa [typOkB] using h))
+  | .var x [], h => .var (by simpa [typOkB] using h)
+  | .var _ (_ :: _), h => by simp [typOkB] at h
+  | .match_ .., h => by simp [typOkB] at h
+theorem tbsOkB_sound {C : List Id} : ∀ tbs, tbsOkB C tbs = true → ∀ tb ∈ tbs, TypOk C tb.t
+  | [], _, _, hb => by simp at hb
+  | .mk y t :: tbs, h, tb, hb => by
+    simp only [tbsOkB, Bool.and_eq_true] at h
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact typOkB_sound t h.1
+    · exact tbsOkB_sound tbs h.2 tb hb
+end
+
+theorem mkCase_ok {M : Module} {tys : List Id} {C : List Id} {m : Mixop} {t' : Typ} {qp : QuantPrems}
+    {c : Case} (h : mkCase M tys (.mk m (.mk t' qp)) = some c)
+    (hc : caseCompsOkB C c = true) : CaseOk C m t' c := by
+  simp only [mkCase] at h
+  split_ifs at h
+  · split at h
+    · cases h
+      exact ⟨rfl, ⟨_, rfl, rfl⟩, typOkB_sound _ hc⟩
+    · cases h
+  · obtain ⟨⟨op, srt⟩, _, rfl⟩ := Option.map_eq_some_iff.mp h
+    simp only [caseCompsOkB, List.all_eq_true] at hc
+    refine ⟨rfl, ?_, fun a ha => typOkB_sound a (hc a ha)⟩
+    cases t' <;> simp [caseArgs]
+
+theorem shape_ok {st : Store} {M : Module} {C : List Id} {x : Id} {sh : Shape}
+    (he : entryOf st M x = some sh) (hc : compsOkB C sh = true) : ShapeOk st C x sh := by
+  unfold entryOf at he
+  split at he
+  · rename_i dt hl
+    cases dt with
+    | alias_ t =>
+      cases he
+      exact ⟨hl, typOkB_sound _ hc⟩
+    | struct tfs =>
+      cases he
+      simp only [compsOkB, List.all_eq_true] at hc
+      exact ⟨tfs, hl, rfl, fun f hf => typOkB_sound _ (hc f hf)⟩
+    | variant tcs =>
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp he
+      refine ⟨tcs, hl, fun m t' qp hm => ?_⟩
+      obtain ⟨c, hc', hmk⟩ := mapM_some hcs _ hm
+      simp only [compsOkB, List.all_eq_true] at hc
+      exact ⟨c, hc', mkCase_ok hmk (hc c hc')⟩
+  · cases he
+
+theorem table_spec {S : IL.Script} {st : Store} {M : Module} {R : Rep} (h : table S st M = some R) :
+    R.nilT ∈ idElems M ∧ R.emptyT ∈ idElems M ∧
+      (∀ p ∈ R.shapes, localOkB M (storedTypes S) p = true) ∧
+      ∀ x sh, R.shape x = some sh → entryOf st M x = some sh := by
+  unfold table at h
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+    Option.some.injEq] at h
+  obtain ⟨nilT, hn, recS, _, emptyT, he, rfl⟩ := h
+  refine ⟨idOf_mem hn, idOf_mem he, fun p hp => (List.mem_filter.mp hp).2, fun x sh hx => ?_⟩
+  have hm := (List.mem_filter.mp (lookup_mem hx)).1
+  obtain ⟨y, _, hy⟩ := List.mem_filterMap.mp hm
+  obtain ⟨sh', hsh', hp⟩ := Option.map_eq_some_iff.mp hy
+  cases hp
+  exact hsh'
+
+theorem table_repOk {st : Store} {M : Module} {R : Rep} {C : List Id}
+    (hsh : ∀ x sh, R.shape x = some sh → entryOf st M x = some sh) (h : encOkB M R C = true) :
+    RepOk st R C := by
+  simp only [encOkB, Bool.and_eq_true, List.all_eq_true] at h
+  intro x hx
+  have := h.1.2 x hx
+  unfold shapeOkB at this
+  split at this
+  · rename_i sh hs
+    exact ⟨sh, hs, shape_ok (hsh x sh hs) this⟩
+  · cases this
+
+theorem encOkB_class {M : Module} {R : Rep} {C : List Id} (h : encOkB M R C = true) :
+    classOkB R = true := by
+  simp only [encOkB, Bool.and_eq_true] at h
+  exact h.1.1.2
+
 theorem defEntry_sound {st : Store} {M : Module} {x : Id} {f : Name × Name}
     (h : defEntry st M x = some f) :
-    ∃ t n e, lookupFun st x = some ⟨[], t, [cl n]⟩ ∧ e ∈ M.eqs ∧ e.lhs = .const f.1 f.2 ∧
+    ∃ n e, lookupFun st x = some ⟨[], natT, [cl n]⟩ ∧ e ∈ M.eqs ∧ e.lhs = .const f.1 f.2 ∧
       e.cond = [] ∧ ¬ IsOwise e ∧ e.rhs = natLit n := by
   simp only [defEntry, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨d, hd, n, hn, e, he, hf⟩ := h
-  obtain ⟨t, rfl⟩ := constNat?_sound hn
+  obtain rfl := constNat?_sound hn
   have hmem := List.mem_of_find?_eq_some he
   have hb := List.find?_some he
   simp only [eqForB, Bool.and_eq_true, List.isEmpty_iff, Bool.not_eq_true', beq_iff_eq] at hb
   obtain ⟨⟨⟨_, hc⟩, ho⟩, hr⟩ := hb
-  refine ⟨t, n, e, hd, hmem, ?_, hc, ?_, natLitOf?_sound hr⟩
+  refine ⟨n, e, hd, hmem, ?_, hc, ?_, natLitOf?_sound hr⟩
   · cases hl : e.lhs with
     | const c s => simp only [hl, constOf?, Option.some.injEq] at hf; subst hf; rfl
     | _ => simp [hl, constOf?] at hf
@@ -394,11 +805,12 @@ theorem defEntry_sound {st : Store} {M : Module} {x : Id} {f : Name × Name}
 theorem natLit_subst (σ : Maude.Subst) (n : Nat) : (natLit n).subst σ = natLit n := by
   rcases n with _ | _ | n <;> simp [natLit, Term.subst, Term.substs]
 
-/-- The Maude side of `def $x = n`: `x` has exactly the result `n`. -/
-theorem maude_const {st : Store} {M : Module} {E : Engine} (hE : E.Sound M) (hM : ModuleFacts M)
+/-- The Maude side of `def $x : nat = n`: `x` has exactly the result `n`. -/
+theorem maude_const {st : Store} {M : Module} {E : Engine} {R : Rep} (hE : E.Sound M)
+    (hM : ModuleFacts M) (hR : RepWF R) (hMo : ModOk M R)
     {e : Stmt} {c s : Name} {n : Nat} (he : e ∈ M.eqs) (hl : e.lhs = .const c s)
     (hc : e.cond = []) (ho : ¬ IsOwise e) (hr : e.rhs = natLit n) (v : Exp) :
-    MaudeResults M E (cert st M) (.const c s) v ↔ v = .num (.nat n) := by
+    MaudeResults M E (cert st M R) natT (.const c s) v ↔ v = .num (.nat n) := by
   have hcan := natLit_canonical hE hM.eqPos hM.eqRooted hM.eqNat
   have hstep : EqStep M E (.const c s) (natLit n) := by
     have := EqStep.top (E := E) (EqTop.ordinary (σ := []) (σ' := []) he ho
@@ -406,13 +818,15 @@ theorem maude_const {st : Store} {M : Module} {E : Engine} (hE : E.Sound M) (hM 
     rwa [hr, natLit_subst] at this
   obtain ⟨t₀, hred, hax⟩ := hE.red_complete (.step hstep (.ax .refl)) (hcan n)
   constructor
-  · rintro ⟨t₁, w, tv, hred', hstar, ⟨m, rfl, rfl⟩, hw⟩
+  · rintro ⟨t₁, w, tv, hred', hstar, henc, hw⟩
     rw [hred] at hred'; cases hred'
     have hw' := natLit_star hM.rlPos hM.rlRooted hM.rlNat (.symm hax) hstar
     subst hw'
-    rw [natLit_inj hM.measure (.trans hax hw)]
+    have hs := enc_inj hR hMo (.nat n) henc (axEq_obs hMo.obsOk (.trans hax hw))
+    cases hs
+    rfl
   · rintro rfl
-    exact ⟨t₀, t₀, natLit n, hred, .refl, ⟨n, rfl, rfl⟩, .symm hax⟩
+    exact ⟨t₀, t₀, natLit n, hred, .refl, .nat n, .symm hax⟩
 
 theorem check_sound : CheckSound check := by
   intro S M c hc E O hE _ _
@@ -420,31 +834,39 @@ theorem check_sound : CheckSound check := by
   split at hc
   · cases hc
   · rename_i F hF
+    simp only at hc
     split at hc
     · rename_i hok
-      cases hc
       have hM := moduleOk_sound hok
-      refine ⟨F, hF, ?_, ?_, ?_⟩
-      · exact {
-          val := by rintro v t ⟨n, rfl, rfl⟩; exact .num _
-          fn := by rintro v t t' ⟨n, rfl, rfl⟩ ⟨m, hm, rfl⟩; cases hm; exact .refl
-          inj := by
-            rintro v v' t t' ⟨n, rfl, rfl⟩ ⟨m, rfl, rfl⟩ hax
-            rw [natLit_inj hM.measure hax]
-          canon := by rintro v t ⟨n, rfl, rfl⟩; exact natLit_canonical hE hM.eqPos hM.eqRooted hM.eqNat n
-          total := by intro v τ hτ; simp [cert] at hτ }
-      · intro x f hf _
-        obtain ⟨t, n, e, hl, he, hlhs, hcond, ho, hr⟩ := defEntry_sound hf
-        refine ⟨_, hl, by simp, ?_⟩
-        rintro vs ts hlen ⟨hlen', _⟩ v
-        have hvs : vs = [] := List.length_eq_zero_iff.mp hlen
-        subst hvs
-        have hts : ts = [] := List.length_eq_zero_iff.mp hlen'.symm
-        subst hts
-        obtain ⟨c', s'⟩ := f
-        rw [show callTerm (c', s') [] = .const c' s' from rfl,
-          maude_const hE hM he hlhs hcond ho hr v, List.map_nil, callEval_const hl]
-      · intro x m hm; simp [cert] at hm
+      split at hc
+      · cases hc
+      · rename_i R hR
+        split at hc
+        · rename_i henc
+          cases hc
+          obtain ⟨hn, he, hs, hsh⟩ := table_spec hR
+          have hwf := table_wf hs (encOkB_class henc)
+          have hmo := table_mod hs hn he henc
+          refine ⟨F, hF, ?_, ?_, ?_⟩
+          · refine encOk rfl hwf hmo (table_repOk hsh henc) ?_ hE hM.eqPos hM.eqRooted
+              (table_names henc)
+            intro τ hτ
+            simp only [cert, List.mem_map] at hτ
+            obtain ⟨x, hx, rfl⟩ := hτ
+            exact .var hx
+          · intro x f hf _
+            obtain ⟨n, e, hl, he', hlhs, hcond, ho, hr⟩ := defEntry_sound hf
+            refine ⟨_, hl, by simp, ?_⟩
+            rintro vs ts hlen ⟨_, hlen', _⟩ v
+            have hvs : vs = [] := List.length_eq_zero_iff.mp hlen
+            subst hvs
+            have hts : ts = [] := List.length_eq_zero_iff.mp hlen'.symm
+            subst hts
+            obtain ⟨c', s'⟩ := f
+            rw [show callTerm (c', s') [] = .const c' s' from rfl,
+              maude_const hE hM hwf hmo he' hlhs hcond ho hr v, List.map_nil, callEval_const hl]
+          · intro x m hm; simp [cert] at hm
+        · cases hc
     · cases hc
 
 end Check

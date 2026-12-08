@@ -10,6 +10,8 @@ import Spec2MaudeLean.Maude.Assumptions
 import Spec2MaudeLean.Maude.Examples
 import Spec2MaudeLean.Maude.Invariant
 import Spec2MaudeLean.Goal
+import Spec2MaudeLean.Maude.Obs
+import Spec2MaudeLean.Encode
 import Spec2MaudeLean.Check
 import Spec2MaudeLean.Formal.Syntax
 import Spec2MaudeLean.Formal.Prelim

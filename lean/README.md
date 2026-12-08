@@ -12,7 +12,7 @@ lake build
 ./scripts/check-formal-rules.sh  # step 4: upstream formal IL rule names vs `Formal.Holds` constructors
 lake exe il-to-formal data/wasm-3.0.il.json  # step 4: `toFormal` on Wasm IL (after step 2's dump)
 lake exe maude-fragment data/wasm-3.0.maude.txt  # step 5: the Maude module is inside the modelled fragment
-lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # step 7: run `check`, list accepted/not covered
+lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # steps 7-8: run `check`, list encoded types and accepted definitions
 ```
 
 - `Spec2MaudeLean/IL/Ast.lean`: `spectec/lib/il/ast.ml` in Lean.
@@ -37,5 +37,11 @@ lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # step 7: run `
 - `Spec2MaudeLean/Goal.lean`: the goal theorem statement (`Correct`, `CheckSound`, `exec_bisim`).
 - `Spec2MaudeLean/Maude/Invariant.lean`: invariants of equality modulo axioms (operator
   counts), canonicity of natural number literals, no rule steps from them.
-- `Spec2MaudeLean/Check.lean`: `check` for `def $x = n` ↔ `eq x = n` and
-  `check_sound : CheckSound check` (no `sorry`); `Tools/TvCheck.lean` runs it.
+- `Spec2MaudeLean/Maude/Obs.lean`: a normal form `obs` of terms modulo `assoc`/`comm`/`id:`/
+  `iter` (by operator name) and `axEq_obs`: equal modulo the axioms → equal `obs`.
+- `Spec2MaudeLean/Encode.lean`: the value encoding `Enc R mo τ v t` over a representation
+  table `R`, and `encOk` (functional up to annotations, injective modulo the axioms, canonical,
+  total on the covered types).
+- `Spec2MaudeLean/Check.lean`: the table (`table`, `cover`, `encOkB`), `check` for
+  `def $x : nat = n` ↔ `eq x = n`, and `check_sound : CheckSound check` (no `sorry`);
+  `Tools/TvCheck.lean` runs it.

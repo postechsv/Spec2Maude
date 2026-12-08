@@ -149,3 +149,27 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   항등원이 `s_(0)`인 연산자 추가 → 모듈 거부. `Goal.lean` 수정: `EncAll`에 길이 같음을
   넣음 (`All2`만으로는 `[]`와 아무 인자 목록이 짝지어져, 인자 없는 정의에 인자를 준
   Maude 항까지 요구하는 틀린 문장이었음).
+- 2026-12-09: 8단계 (목표 문장 수정은 사용자 검토 대기). 값 인코딩 `Spec2MaudeLean/Encode.lean`:
+  타입이 붙은 관계 `Enc R mo τ v t` (`nat` → `0`/`s_^n(0)`, `bool` → `#_(true)`, 리스트 →
+  `nil`/원소/`__(…)`, `?` → `nil`/`_?(e)`, 튜플 → `tuple(…)`, alias, variant case → `op(…)`/상수,
+  유일한 `%` case → 안의 값 그대로, record → `{_}(field('A, f) ; …)`; 원소 자리는 `seq(_)`/`#_(_)`/그대로).
+  표 `R`(shape, 생성자 이름과 sort, Nat/sequence/other 분류, `nil`/`EMPTY`)은 `check`가 store와
+  모듈에서 계산 (`Check.table`, 생성자 이름은 번역기 `Mixop.name` + `spectec-`/`-타입` 후보).
+  증명 (`sorry` 0): `enc_det`(주석만 다른 값 → 같은 항), `enc_inj`(공리 아래 같은 항 → 같은 값,
+  `Maude/Obs.lean`의 정규형 `obs`: assoc 평탄화, id 제거, comm 정렬, `s_^k` 합치기;
+  `axEq_obs`), `enc_canonical`(인코딩에 나오는 이름은 방정식 머리가 아님), `enc_total`(`ValOf`
+  귀납) → `encOk`. `check_sound`도 새 인코딩으로 다시 증명 (공리 `propext`/`Classical.choice`/
+  `Quot.sound`뿐). **목표 문장 수정** (`Goal.lean`): `Cert.enc`에 타입 인자 (`%` case는 타입을
+  알아야 읽힘), 단사성은 `SameVal`(INJ/STR의 타입 주석 무시: formal `INJ-ctx1`이 값 안의 주석을
+  바꿈, MAP.md G5), 전함수성은 `Ok_exp` 대신 선언으로 정의한 `ValOf` (`Ok_exp/conv`는 타입 축약의
+  confluence가 필요), `EncAll`/`MaudeResults`/`RelCorrect`에 타입, `exec_bisim`에 상태 타입 `τ`.
+  `lake exe tv-check`: 타입 88/142/186 중 27/51/57개 인코딩 (예: `byte`, `name`, `valtype`(1.0),
+  `numtype`, `shape`, `vvbinop`, 주소 타입). 거부 사유: 매개변수 타입(`uN(N)`, `iN(N)`, `list(X)`
+  등)과 이를 쓰는 타입(`u32`, `idx`, `instr`, …), `int`/`text`, 성분이 둘 이상인 `%` case
+  (`globaltype` = `mut? valtype`, 번역은 `tuple(…)`), 저장 hint 필드가 있는 record
+  (`store`, `meminst`, …, 12단계), `state`/`config`(생성자 `_;_`가 record의 assoc/comm/id
+  `_;_`와 이름이 같고 `obs`는 이름으로만 공리를 봄). `def $Ki : nat = 1024`는 그대로 받아들임.
+  음성 검사 (3.0 모듈을 바꿔 실행): `__`의 `id:` 제거, `__`에 `comm`, `tuple`에 `assoc`,
+  `field`에 `comm`, `#_`에 `id: true`, `#_`/`seq`/`'ALIGN` 머리 방정식 추가 → 모두 거부;
+  `MUT`에 `assoc` → `mut` 타입만 빠짐 (57 → 56). 다음 단계에 남는 것: kind별 `obs`
+  (`state`/`config`), 매개변수 타입(9단계와 함께), 성분 여럿인 `%` case, `int`/`text`.

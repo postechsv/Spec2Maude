@@ -195,6 +195,8 @@ formal 문법은 OCaml AST와 **같지 않다**. 아래 대응을 Lean 함수(`t
 
 G1/G2가 없으면 `$f(0) = 1; $f(n) = n`의 `$f(2)`도 계산되지 않는다 (`Examples.lean` 3번).
 
+| G5 | 값 `INJ t op v`/`STR t …`의 타입 주석 `t`는 정규형일 필요가 없고 `INJ-ctx1`이 값 안에서도 `t`를 한 걸음 바꾼다. `CMP EQ`는 문법적으로 비교하므로 주석만 다른 두 값(`INJ u32 …`, `INJ uN(32) …`)에 `false`가 나올 수 있고, 축약 순서에 따라 `true`/`false`가 둘 다 나올 수 있음 | 8단계에서는 고치지 않음. 인코딩 정리는 주석을 무시하는 `SameVal`로 말함 (`Goal.lean`). `CMP EQ`를 다루는 9·10단계에서 정함 |
+
 ### 그 밖의 upstream 문제 (아직 손대지 않음)
 
 - `$refresh_prem`, `$subst_prem`에 `NOT` 경우가 없음 (formal 전용 전제라 `toFormal` 결과에는 안 나옴).
