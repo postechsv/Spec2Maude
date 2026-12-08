@@ -11,6 +11,7 @@ lake build
 ./scripts/check-maude-import.sh  # step 3: export Maude metamodules, import, compare (MAUDE=path/to/maude)
 ./scripts/check-formal-rules.sh  # step 4: upstream formal IL rule names vs `Formal.Holds` constructors
 lake exe il-to-formal data/wasm-3.0.il.json  # step 4: `toFormal` on Wasm IL (after step 2's dump)
+lake exe maude-fragment data/wasm-3.0.maude.txt  # step 5: the Maude module is inside the modelled fragment
 ```
 
 - `Spec2MaudeLean/IL/Ast.lean`: `spectec/lib/il/ast.ml` in Lean.
@@ -28,3 +29,7 @@ lake exe il-to-formal data/wasm-3.0.il.json  # step 4: `toFormal` on Wasm IL (af
   reduction, typing, `Ok_subst`), `FromIL` (`toFormal`: `IL.Ast` → formal syntax),
   `Examples` (small derivations). Deviations from upstream: `MAP.md` §9.
 - `Tools/FormalRules.lean`, `Tools/IlToFormal.lean`: step-4 checks.
+- `Spec2MaudeLean/Maude/Semantics.lean`: Maude semantics (equality modulo axioms, sorts,
+  matching, equations with `owise`, rules, transitions); `Assumptions.lean`: everything
+  assumed about Maude (`reduce`, built-ins); `Examples.lean`: small derivations.
+- `Tools/MaudeFragment.lean`: step-5 fragment check and the list of built-ins in use.

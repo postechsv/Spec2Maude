@@ -32,3 +32,7 @@ root = "Tools.MaudeRoundtrip"
 [[lean_exe]]
 name = "il-to-formal"
 root = "Tools.IlToFormal"
+
+[[lean_exe]]
+name = "maude-fragment"
+root = "Tools.MaudeFragment"

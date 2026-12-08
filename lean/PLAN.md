@@ -107,3 +107,17 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   `$f(0)=1; $f(n)=n`에서 `$f(2) ~>* 2` (G1/G2 필요). 결정 f: 모든 IterPr generator는
   pull (rule 양화 변수). 결정 e는 아직 upstream `ELSE ~> IF true` 그대로이며 10단계에서
   정함. 사용자 검토 대기.
+- 2026-12-09: 5단계. `Maude/Semantics.lean`: 공리(`assoc`/`comm`/`id:`/`iter`) 위의
+  같음 `AxEq`(겹친 연산자는 선언과 kind별로), 정렬 `HasSort`, 매칭 `Match`(σ(p) =_A t,
+  여러 개일 수 있음), 방정식 한 걸음 `EqStep`(조건 `=`, `:=`, `:`, `owise`는 매뉴얼
+  4.5.4의 변환대로), 규칙 한 걸음과 전이 `Step`(frozen, 재작성 조건 `=>`).
+  `owise`와 `=/=`는 "적용 안 됨"이라는 부정이라 귀납 정의에 넣을 수 없어, Maude의
+  `reduce` 함수를 매개변수로 두고 `Maude/Assumptions.lean`에서 가정한다
+  (결과는 canonical form, Church–Rosser·종료). built-in(`special`) 연산도 가정으로
+  둔다 (지금은 `_+_`, `_==_`, `if_then_else_fi`만; 실제로 쓰이는 33개는 12단계).
+  `Maude/Examples.lean`(`sorry` 0): 리스트 결합/항등, 한 패턴의 서로 다른 두 매칭,
+  보통 방정식, `owise` 방정식, 규칙 뒤 `reduce`까지의 전이.
+  `lake exe maude-fragment`: 1.0/2.0/3.0의 평탄화 모듈이 모델링한 범위 안에 있음
+  (membership 0, idem 0, owise 21/29/41, 재작성 조건 8/10/12). 처음에는 공리를 이름으로만
+  찾았는데, 이 검사가 `_+_`, `_*_`, `_;_`, `max`, `min`이 kind마다 다른 공리를 가진다는
+  것을 잡아 kind별 선언으로 고쳤다.
