@@ -12,6 +12,7 @@ lake build
 ./scripts/check-formal-rules.sh  # step 4: upstream formal IL rule names vs `Formal.Holds` constructors
 lake exe il-to-formal data/wasm-3.0.il.json  # step 4: `toFormal` on Wasm IL (after step 2's dump)
 lake exe maude-fragment data/wasm-3.0.maude.txt  # step 5: the Maude module is inside the modelled fragment
+lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # step 7: run `check`, list accepted/not covered
 ```
 
 - `Spec2MaudeLean/IL/Ast.lean`: `spectec/lib/il/ast.ml` in Lean.
@@ -34,3 +35,7 @@ lake exe maude-fragment data/wasm-3.0.maude.txt  # step 5: the Maude module is i
   assumed about Maude (`reduce`, built-ins); `Examples.lean`: small derivations.
 - `Tools/MaudeFragment.lean`: step-5 fragment check and the list of built-ins in use.
 - `Spec2MaudeLean/Goal.lean`: the goal theorem statement (`Correct`, `CheckSound`, `exec_bisim`).
+- `Spec2MaudeLean/Maude/Invariant.lean`: invariants of equality modulo axioms (operator
+  counts), canonicity of natural number literals, no rule steps from them.
+- `Spec2MaudeLean/Check.lean`: `check` for `def $x = n` ↔ `eq x = n` and
+  `check_sound : CheckSound check` (no `sorry`); `Tools/TvCheck.lean` runs it.

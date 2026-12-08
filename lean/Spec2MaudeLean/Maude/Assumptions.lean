@@ -25,9 +25,10 @@ structure Engine.Sound (M : Module) (E : Engine) : Prop where
   red_canonical : ∀ {t u}, E.red t = some u → Canonical M E u
   /-- Church–Rosser modulo `A` and termination: a reachable canonical form is returned. -/
   red_complete : ∀ {t u}, EqStar M E t u → Canonical M E u → ∃ v, E.red t = some v ∧ AxEq M u v
-  /-- Built-in steps only rewrite applications of `special` operators. -/
+  /-- Built-in steps only rewrite applications of `special` operators that are not
+      constructors (built-in constructors such as `s_` and `0` build values). -/
   builtin_special : ∀ {t u}, E.builtin t u →
-    ∃ f as d, t = .app f as ∧ d ∈ M.ops ∧ d.name = f ∧ IsSpecial d
+    ∃ f as d, t = .app f as ∧ d ∈ M.ops ∧ d.name = f ∧ IsSpecial d ∧ Attr.ctor ∉ d.attrs
 
 /-- Maude's natural number literals: `0`, `s_(0)`, `s_^n(0)` (`NAT`, `iter` attribute). -/
 def natLit : Nat → Term

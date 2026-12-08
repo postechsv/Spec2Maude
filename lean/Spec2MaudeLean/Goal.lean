@@ -63,10 +63,14 @@ inductive RelMode where
 structure Cert where
   /-- `enc v t`: the IL value `v` is represented by the Maude term `t` (step 8 defines it). -/
   enc : Exp → Maude.Term → Prop
-  /-- The Maude operator of an IL definition. -/
-  defOp : Id → Option Maude.Name
+  /-- The Maude operator of an IL definition and its result sort (a nullary operator is a
+      constant `'f.S` in Maude terms). -/
+  defOp : Id → Option (Maude.Name × Maude.Name)
   /-- The translation of an IL relation. -/
   relMode : Id → Option RelMode
+  /-- The input types of the covered definitions and relations: every well-typed value of
+      these types must be represented. -/
+  inputTypes : List Typ
 
 /-! ## What "the same behaviour" means -/
 
@@ -77,8 +81,14 @@ condition `t => P` explores (`RJ.cond_rw`). -/
 def MaudeResults (M : Module) (E : Engine) (c : Cert) (t : Term) (v : Exp) : Prop :=
   ∃ t₀ w tv, E.red t = some t₀ ∧ RJ M E (.star t₀ w) ∧ c.enc v tv ∧ AxEq M w tv
 
-/-- Encoded argument lists. -/
-def EncAll (c : Cert) (vs : List Exp) (ts : List Maude.Term) : Prop := All2 c.enc vs ts
+/-- The Maude term of an operator applied to arguments. -/
+def callTerm : Maude.Name × Maude.Name → List Maude.Term → Maude.Term
+  | (f, s), [] => .const f s
+  | (f, _), ts => .app f ts
+
+/-- Encoded argument lists (`All2` alone does not fix the length). -/
+def EncAll (c : Cert) (vs : List Exp) (ts : List Maude.Term) : Prop :=
+  vs.length = ts.length ∧ All2 c.enc vs ts
 
 /-- The value of an output tuple: one component stands for itself. -/
 def outVal : List Exp → Exp
@@ -98,14 +108,27 @@ structure EncOk : Prop where
   inj : ∀ {v v' t t'}, c.enc v t → c.enc v' t' → Maude.AxEq M t t' → v = v'
   /-- Representations are canonical: Maude does not reduce them further. -/
   canon : ∀ {v t}, c.enc v t → Maude.Canonical M E t
-  /-- Total: every well-typed IL value is represented. -/
-  total : ∀ {v τ}, IsVal v → Holds fr bi (.okExp (storeenv S) v τ) → ∃ t, c.enc v t
+  /-- Total on the input types: every well-typed IL value of these types is represented, so
+      the statements below cover all inputs. -/
+  total : ∀ {v τ}, τ ∈ c.inputTypes → IsVal v → Holds fr bi (.okExp (storeenv S) v τ) →
+    ∃ t, c.enc v t
 
-/-- A definition `$x` translated to the operator `f`: on represented value arguments, the
-Maude results are exactly the IL results. -/
-def DefCorrect (x : Id) (f : Maude.Name) : Prop :=
-  ∀ vs ts, EncAll c vs ts → ∀ v,
-    MaudeResults M E c (.app f ts) v ↔ CallEval fr bi S x (vs.map .exp) v
+/-- A definition `$x` translated to the operator `f`: on represented value arguments (as many
+as `$x` has parameters), the Maude results are exactly the IL results. -/
+def DefCorrect (x : Id) (f : Maude.Name × Maude.Name) : Prop :=
+  ∃ d, lookupFun S x = some d ∧ (∀ y t, Param.exp y t ∈ d.ps → t ∈ c.inputTypes) ∧
+    ∀ vs ts, vs.length = d.ps.length → EncAll c vs ts → ∀ v,
+      (MaudeResults M E c (callTerm f ts) v ↔ CallEval fr bi S x (vs.map .exp) v)
+
+/-- The component types of a relation's tuple type. -/
+def relComps : Typ → List Typ
+  | .tup tbs => tbs.map fun | .mk _ t => t
+  | t => [t]
+
+/-- The input types of a relation with mode `m` are covered. -/
+def RelInputsCovered (r : RelDef) : RelMode → Prop
+  | .func _ nIn _ => ∀ t ∈ (relComps r.t).take nIn, t ∈ c.inputTypes
+  | .check _ => ∀ t ∈ relComps r.t, t ∈ c.inputTypes
 
 /-- A relation `x` with mode `m`. For `func`, the Maude results of `op(ins)` are exactly
 the IL outputs, and every result-sort term Maude reaches is a represented value (no junk
@@ -130,7 +153,8 @@ structure Correct (S : IL.Script) (M : Maude.Module) (E : Maude.Engine) (O : ILO
     let st := FromIL.storeOf F
     EncOk st M E O.fresh O.bi c ∧
     (∀ x f, c.defOp x = some f → x ∉ builtinDefs S → DefCorrect st M E O.fresh O.bi c x f) ∧
-    (∀ x m, c.relMode x = some m → RelCorrect st M E O.fresh O.bi c x m)
+    (∀ x m, c.relMode x = some m → ∃ r, lookupRel st x = some r ∧ RelInputsCovered c r m ∧
+      RelCorrect st M E O.fresh O.bi c x m)
 
 /-- Assumptions on the `hint(builtin)` definitions: Maude's implementation
 (`translator/builtins/*.maude`) gives the oracle's results. These are tested with the

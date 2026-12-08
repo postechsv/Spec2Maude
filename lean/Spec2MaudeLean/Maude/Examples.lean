@@ -189,13 +189,13 @@ theorem eqStep_hasF {E : Engine} (hE : Engine.Sound NMod E) (h : EqStep NMod E t
     | ordinary he _ hm _ =>
       simp [NMod] at he
       rcases he with rfl | rfl <;> rw [← match_eq hm] <;> exact .here
-    | owise he _ _ _ _ hm _ =>
+    | owise he _ _ _ _ _ hm _ =>
       have h := match_eq hm
       simp [NMod] at he
       rcases he with rfl | rfl <;> simp [eqZ, eqOwise, f, Term.subst, Term.substs] at h <;>
         obtain ⟨rfl, -⟩ := h <;> exact .here
   | builtin h =>
-    obtain ⟨g, as, d, -, hd, -, hs⟩ := hE.builtin_special h
+    obtain ⟨g, as, d, -, hd, -, hs, -⟩ := hE.builtin_special h
     simp [NMod] at hd
     rcases hd with rfl | rfl | rfl | rfl <;> obtain ⟨_, h⟩ := hs <;> simp at h
   | cong _ ih => exact .under (by simp) ih
@@ -252,7 +252,7 @@ example {E : Engine} (hE : Engine.Sound NMod E) : EqStep NMod E (f (s z)) (s z) 
   have hm : Match NMod eqOwise.lhs (.app "f" [s z]) (σX (s z)) :=
     ⟨substOk_X (hasSort_s hasSort_z), by simp [eqOwise, σX, f, X, Term.subst, Term.substs, Subst.lookup]; exact .refl⟩
   have h : EqTop NMod E (f (s z)) (eqOwise.rhs.subst (σX (s z))) :=
-    .owise (by simp [NMod]) (by simp [IsOwise, eqOwise]) rfl hr hn hm .nil
+    .owise (by simp [NMod]) (by simp [IsOwise, eqOwise]) (by simp [eqOwise, f, topOp]) rfl hr hn hm .nil
   simpa [eqOwise, σX, X, Term.subst, Subst.lookup] using EqStep.top h
 
 /-- The transition `c(z) ⟶ c(s(z))`: the rule gives `c(f(z))`, which reduces to `c(s(z))`. -/

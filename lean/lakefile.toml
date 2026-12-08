@@ -36,3 +36,7 @@ root = "Tools.IlToFormal"
 [[lean_exe]]
 name = "maude-fragment"
 root = "Tools.MaudeFragment"
+
+[[lean_exe]]
+name = "tv-check"
+root = "Tools.TvCheck"

@@ -133,3 +133,19 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   전이가 강한 bisimulation. 이를 위해 formal IL에 G4(`hint(builtin)` 정의 = oracle
   `Bi`)를 추가 (`Holds Fresh Bi`, 436개). 남은 결정: e(otherwise)는 10단계 전에 정해야
   `RelCorrect`가 ElsePr 규칙에서 참이 될 수 있음.
+- 2026-12-09: 7단계. `Spec2MaudeLean/Check.lean`: 가장 작은 조각 `def $x = n`(인자 없음,
+  절 하나, 전제 없음, 몸이 자연수) ↔ `eq x = n`(조건 없음, owise 아님, `n`은 `0`/`s_(0)`/
+  `s_^k(0)`)의 `check`와 `check_sound : CheckSound check` (`sorry` 0, 공리는
+  `propext`/`Classical.choice`/`Quot.sound`뿐). IL 쪽은 formal 의미의 역추론
+  (`CALL x`에서 닿는 식은 `MATCH [] WITH [CLAUSE [] [] n]`과 `n`뿐; `MATCH-guess`는
+  양화 변수가 없으면 제자리 걸음). Maude 쪽은 `Maude/Invariant.lean`: 연산자 개수
+  측도가 공리 아래 불변(`axEq_cnt`, `axEq_pos`), 모든 방정식/규칙/built-in 한 걸음은
+  어떤 lhs 머리 연산자가 항에 있어야 함(`eqStep_head`, `rjOne_head`) → 리터럴은
+  canonical이고 규칙이 안 걸리며, `s_` 무게로 서로 다른 리터럴은 `A` 아래에서도 다름
+  (`natLit_inj`). 모듈 전체 조건(`moduleOk`)은 `Bool` 함수와 건전성 보조정리로 검사.
+  `lake exe tv-check`: 1.0/2.0/3.0 모두 모듈 조건 통과, `$Ki -> Ki : Nat` 하나 받아들임
+  (정의 132/216/440 중 1), 나머지는 "형태가 `def $x = n`이 아님"으로 거부. 음성 검사
+  (모듈을 바꿔 실행): `Ki = 1023`, `Ki`에 `owise` → `$Ki` 거부; `s_`에 방정식 추가,
+  항등원이 `s_(0)`인 연산자 추가 → 모듈 거부. `Goal.lean` 수정: `EncAll`에 길이 같음을
+  넣음 (`All2`만으로는 `[]`와 아무 인자 목록이 짝지어져, 인자 없는 정의에 인자를 준
+  Maude 항까지 요구하는 틀린 문장이었음).

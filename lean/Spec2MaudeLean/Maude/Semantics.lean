@@ -201,9 +201,11 @@ inductive EqTop (M : Module) (E : Engine) : Term → Term → Prop
   | ordinary (he : st ∈ M.eqs) (ho : ¬ IsOwise st) (hm : Match M st.lhs t σ)
       (hc : CondE M E σ st.cond σ') : EqTop M E t (st.rhs.subst σ')
   /-- Manual §4.5.4: `f(y*) = t' if enabled_f(y*) =/= true /\ enabled_f(v*) := enabled_f(y*) /\ C'`.
-      The arguments are first reduced (`as'`); no ordinary equation for `f` applies to
-      `f(as')`; the `owise` equation's left-hand side matches `f(as')`. -/
-  | owise (he : st ∈ M.eqs) (ho : IsOwise st) (hl : as.length = as'.length)
+      The equation is one for `f` (its left-hand side has `f` on top); the arguments are
+      first reduced (`as'`); no ordinary equation for `f` applies to `f(as')`; the `owise`
+      equation's left-hand side matches `f(as')`. -/
+  | owise (he : st ∈ M.eqs) (ho : IsOwise st) (htop : topOp st.lhs = some f)
+      (hl : as.length = as'.length)
       (hr : ∀ (i : Nat) a a', as[i]? = some a → as'[i]? = some a' → E.red a = some a')
       (hn : ¬ OrdinaryApplies M E f (.app f as'))
       (hm : Match M st.lhs (.app f as') σ) (hc : CondE M E σ st.cond σ') :
