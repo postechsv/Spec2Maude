@@ -138,3 +138,81 @@ formal 문법은 OCaml AST와 **같지 않다**. 아래 대응을 Lean 함수(`t
    `toFormal` 함수로 잇는다. 이 함수는 작고 대조표로 검토할 수 있어야 한다
    (대안인 "의미를 `ast.ml` 위에 바로 다시 쓰기"는 upstream 규칙과 1:1 대조가 어려워짐).
 3. `check`가 덮어야 하는 것: syntax/def/rule lowering, 3절의 IL→IL 변환, 의미 hint.
+
+## 9. 4단계: formal IL 받아쓰기 기록
+
+파일: `Spec2MaudeLean/Formal/` — `Syntax`(1-syntax), `Prelim`(0-aux, 2-env, 3-primitives),
+`Subst`(4-subst, `SubstR`), `Semantics`(5-reduction, 6-typing, `Ok_subst`를 한
+귀납 판단 `Holds`로), `FromIL`(`toFormal`), `Examples`(작은 증명).
+
+규칙 이름 대응 (`scripts/check-formal-rules.sh`): upstream 규칙 429개, `Holds` constructor
+435개. 이름은 `Rel_name/RULE-x` → `relName_RULE_x`. 차이는 아래 분할 4개(+8, −4),
+추가 3개(G1, G2), 생략 1개(G3)뿐.
+
+| 분할 | 이유 |
+|---|---|
+| `Step_exp/ITER-QUEST` → `_none`/`_some` | `?` 반복의 `eps`/값 경우를 한 규칙에 담을 수 없음 |
+| `Step_expmatch/ITER-QUEST` → `_some`/`_none` | 〃 |
+| `Step_expmatch_plain/OPT-good` → `_none`/`_some` | 〃 |
+| `Step_prems/ITER-QUEST-good` → `_some`/`_none` | 〃 |
+
+받아쓰기 방식: `~> eps` = `none`, `(eps)` = `some []`, `val` = `Exp` + `IsVal`,
+`x*[n]` = `xs[n]? = some x`, `(P)*` = `AllL/All2/All3` + 길이 전제, `-- otherwise` =
+앞 규칙 조건의 부정. `Fresh_id`(builtin)는 매개변수 `Fresh : Id → Prop`.
+
+### 고친 오타 (DEV, 코드에 `DEV Dn` 주석)
+
+| | 위치 | upstream | Lean |
+|---|---|---|---|
+| D1 | `$numbin` DIV int | `INT $nat$(i_1 / i_2)` (음수 몫이면 정의 안 됨) | 나누어떨어질 때 정수 몫 |
+| D2 | `$numbin` MOD | `$(n_1 / n_2)` | 나머지; int는 `Int.tmod` (SpecTec `Z.rem`) |
+| D3 | `$subst_typbind` | 오른쪽에 묶이지 않은 `x'` | `x` |
+| D4 | `$subst_prem` LET | 묶이지 않은 `eq'*`에 치환 | `eq*` |
+| D5 | `$subst_expprems` | refresh 전 `pr*`에 치환 | refresh한 `pr'*` |
+| D6 | `Step_exp/UPD-THE-none` | 전제가 `ACC e_1 p ~> eps`(실패) | `~> OPT eps` (`ACC-THE-none`과 같게) |
+| D7 | `Step_exp/MATCH-match-fail` | 결과에 묶이지 않은 `a''*` | `a*` |
+| D8 | `Step_exp/MATCH-match` | 추측한 `s`를 인자에만 적용 | `$subst_expprems(s, e - pr*)` |
+| D9 | `Step_exp/BIN-ctx2`, `CMP-ctx2` | ctx1에서 복사한 결과 | `e_1 e_2'` |
+| D10 | `Step_expmatch_plain/ctx2` | 결과 `e' / e''` | `e / e''` |
+| D11 | `Step_expmatch_plain` 같은 값 | `val / val ~> eps`(실패로 읽힘) | `(eps)` 성공 |
+| D12 | `Step_param/FUN-ctx1`, `GRAM-ctx1` | 묶이지 않은 `t'` | `t` |
+| D13 | `Step_prems/REL` | `s`를 결론 `e'`에만 적용 | 전제에도 `$subst_prem(s, pr')*` |
+| D14 | `Step_prems/ITER-SUP-good` | push 타입에 pull의 `t_1*` 재사용 | push 타입은 제약 없음 (`ITER-QUEST-good`과 같게) |
+| D15 | `Step_prems/LET-ctx-fail2` | ctx3에서 복사해 `e_2`를 진행 | `e_1` |
+| D16 | `Ok_exp/SUB` | 결론이 `CVT e t_1 t_2` | `SUB` |
+| D17 | `Ok_prem/ITER` | 반복 환경과 본문 출력을 모두 `E'` | 본문 출력 `E''`, push 식은 `E ++ E' ++ E''`에서 |
+| D18 | `Ok_args` cons | 나머지 매개변수에 자기 출력 `s` 적용 | 첫 인자의 `s_1` |
+
+### 빈 곳 (GAP)
+
+| | 내용 | 처리 |
+|---|---|---|
+| G1 | 평범한 매칭 실패를 `Step_argmatch`/`Step_expmatch` 실패로 올리는 규칙이 없음 → 맞지 않는 clause를 건너뛸 수 없음 | `stepArgmatch_plain_fail`, `stepExpmatch_plain_fail` 추가 |
+| G2 | 서로 다른 두 값의 매칭 실패 규칙이 없음 (`NAT 2 / NAT 0`) | `stepExpmatchPlain_neq` 추가 |
+| G3 | `Step_expmatch_plain/SUB-TUP`: `^n` 안의 패턴 `e'`, 반복된 `e`의 `SEL e i` 등 읽는 법이 분명하지 않음 | 생략. Wasm에서 필요해지면 `check`가 거부하고 다시 정함 |
+
+G1/G2가 없으면 `$f(0) = 1; $f(n) = n`의 `$f(2)`도 계산되지 않는다 (`Examples.lean` 3번).
+
+### 그 밖의 upstream 문제 (아직 손대지 않음)
+
+- `$refresh_prem`, `$subst_prem`에 `NOT` 경우가 없음 (formal 전용 전제라 `toFormal` 결과에는 안 나옴).
+- `$subst_binds`가 잘못 정의됨 (쓰이는 곳에서는 `paramenv`/`Ok_subst`로 대신함).
+- 전치 `eps^n`이 모호함 (`transposeN n`으로 길이를 명시).
+- `Sub_typ`는 coinductive여야 함 (upstream TODO). 지금은 귀납 그대로.
+- `Ok_*` 타이핑에서 store 판단에 `E`를 넘김 → `E.store`.
+
+### 결정 e, f의 상태
+
+- **e (rule의 otherwise)**: 아직 반영 안 됨. `Semantics`의 `stepPrems_ELSE`는 upstream
+  그대로 `ELSE ~> IF true`. "앞 규칙들이 적용되지 않을 때"는 귀납 정의 안에 부정으로
+  넣을 수 없다 (positivity). 선택지: (1) `toFormal`에서 앞 규칙 전제의 부정을 문법으로
+  만들어 `ELSE` 자리에 넣기 (번역기 `reld.ml` `direct_complement`와 같은 방식) + 그
+  부정이 "적용 안 됨"과 같다는 보조정리, (2) 판단을 층으로 나누기(stratification).
+  10단계(전제)에서 정한다. `toFormal` 결과의 ElsePr 개수: 1.0 1, 2.0 17, 3.0 34.
+- **f (IterPr pull/push)**: `toFormal`은 모든 generator를 pull로 둔다. formal
+  `Step_prems/REL`이 rule 양화 변수 전부를 먼저 추측하므로, 이미 묶인 변수 = pull이다.
+  실제 집계 (`lake exe il-to-formal data/wasm-V.il.json`): relation rule의 IterPr
+  generator가 1.0 24개, 2.0 30개, 3.0 56개이고 **모두 rule 양화 변수 위의 `VarE`(pull)**,
+  그 밖 0개. 번역기는 이 중 일부를 Maude 매칭/계산으로 묶는다(출력 generator).
+  이것은 "번역기가 계산한 값 = formal이 추측해야 하는 유일한 값"이라는 증명 의무로
+  10·11단계 `check`에서 다룬다. 번역기 쪽 출력 generator 목록과의 기계 비교는 아직 안 함.

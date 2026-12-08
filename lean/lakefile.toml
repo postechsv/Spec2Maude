@@ -28,3 +28,7 @@ root = "Tools.IlRoundtrip"
 [[lean_exe]]
 name = "maude-roundtrip"
 root = "Tools.MaudeRoundtrip"
+
+[[lean_exe]]
+name = "il-to-formal"
+root = "Tools.IlToFormal"

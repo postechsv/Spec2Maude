@@ -96,3 +96,14 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   `__(ctor)`처럼 Maude가 쓰지 않는 형태는 DIFF, 모르는 문장 머리는 오류.
   membership axiom과 문자열은 출력에 없음. view는 아직 구조화하지 않고 메타항으로 보관.
 
+- 2026-12-09: 4단계. upstream formal IL을 `Spec2MaudeLean/Formal/`에 받아씀:
+  `Syntax`, `Prelim`, `Subst`(치환/refresh 관계 `SubstR`, 99개),
+  `Semantics`(축약·타이핑·`Ok_subst` 전체를 한 귀납 판단 `Holds`로, 435개). upstream과의
+  차이(DEV D1–D18 오타, GAP G1–G3)는 MAP.md 9절. `scripts/check-formal-rules.sh`: upstream
+  규칙 429개와 `Holds` 이름이 분할 4/추가 3/생략 1 말고는 같음 (음성 검사: 이름 하나를
+  바꾸면 FAIL). `FromIL`(`toFormal`, 구조적 재귀라 전함수): `lake exe il-to-formal`이
+  1.0/2.0/3.0 모두 성공 (TYP/REL/FUN 88/36/132, 142/41/216, 186/85/440).
+  `Examples.lean`(`sorry` 0): `1+2 ~>* 3`, 규칙 하나짜리 relation `R: 0` 성립,
+  `$f(0)=1; $f(n)=n`에서 `$f(2) ~>* 2` (G1/G2 필요). 결정 f: 모든 IterPr generator는
+  pull (rule 양화 변수). 결정 e는 아직 upstream `ELSE ~> IF true` 그대로이며 10단계에서
+  정함. 사용자 검토 대기.

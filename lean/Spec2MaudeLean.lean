@@ -5,6 +5,12 @@ import Spec2MaudeLean.IL.JsonOut
 import Spec2MaudeLean.Maude.Meta
 import Spec2MaudeLean.Maude.Ast
 import Spec2MaudeLean.Maude.Import
+import Spec2MaudeLean.Formal.Syntax
+import Spec2MaudeLean.Formal.Prelim
+import Spec2MaudeLean.Formal.Subst
+import Spec2MaudeLean.Formal.Semantics
+import Spec2MaudeLean.Formal.FromIL
+import Spec2MaudeLean.Formal.Examples
 
 /-!
 # Spec2MaudeLean

@@ -9,6 +9,8 @@ lake exe cache get   # Mathlib build cache
 lake build
 ./scripts/check-il-import.sh     # step 2: dump Wasm IL (bin/il2json.exe), import, compare
 ./scripts/check-maude-import.sh  # step 3: export Maude metamodules, import, compare (MAUDE=path/to/maude)
+./scripts/check-formal-rules.sh  # step 4: upstream formal IL rule names vs `Formal.Holds` constructors
+lake exe il-to-formal data/wasm-3.0.il.json  # step 4: `toFormal` on Wasm IL (after step 2's dump)
 ```
 
 - `Spec2MaudeLean/IL/Ast.lean`: `spectec/lib/il/ast.ml` in Lean.
@@ -21,3 +23,8 @@ lake build
 - `scripts/export-maude.sh`: loads `translator/backend/main*.maude` and prints
   `upModule`/`upView` of every added module and view, plus the flattened
   `WASM-BUILTINS`, to `data/wasm-VERSION.maude.txt`.
+- `Spec2MaudeLean/Formal/`: upstream formal IL (`upstream/il-semantics/`) in Lean —
+  `Syntax`, `Prelim` (aux, env, primitives), `Subst` (`SubstR`), `Semantics` (`Holds`:
+  reduction, typing, `Ok_subst`), `FromIL` (`toFormal`: `IL.Ast` → formal syntax),
+  `Examples` (small derivations). Deviations from upstream: `MAP.md` §9.
+- `Tools/FormalRules.lean`, `Tools/IlToFormal.lean`: step-4 checks.
