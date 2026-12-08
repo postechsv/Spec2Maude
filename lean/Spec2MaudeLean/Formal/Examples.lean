@@ -14,7 +14,7 @@ namespace Formal.Examples
 
 open Formal
 
-variable (Fresh : Id → Prop)
+variable (Fresh : Id → Prop) (Bi : Builtins)
 
 theorem All2.nil {R : α → β → Prop} : All2 R [] [] := fun _ h => absurd h (Nat.not_lt_zero _)
 
@@ -29,7 +29,7 @@ theorem All3.nil {R : α → β → γ → Prop} : All3 R [] [] [] := fun _ h =>
 abbrev nat (n : ℕ) : Exp := .num (.nat n)
 
 /-- 1. `1 + 2 ~>* 3`. -/
-example (S : Store) : Holds Fresh (.reduceExp S (.bin (.num .add) (nat 1) (nat 2)) (some (nat 3))) :=
+example (S : Store) : Holds Fresh Bi (.reduceExp S (.bin (.num .add) (nat 1) (nat 2)) (some (nat 3))) :=
   .reduceExp_step (.stepExp_BIN_NUM rfl) .reduceExp_refl
 
 /-! 2. `relation R : nat`, `rule R: 0`; then `R: 0` holds. -/
@@ -41,7 +41,7 @@ theorem substRule : SubstR Fresh (.rule {} rRule rRule) :=
   .rule .refreshParams_nil rfl All2.nil
     (.expprems .refreshPrems_nil .exp_num rfl All2.nil)
 
-example : RelHolds Fresh storeR "R" [] (nat 0) := by
+example : RelHolds Fresh Bi storeR "R" [] (nat 0) := by
   unfold RelHolds ReducePrems
   refine .reducePrems_step (s := {}) (prs' := [] ++ [.if_ (.cmp (.poly .eq) (nat 0) (nat 0))]) ?_ ?_
   · exact .stepPrems_REL (ps := []) (t := natT) (ruls := [rRule]) (ruls' := [rRule])
@@ -66,7 +66,7 @@ theorem two_ne_zero : nat 2 ≠ nat 0 := by
   injection h with h
   omega
 
-example : Holds Fresh (.reduceExp storeF (.call "f" [.exp (nat 2)]) (some (nat 2))) := by
+example : Holds Fresh Bi (.reduceExp storeF (.call "f" [.exp (nat 2)]) (some (nat 2))) := by
   -- `CALL-apply`
   refine .reduceExp_step (.stepExp_CALL_apply (ps := [.exp "n" natT]) (t := natT) rfl) ?_
   -- `MATCH-match-fail` on `$f(0)`: `2 / 0` fails (G2), lifted by G1

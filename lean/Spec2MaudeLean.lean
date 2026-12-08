@@ -8,6 +8,7 @@ import Spec2MaudeLean.Maude.Import
 import Spec2MaudeLean.Maude.Semantics
 import Spec2MaudeLean.Maude.Assumptions
 import Spec2MaudeLean.Maude.Examples
+import Spec2MaudeLean.Goal
 import Spec2MaudeLean.Formal.Syntax
 import Spec2MaudeLean.Formal.Prelim
 import Spec2MaudeLean.Formal.Subst

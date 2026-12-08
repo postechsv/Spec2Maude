@@ -121,3 +121,15 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   (membership 0, idem 0, owise 21/29/41, 재작성 조건 8/10/12). 처음에는 공리를 이름으로만
   찾았는데, 이 검사가 `_+_`, `_*_`, `_;_`, `max`, `min`이 kind마다 다른 공리를 가진다는
   것을 잡아 kind별 선언으로 고쳤다.
+- 2026-12-09: 6단계 (사용자 검토 대기). `Spec2MaudeLean/Goal.lean`에 목표 정리 문장.
+  `Correct S M E O c`: `check`가 돌려준 인증서 `c`(값 인코딩 `enc`, 정의/relation의 Maude
+  연산자와 번역 방식) 아래에서 (1) `enc`가 값을 충실히 나타냄(함수, 단사, canonical,
+  모든 타입 맞는 값에 정의됨), (2) 정의마다 Maude 결과 집합 = IL 결과 집합
+  (`DefCorrect`), (3) relation마다 `Execution`/`Compute`는 `op(입력) ⟶*` 결과 집합 = IL
+  출력 집합이고 결과 sort에 쓰레기 항이 없음, `Check`는 `true` ⟺ IL 성립 (`RelCorrect`).
+  `CheckSound check`: 받아들이면 `Correct` (가정: `Engine.Sound`, `Hooks`,
+  `BuiltinsAgree`, `ILOracle`). `exec_bisim`(`sorry`, 14단계): 드라이버
+  `crl [step] : exec(C) => exec(C2) if Step(C) => C2` 모양이면 IL `Step`과 Maude `exec`
+  전이가 강한 bisimulation. 이를 위해 formal IL에 G4(`hint(builtin)` 정의 = oracle
+  `Bi`)를 추가 (`Holds Fresh Bi`, 436개). 남은 결정: e(otherwise)는 10단계 전에 정해야
+  `RelCorrect`가 ElsePr 규칙에서 참이 될 수 있음.

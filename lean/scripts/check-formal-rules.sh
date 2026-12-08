@@ -24,6 +24,7 @@ cat > "$tmp/expected" <<'X'
 < stepExpmatchPlain_SUB_TUP
 < stepPrems_ITER_QUEST_good
 > stepArgmatch_plain_fail
+> stepExp_CALL_builtin
 > stepExpmatchPlain_OPT_good_none
 > stepExpmatchPlain_OPT_good_some
 > stepExpmatchPlain_neq

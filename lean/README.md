@@ -33,3 +33,4 @@ lake exe maude-fragment data/wasm-3.0.maude.txt  # step 5: the Maude module is i
   matching, equations with `owise`, rules, transitions); `Assumptions.lean`: everything
   assumed about Maude (`reduce`, built-ins); `Examples.lean`: small derivations.
 - `Tools/MaudeFragment.lean`: step-5 fragment check and the list of built-ins in use.
+- `Spec2MaudeLean/Goal.lean`: the goal theorem statement (`Correct`, `CheckSound`, `exec_bisim`).

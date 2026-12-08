@@ -146,8 +146,8 @@ formal 문법은 OCaml AST와 **같지 않다**. 아래 대응을 Lean 함수(`t
 귀납 판단 `Holds`로), `FromIL`(`toFormal`), `Examples`(작은 증명).
 
 규칙 이름 대응 (`scripts/check-formal-rules.sh`): upstream 규칙 429개, `Holds` constructor
-435개. 이름은 `Rel_name/RULE-x` → `relName_RULE_x`. 차이는 아래 분할 4개(+8, −4),
-추가 3개(G1, G2), 생략 1개(G3)뿐.
+436개. 이름은 `Rel_name/RULE-x` → `relName_RULE_x`. 차이는 아래 분할 4개(+8, −4),
+추가 4개(G1, G2, G4), 생략 1개(G3)뿐.
 
 | 분할 | 이유 |
 |---|---|
@@ -190,6 +190,8 @@ formal 문법은 OCaml AST와 **같지 않다**. 아래 대응을 Lean 함수(`t
 | G1 | 평범한 매칭 실패를 `Step_argmatch`/`Step_expmatch` 실패로 올리는 규칙이 없음 → 맞지 않는 clause를 건너뛸 수 없음 | `stepArgmatch_plain_fail`, `stepExpmatch_plain_fail` 추가 |
 | G2 | 서로 다른 두 값의 매칭 실패 규칙이 없음 (`NAT 2 / NAT 0`) | `stepExpmatchPlain_neq` 추가 |
 | G3 | `Step_expmatch_plain/SUB-TUP`: `^n` 안의 패턴 `e'`, 반복된 `e`의 `SEL e i` 등 읽는 법이 분명하지 않음 | 생략. Wasm에서 필요해지면 `check`가 거부하고 다시 정함 |
+
+| G4 | `hint(builtin)` 정의(clause 없음, Wasm 3.0에 88개: 부동소수 연산 등)의 의미 규칙이 없음 → 그런 호출은 계산 불가 | `stepExp_CALL_builtin` 추가: 값 인자에 대한 결과는 매개변수 `Bi`(oracle)가 정함 (`Fresh_id`처럼). `Goal.lean`에서 `Bi`는 builtin 정의에만 답하고, Maude `builtins.maude`와 일치한다고 가정(`BuiltinsAgree`) |
 
 G1/G2가 없으면 `$f(0) = 1; $f(n) = n`의 `$f(2)`도 계산되지 않는다 (`Examples.lean` 3번).
 
