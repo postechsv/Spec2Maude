@@ -1,0 +1,74 @@
+# Spec2Maude Lean 4 검증 계획
+
+## 목표
+
+SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같은 동작을
+한다는 것을 Lean 4로 검사한다. 방법은 translation validation이다.
+
+```
+[일반 정의: 한 번 만들고 증명]                 [데이터: 넣고 실행]
+ IL 의미 (Lean)      Maude 의미 (Lean)          Wasm IL (JSON)
+        └── check + check_sound ──┘     ◀──    output.maude + builtins/backend
+```
+
+- `check : IL.Script → Maude.Module → Bool`
+- `check_sound : check S M = true → S와 M이 같은 동작`
+  (syntax: 값 인코딩 대응, def: 계산 결과 대응, rule: stuttering bisimulation,
+  전체: LTL∖X 보존)
+- OCaml 번역기는 증명 대상이 아니다. 번역기 출력이 증명 대상이다.
+
+## 정해진 것
+
+- 범위: 현재 번역 범위 안의 syntax, def, rule 전부.
+- 기준 의미: SpecTec IL formal 정의 (upstream `spectec/doc/semantics/il/`).
+  SpecTec 원본(EL)에는 formal 의미가 없으므로 쓰지 않는다. upstream README의
+  TODO(LetPr, 치환, 재귀 서브타입, 매칭 guessing)는 1단계에서 기준을 정해 기록한다.
+- WasmPi(POPL 2027, Lean 4)와 WasmCert는 증명 기준이 아니라 실행 비교 대상과
+  related work로 쓴다.
+- 위치: `Spec2Maude/lean/`. 번역기, 출력, 증명을 같은 커밋으로 묶는다.
+- 툴체인: `lean-toolchain`과 `lake-manifest.json`에 고정된 Lean/Mathlib.
+
+## 단계 (🔍 = 사용자 검토)
+
+| 단계 | 내용 | 완료 기준 |
+|---|---|---|
+| 0 | 프로젝트 준비 | `lake build` 통과 |
+| 1 🔍 | 기준 자료 고정, `MAP.md` (upstream judgment ↔ IL constructor ↔ OCaml 함수 ↔ Maude 모양), 현재 번역 범위 목록, TODO 기준 | 사용자 검토 |
+| 2 | Lean IL AST (`ast.ml` 1:1), OCaml IL→JSON 덤프, Lean 임포터 | Wasm IL 전체를 읽고 개수가 OCaml과 같음 |
+| 3 | Lean Maude AST + 파서 (출력이 쓰는 문법만) | `output.maude`, builtins, backend를 모두 읽음 |
+| 4 🔍 | IL 의미 (upstream 받아쓰기) + 대조표 | 작은 예제 실행/증명 |
+| 5 | Maude 의미 (매칭 modulo 공리, 방정식, 규칙) + `Assumptions.lean` | 작은 예제 증명 |
+| 6 🔍 | 목표 정리 문장 확정 (증명은 `sorry`) | 사용자 검토 |
+| 7 | 최소 조각의 `check` + `check_sound`, 실제 Wasm 데이터 실행 | `sorry` 0, 통과/거부 목록 |
+| 8 | syntax 전체 | 〃 |
+| 9 | def 전체 (`DecD` → `eq`/`ceq`, 부분 함수) | 〃 |
+| 10 | 전제 (`IfPr`, `LetPr`, `RulePr`, `ElsePr`, `IterPr`) | 〃 |
+| 11 | 반복 (`*`, `?`, `^n`) | 〃 |
+| 12 | hint (`builtin` 등) | 〃 |
+| 13 | `hint(k_heatcool)` (stuttering) | 〃 |
+| 14 | 전체 조립, LTL∖X 보존, wasm-1.0/2.0/3.0 통과 표 | 재현 스크립트 |
+| 15 | 실행 증거: Lean IL 의미 vs Maude, 선택으로 WasmPi 비교 | 불일치 분류 목록 |
+| 16 | techreport | 정리, 통과 수, trusted base, 가정, 대조표, 재현 명령 |
+
+## 규칙
+
+- Lean 정의와 `check`에 Wasm 이름을 쓰지 않는다. Wasm은 입력 데이터로만 쓴다.
+- `sorry`가 남은 단계는 완료가 아니다.
+- 거부된 규칙은 숨기지 않고 사유와 함께 기록한다.
+- 가정은 `Assumptions.lean` 한 곳에 둔다.
+
+## 논문 주장의 범위
+
+- 쓸 수 있는 것: "검증된 검사기가 SpecTec IL과 생성된 Maude 모듈을 받아들였고,
+  N/M 규칙과 K/L 정의에 대해 (가정 X 아래) 같은 동작이 보장된다."
+- 쓰면 안 되는 것: 번역기 자체의 올바름, `.spectec` 원본과의 일치, 통과하지 않은
+  부분을 포함한 "Wasm 3.0 전체", SpecTec 스펙이 실제 Wasm과 맞는다는 것.
+- Trusted base: Lean 커널 (`native_decide` 사용 시 컴파일러), IL JSON 덤프와
+  Maude 파서, Maude 구현, builtin 가정, confluence/termination 가정,
+  IL/Maude 의미의 받아쓰기 (대조표와 실행 비교로 보강).
+
+## 진행 기록
+
+- 2026-12-09: 0단계. Lean `v4.37.0-rc2`, Mathlib `v4.37.0-rc2`.
+  1단계는 다른 세션이 최신 SpecTec을 받아오는 중이라 보류. 기준 리비전은 그
+  작업이 끝난 뒤 정한다.
