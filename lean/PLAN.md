@@ -194,3 +194,40 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   `I32`→`I64`, `spectec-size(I32) = 33` 식 추가 → 모두 해당 def만 거부. 마지막 경우는 처음에
   통과했음(증명은 맞음: 이런 모듈은 가정 `Engine.Sound`의 합류성을 깨서 정리가 공허해짐) →
   `f`의 모든 식이 정확히 어떤 절의 식(오른쪽 항·조건 포함)이어야 하도록 검사를 강화.
+- 2026-12-09: 9c 진행 중 (변수 있는 절). 범위(사용자 선택 ①): 절 `CLAUSE qs p* => r`(전제 없음),
+  `qs`는 서로 다른 식 변수, 각 `p`는 변수(정확히 한 번) 또는 `Ck` 닫힌 데이터, `r`은 변수 / `Ck`
+  닫힌 데이터 / `$g(변수)`(`g`는 9단계 통과 def, 매개변수 1개). 후보: `$M`, `$E`, `$sizenn*`,
+  `$vsizenn`, `$psizenn`, `$inv_jsizenn`, `$half`. typecheck 조건(②)과 연산(③)은 다음.
+  **formal 수정 (사용자 승인)**: GAP G6 `MATCH-guess`는 그 절의 양화 변수만, 식 변수는 값으로
+  추측(`hv`, `hd`); GAP G7 refresh한 이름은 서로 다름(`refreshParams_cons`의 `hd`). MAP.md 9절.
+  설계 (아직 코드 없음): IL 건전성은 9단계 `Good`/`CG`를 바깥 def용으로 넓힌 불변식 + 본문의
+  `$g(y)`가 매칭 전에 미리 계산된 열린 꼴 `OG y`(`CALL g [y]`, `MATCH [y]` + 원래/대체 절; 단계
+  보존은 "왼쪽이 변수인 매칭 쌍은 오른쪽만 바뀜" 반전 보조정리 필요, `y := a` 대입 후 9단계
+  `CallInv g`). 바깥 절 조건은 "패턴과 맞는 모든 대입 σ에 대해 결과가 목표 집합 안" 꼴(refresh로
+  이름이 바뀌어도 유지; G7 덕분에 이름 바꾸기가 함수). IL 완전성은 9단계 경로 + `Step_argmatch/EXP`
+  묶기. Maude 쪽: 변수 매칭의 sort 조건(`SubstOk`) → 인코딩의 sort 보조정리 필요(nat → `Nat`,
+  상수 variant → 상수 sort ⊑ 변수 sort), plain 연산자의 `obs` 성분별 분해, `no_step` 가정을
+  매칭 기반으로 일반화, 호출된 def의 `ClosedOk`에서 "맞으면 한 걸음에 결과 / 안 맞으면 멈춤".
+  발견: `op M : Nat -> Nat`인데 `M(N) = signif(N)`이고 `signif`는 `~>` (maude_kind 빠진 경우).
+- 2026-12-09: 9c IL 건전성 완료 (`Spec2MaudeLean/DefVar.lean`, `sorry` 0, 공리 `propext`/
+  `Classical.choice`/`Quot.sound`). `varEval_sound`: 절이 모두 `VarCl`(패턴 = 변수(한 번, 양화됨)
+  또는 데이터, 전제 없음, 결과 = 변수 / 데이터 / 9단계 `$g(z)`)이고 인자 `vs`가 `PatE`(STR 없는
+  데이터)면, `$x(vs)`의 값 `w`는 `ResX`: 어떤 절과 대입 σ가 있어 패턴이 주석 무시로 맞고, `w`가
+  `σ z` / 그 데이터 / `$g(σ z)`의 9단계 결과. 증명: 불변식 `GX`/`CX`(9단계 `Good`/`CG` 확장)가
+  한 걸음마다 유지(`gx_stepJ`). 매칭 한 걸음 = 데이터 쌍 작업 또는 변수 하나 묶기(`mj_stepJ`);
+  절 refresh는 이름 바꾸기 함수 `ren`(G7 덕분, `open_ren`); `MATCH-guess`는 σ를 추측값으로
+  바꿔 보존(`open_guess`, G6의 `hn` 필요). G6에 `hn`(한 변수는 한 번만 묶음) 추가: 없으면
+  `x ↦ 1`, `x ↦ 2`를 함께 추측해 패턴과 본문에 서로 다른 값이 들어갈 수 있음. 값 쪽이 STR
+  없음(`PatE`)이어야 함: 추측 뒤 패턴에 STR 값이 올 수 있어 반전 보조정리를 값 쪽에서 씀
+  (`DecV`) → 인코딩된 인자가 STR 없음을 보이는 보조정리가 Maude 쪽에 필요.
+  IL 완전성도 완료 (`varEval_complete`, `sorry` 0): 앞 절들이 모두 데이터 패턴 하나에서 다르고
+  (`Mis`) 절 `c`의 데이터 패턴이 맞으면(`PM`), `c`의 결과(`VarOut`: 검사된 데이터 `chk r`, 변수의
+  값, `$g(값)`의 결과)가 `$x(vs)`의 값. 조건(`VarCk`): 양화 변수 타입이 이름/nat/bool(대입해도 그대로),
+  양화 변수 = 패턴 변수(각 한 번), 인자는 `Ck` 값. 증명: 데이터 패턴을 먼저 `chk`로 검사
+  (`clause_ck'`), 쌍을 마지막부터 `Step_argmatch/EXP`로 묶음(`match_bind`). 후보 (probe):
+  1.0 `$M $E`, 2.0 + `$half`, 3.0 + `$sizenn $sizenn1 $sizenn2 $vsizenn $psizenn` (2/3/8).
+  `lake build` 통과, tv-check 결과는 그대로 5/10/24 (아직 `Check` 미통합). 남은 것 (Maude 쪽):
+  `eq M(N-2) = signif(N-2)`(`N-2 : Nat`), `eq sizenn(NT) = spectec-size(NT)`(`NT : SpectecTerminal`)
+  처럼 변수 매칭 → 인코딩의 sort 보조정리, 공리 아래 plain 연산자 인자 분해(매칭 σ가 인자와
+  `=_A`), 호출된 def의 `closed_correct`와 합성(`red(M(t)) = red(signif(t))`, 안 맞으면
+  `signif(t)`에서 멈춤 → 결과 없음), 인자의 STR 없음, 그다음 `Check.lean` 통합·tv-check·음성 검사.

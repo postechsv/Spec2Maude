@@ -14,6 +14,7 @@ import Spec2MaudeLean.Maude.Obs
 import Spec2MaudeLean.Encode
 import Spec2MaudeLean.DefIL
 import Spec2MaudeLean.DefMaude
+import Spec2MaudeLean.DefVar
 import Spec2MaudeLean.Check
 import Spec2MaudeLean.Formal.Syntax
 import Spec2MaudeLean.Formal.Prelim

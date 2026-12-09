@@ -196,6 +196,8 @@ formal 문법은 OCaml AST와 **같지 않다**. 아래 대응을 Lean 함수(`t
 G1/G2가 없으면 `$f(0) = 1; $f(n) = n`의 `$f(2)`도 계산되지 않는다 (`Examples.lean` 3번).
 
 | G5 | 값 `INJ t op v`/`STR t …`의 타입 주석 `t`는 정규형일 필요가 없고 `INJ-ctx1`이 값 안에서도 `t`를 한 걸음 바꾼다. `CMP EQ`는 문법적으로 비교하므로 주석만 다른 두 값(`INJ u32 …`, `INJ uN(32) …`)에 `false`가 나올 수 있고, 축약 순서에 따라 `true`/`false`가 둘 다 나올 수 있음 | **9단계에서 수정** (`Formal/Semantics.lean`): `CMP EQ/NE`, `MEM`, `Step_expmatch_plain` eq/neq가 `SameVal`로 비교 (SpecTec `Eq.eq_exp`도 타입 note를 무시). 인코딩/`DefCorrect`도 `SameVal`로 말함 (`Goal.lean`) |
+| G6 | `MATCH-guess`(`5-reduction:516`)의 `Ok_subst`(`4-subst:345`)는 추측한 인자를 타입으로만 검사(`Ok_arg/EXP`, `6-typing:583`: `Ok_exp e : t`). 값이 아닌 식이 패턴과 본문에 복사되어 따로 계산될 수 있어, 결과가 여러 개인 def가 있으면 `$M(N) = $signif(N)`도 다른 결과를 낼 수 있음. 또 `s`의 정의역 제한이 없어 함수 이름 치환(`signif` → 다른 함수)까지 추측 가능하고, 한 변수를 두 번 묶으면(`x ↦ 1`, `x ↦ 2`) 패턴의 `x`와 본문의 `x`가 다른 값이 될 수 있음 | **9c에서 수정** (사용자 승인 2026-12-09, `Formal/Semantics.lean` `stepExp_MATCH_guess`의 `hv`, `hd`): 추측한 치환은 그 절의 양화 변수만, 변수마다 한 번(`hn`), 식 변수는 값(`IsVal`)으로 묶음. SpecTec 구현도 계산된 인자를 패턴 변수에 묶음(`il/eval.ml` `match_exp'`). 같은 모양의 `Step_prems/REL`, `Step_quantprems` guess는 10단계에서 정함. upstream 문의는 오타 보고와 함께 나중에 |
+| G7 | `$refresh_params`(`4-subst`)는 이름마다 따로 `Fresh_id`를 써서, 한 절의 두 양화 변수가 같은 새 이름이 될 수 있음. 그런 절을 다시 refresh하면 패턴과 본문의 같은 이름이 서로 다른 이름으로 갈려 틀린 결과가 가능 (예: 절 3개 이상인 def에서 `$f(x₁, x₂) = $g(x₁)` → `$f(z, z)` → `$f(a, b) = $g(b)`) | **9c에서 수정** (사용자 승인 2026-12-09, `Formal/Subst.lean` `refreshParams_cons`의 `hd`): 한 매개변수 목록의 새 이름은 서로 다름 |
 
 ### 그 밖의 upstream 문제 (아직 손대지 않음)
 

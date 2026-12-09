@@ -100,6 +100,10 @@ def SubstFun (s : Subst) (x y : Id) : Prop :=
 
 end
 
+/-- The name a parameter binds. -/
+def Param.name : Param → Id
+  | .typ x | .exp x _ | .fun_ x _ _ | .gram x _ _ => x
+
 /-! ## Recursive refreshing and substitution -/
 
 inductive SJ where
@@ -159,8 +163,13 @@ set_option relaxedAutoImplicit true
 inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
   /- `$refresh_params(p*) = $refresh_list(param, $refresh_param, $subst_param, p*)` -/
   | refreshParams_nil : SubstR Fresh (.refreshParams [] [] {})
+  /- GAP G7: upstream's `Fresh_id` gives each refreshed name separately, with nothing that
+     keeps two of them apart, so two quantifiers of a clause could be renamed to the same
+     name; a second refreshing of such a clause can then rename the occurrences of that name
+     differently in the patterns and the body (wrong results). The refreshed names of one
+     parameter list are pairwise different (`hd`), as fresh names are meant to be. -/
   | refreshParams_cons
-      (h₁ : RefreshParam Fresh p₁ p₁' s₁)
+      (h₁ : RefreshParam Fresh p₁ p₁' s₁) (hd : p₁'.name ∉ ps'.map Param.name)
       (hl : ps.length = qs.length) (h₂ : All2 (fun p q => SubstR Fresh (.param s₁ p q)) ps qs)
       (h₃ : SubstR Fresh (.refreshParams qs ps' s)) :
       SubstR Fresh (.refreshParams (p₁ :: ps) (p₁' :: ps') (s₁ ++ s))

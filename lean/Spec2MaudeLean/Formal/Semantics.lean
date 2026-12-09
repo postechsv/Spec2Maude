@@ -357,8 +357,21 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepExp S (.match_ as (.mk qs as' (.mk e prs) :: cls)) (some (.match_ as cls)))
   /- DEV D8: upstream substitutes the guessed `s` into the clause arguments only and leaves
      `e - pr*` with the now-unquantified variables free; `$subst_expprems(s, e - pr*)` is
-     used, as in `MATCH-match`. -/
+     used, as in `MATCH-match`. GAP G6: upstream's `Ok_subst` only types the guessed
+     arguments (`Ok_arg/EXP`: `Ok_exp e : t`), so a guessed expression could be copied into
+     the patterns and the body and evaluated twice, possibly to different values, and
+     `Ok_subst` does not restrict the domain of `s`, so `s` could also rename functions called
+     in the body, and could bind one variable twice, so that its occurrences in the patterns
+     and in the body get different values. The guessed substitution binds only the
+     quantified variables (`hd`), each at most once (`hn`), and expression variables to
+     values (`hv`), as SpecTec's evaluator binds pattern variables to evaluated arguments
+     (`il/eval.ml`, `match_exp'`). -/
   | stepExp_MATCH_guess (h₁ : Holds Fresh Bi (.okSubst (storeenv S) s qs))
+      (hv : ∀ x e, (x, e) ∈ s.exp → IsVal e ∧ ∃ t, Param.exp x t ∈ qs)
+      (hn : (s.exp.map Prod.fst).Nodup)
+      (hd : (∀ x t, (x, t) ∈ s.typ → Param.typ x ∈ qs) ∧
+        (∀ x y, (x, y) ∈ s.fun_ → ∃ ps t, Param.fun_ x ps t ∈ qs) ∧
+        (∀ x g, (x, g) ∈ s.gram → ∃ ps t, Param.gram x ps t ∈ qs))
       (hl : as'.length = as''.length) (h₂ : All2 (fun a b => SubstR Fresh (.arg s a b)) as' as'')
       (h₃ : SubstR Fresh (.expprems s (.mk e prs) epr')) :
       Holds Fresh Bi (.stepExp S (.match_ as (.mk qs as' (.mk e prs) :: cls))
