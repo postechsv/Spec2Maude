@@ -112,11 +112,16 @@ Maude에서 `~>` 연산자가 늘어난다. 늘어난 만큼 테스트가 그대
   않는다. 반복 premise 안에서는 반복 출력 변수만 새로 묶인다(다른 변수는 다음 반복에서 같음 검사가 된다).
 - `x* y`는 비지 않은 list를 덮지만 `x* y z`는 길이 2 이상만 덮는다. 부분 타입 패턴은 그 타입이 instance 하나인
   variant이고, 인자가 있는 case는 두 타입에서 인자 타입이 같을 때만 펼친다.
-- builtin을 부르는 식은 그 builtin에 source `maude_kind`가 있을 때만 실패할 수 있다(builtin 판정은 사용자 몫).
+- builtin과 clause가 없는 함수(`$utf8`처럼 번역기 builtin Maude 파일에 구현됨)는 판정하지 않는다. 이들을 부르는 식은
+  source에 `maude_kind`가 있을 때만 실패할 수 있다(판정은 사용자 몫).
+- 방향: `maude_kind`는 빠뜨리면 안 되고 더 붙는 것은 괜찮다. 빠지면 `->` 선언의 멈춘 호출이 결과 sort의 값이 되어
+  실행이 틀린다(실측: "증명된 것만" 붙인 실험에서 `$growtable`이 빠져 3.0 `table_grow`가 WRONG_RESULT). 더 붙으면 `~>`가
+  될 뿐 계산은 같다. "결과가 있는가"는 일반적으로 결정 불가능하므로 정확히 맞게 붙일 수는 없고, 불필요한 것을 줄이는
+  규칙을 더해 간다.
 - rewrite 함수(`maude_rule`, membership choice)에는 달지 않는다: request sort로 선언되어 멈춘 호출이 결과 sort의 값이
   아니다. 이들을 부르는 식은 실패할 수 있다.
 - def 파라미터가 있는 함수에는 달지 않고 진단으로 보고한다. 번역기가 그런 함수의 `maude_kind`를 받지 않는다
-  (`translator/def.ml` `check_hints`; 특수화된 복사본은 `->`로 선언된다). def 파라미터 호출은 실패할 수 있다고 본다.
+  (`translator/def.ml` `check_hints`; 특수화된 복사본에 붙는다. 3.0의 복사본 53개는 번역기가 case premise로 이미 `~>`로 선언한다). def 파라미터 호출은 실패할 수 있다고 본다.
 - 정밀하지 않은 곳(더 붙음, 건전함): 서로 보완하는 비교(`<=`/`>`)를 모른다. 타입 family instance별 생성자를 모른다
   (`$halfop`). 여러 list를 함께 도는 반복의 길이가 같음을 모른다. `int`→`nat` 변환의 부호를 모른다.
 

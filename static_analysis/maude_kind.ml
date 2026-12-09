@@ -13,8 +13,9 @@
    Premises (b) and expressions (c) fail by the rules of prem_fails and
    exp_fails; an expression calling a may-fail definition may fail. This is
    a may analysis over Bool^n, solved from bottom by the work-list algorithm
-   as for maude_rule. Builtin definitions are not judged (the user's
-   hint(maude_kind), if any, is taken), and rewrite definitions (maude_rule,
+   as for maude_rule. Builtin definitions, and definitions without clauses
+   (implemented in the translator's builtin Maude files, e.g. $utf8), are
+   not judged (the user's hint(maude_kind), if any, is taken), and rewrite definitions (maude_rule,
    membership choice) are declared into their request sort, where a stuck
    call is not a value, so they get no hint; a call to them may fail. *)
 
@@ -512,7 +513,7 @@ let solve (facts, shapes) =
   let may_fail id =
     match fact id with
     | None -> Some "a def parameter"
-    | Some g when g.builtin -> if g.hinted then Some "builtin, maude_kind" else None
+    | Some g when g.builtin || g.clauses = [] -> if g.hinted then Some "builtin, maude_kind" else None
     | Some {rewrite = Some why; _} -> Some why
     | Some _ -> if Hashtbl.mem table id then Some "maude_kind" else None
   in
@@ -521,7 +522,7 @@ let solve (facts, shapes) =
   let work = Queue.of_seq (List.to_seq facts) in
   while not (Queue.is_empty work) do
     let f = Queue.pop work in
-    if not (Hashtbl.mem table f.id || f.builtin || f.rewrite <> None) then
+    if not (Hashtbl.mem table f.id || f.builtin || f.clauses = [] || f.rewrite <> None) then
       match eval ctx f with
       | Some reason ->
           Hashtbl.replace table f.id reason;
