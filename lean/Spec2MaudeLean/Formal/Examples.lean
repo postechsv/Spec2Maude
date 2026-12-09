@@ -51,7 +51,7 @@ example : RelHolds Fresh Bi storeR "R" [] (nat 0) := by
       (.okSubst (as' := []) (ps' := []) (ss := []) rfl rfl rfl All2.nil All2.nil All3.nil)
       .refreshPrems_nil rfl All2.nil .exp_num
   · refine .reducePrems_step (s := {}) (.stepPrems_IF_ctx
-      (.stepExp_CMP_EQ_true (.num _) (.num _) rfl)) ?_
+      (.stepExp_CMP_EQ_true (.num _) (.num _) (.num _))) ?_
     exact .reducePrems_step .stepPrems_IF_true .reducePrems_refl
 
 /-! 3. `def $f(nat) : nat`, `$f(0) = 1`, `$f(n) = n`; then `$f(2) ~>* 2`. -/
@@ -60,11 +60,9 @@ def cl₁ : Clause := .mk [] [.exp (nat 0)] (.mk (nat 1) [])
 def cl₂ : Clause := .mk [.exp "n" natT] [.exp (.var "n")] (.mk (.var "n") [])
 def storeF : Store := { fun_ := [("f", ⟨[.exp "n" natT], natT, [cl₁, cl₂]⟩)] }
 
-theorem two_ne_zero : nat 2 ≠ nat 0 := by
+theorem two_ne_zero : ¬ SameVal (nat 2) (nat 0) := by
   intro h
-  injection h with h
-  injection h with h
-  omega
+  cases h
 
 example : Holds Fresh Bi (.reduceExp storeF (.call "f" [.exp (nat 2)]) (some (nat 2))) := by
   -- `CALL-apply`

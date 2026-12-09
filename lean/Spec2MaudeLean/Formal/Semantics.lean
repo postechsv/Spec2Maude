@@ -187,13 +187,18 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepExp S (.bin (.bool op) (.bool b₁) (.bool b₂)) (some (.bool (boolbin op b₁ b₂))))
   | stepExp_BIN_NUM (h : numbin op n₁ n₂ = some n) :
       Holds Fresh Bi (.stepExp S (.bin (.num op) (.num n₁) (.num n₂)) (some (.num n)))
-  | stepExp_CMP_EQ_true (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : v₁ = v₂) :
+  /- GAP G5: upstream compares values syntactically (`if val_1 = val_2`), but reduction
+     rewrites the type annotations inside values (`INJ-ctx1`, `STR-ctx1`), so the same value
+     could compare unequal to itself. Values are compared up to annotations (`SameVal`), as
+     SpecTec's own equality does (`Eq.eq_exp` ignores the note that holds the type). The same
+     reading is used for `MEM` and `Step_expmatch_plain`. -/
+  | stepExp_CMP_EQ_true (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : SameVal v₁ v₂) :
       Holds Fresh Bi (.stepExp S (.cmp (.poly .eq) v₁ v₂) (some (.bool true)))
-  | stepExp_CMP_EQ_false (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : v₁ ≠ v₂) :
+  | stepExp_CMP_EQ_false (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : ¬ SameVal v₁ v₂) :
       Holds Fresh Bi (.stepExp S (.cmp (.poly .eq) v₁ v₂) (some (.bool false)))
-  | stepExp_CMP_NE_true (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : v₁ ≠ v₂) :
+  | stepExp_CMP_NE_true (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : ¬ SameVal v₁ v₂) :
       Holds Fresh Bi (.stepExp S (.cmp (.poly .ne) v₁ v₂) (some (.bool true)))
-  | stepExp_CMP_NE_false (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : v₁ = v₂) :
+  | stepExp_CMP_NE_false (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : SameVal v₁ v₂) :
       Holds Fresh Bi (.stepExp S (.cmp (.poly .ne) v₁ v₂) (some (.bool false)))
   | stepExp_CMP_NUM (h : numcmp op n₁ n₂ = some b) :
       Holds Fresh Bi (.stepExp S (.cmp (.num op) (.num n₁) (.num n₂)) (some (.bool b)))
@@ -203,9 +208,11 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepExp S (.sel (.tup vs) n) (some v))
   | stepExp_LEN_list (hv : AllL IsVal vs) :
       Holds Fresh Bi (.stepExp S (.len (.list vs)) (some (.num (.nat vs.length))))
-  | stepExp_MEM_true (hv₁ : IsVal v₁) (hv : AllL IsVal vs) {n : ℕ} (h : vs[n]? = some v₁) :
+  /- GAP G5 (see `CMP-EQ`). -/
+  | stepExp_MEM_true (hv₁ : IsVal v₁) (hv : AllL IsVal vs) {n : ℕ} (h : vs[n]? = some v)
+      (h' : SameVal v₁ v) :
       Holds Fresh Bi (.stepExp S (.mem v₁ (.list vs)) (some (.bool true)))
-  | stepExp_MEM_false (hv₁ : IsVal v₁) (hv : AllL IsVal vs) (h : AllL (fun v => v₁ ≠ v) vs) :
+  | stepExp_MEM_false (hv₁ : IsVal v₁) (hv : AllL IsVal vs) (h : AllL (fun v => ¬ SameVal v₁ v) vs) :
       Holds Fresh Bi (.stepExp S (.mem v₁ (.list vs)) (some (.bool false)))
   | stepExp_CAT_opt1 : Holds Fresh Bi (.stepExp S (.cat (.opt eo) (.opt none)) (some (.opt eo)))
   | stepExp_CAT_opt2 : Holds Fresh Bi (.stepExp S (.cat (.opt none) (.opt eo)) (some (.opt eo)))
@@ -591,10 +598,13 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   | stepExpmatchPlain_ctx_fail2 (h : Holds Fresh Bi (.stepExp S e' none)) :
       Holds Fresh Bi (.stepExpmatchPlain S [(e, e')] none)
   /- DEV D11: upstream writes `val / val ~> eps`, which by the encoding of every other rule
-     is a failed match; a value matches itself, so `(eps)`. -/
-  | stepExpmatchPlain_eq (hv : IsVal v) : Holds Fresh Bi (.stepExpmatchPlain S [(v, v)] (some []))
-  /- GAP G2: no upstream rule fails a match of two different values (e.g. `NAT 2 / NAT 0`). -/
-  | stepExpmatchPlain_neq (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : v₁ ≠ v₂) :
+     is a failed match; a value matches itself, so `(eps)`. GAP G5: up to annotations
+     (`SameVal`, see `CMP-EQ`). -/
+  | stepExpmatchPlain_eq (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : SameVal v₁ v₂) :
+      Holds Fresh Bi (.stepExpmatchPlain S [(v₁, v₂)] (some []))
+  /- GAP G2: no upstream rule fails a match of two different values (e.g. `NAT 2 / NAT 0`).
+     GAP G5: different up to annotations. -/
+  | stepExpmatchPlain_neq (hv₁ : IsVal v₁) (hv₂ : IsVal v₂) (h : ¬ SameVal v₁ v₂) :
       Holds Fresh Bi (.stepExpmatchPlain S [(v₁, v₂)] none)
   | stepExpmatchPlain_UN_PLUS_good (h : ¬ isneg n) :
       Holds Fresh Bi (.stepExpmatchPlain S [(.num n, .un (.num .plus) e)] (some [(.num n, e)]))

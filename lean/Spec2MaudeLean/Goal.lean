@@ -103,28 +103,6 @@ def outVal : List Exp → Exp
 
 /-! ## Values of a type -/
 
-/-- Two values that differ at most in the type annotations of `INJ` and `STR`. Formal
-reduction rewrites annotations (`Step_exp/INJ-ctx1`, `STR`), so one IL result has several
-annotated forms, and the Maude representation keeps none of them. -/
-inductive SameVal : Exp → Exp → Prop where
-  | num (n : Num) : SameVal (.num n) (.num n)
-  | bool (b : Bool) : SameVal (.bool b) (.bool b)
-  | text (s : String) : SameVal (.text s) (.text s)
-  | tup {vs ws : List Exp} (hl : vs.length = ws.length)
-      (h : ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), SameVal vs[i] ws[i]) :
-      SameVal (.tup vs) (.tup ws)
-  | inj {e e' : Exp} (t t' : Typ) (m : Mixop) (qp : Option QuantPrems) (h : SameVal e e') :
-      SameVal (.inj t m e qp) (.inj t' m e' qp)
-  | none : SameVal (.opt none) (.opt none)
-  | some {e e' : Exp} (h : SameVal e e') : SameVal (.opt (some e)) (.opt (some e'))
-  | list {vs ws : List Exp} (hl : vs.length = ws.length)
-      (h : ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), SameVal vs[i] ws[i]) :
-      SameVal (.list vs) (.list ws)
-  | str {fs gs : List ExpField} (t t' : Typ) (hl : fs.length = gs.length)
-      (ha : ∀ i (h₁ : i < fs.length) (h₂ : i < gs.length), fs[i].a = gs[i].a ∧ fs[i].qp = gs[i].qp)
-      (h : ∀ i (h₁ : i < fs.length) (h₂ : i < gs.length), SameVal fs[i].e gs[i].e) :
-      SameVal (.str t fs) (.str t' gs)
-
 /-- The values of a type, read off the declarations of the store `S` (non-parametric types
 with one instance `INST [] [] deftyp`, built-in types, tuples, iterations). Like `Ok_exp`,
 case premises are not checked (`Ok_exp/INJ` checks only the value's own `quantprems`).
@@ -180,11 +158,14 @@ def paramTypes (ps : List Param) : List Typ := ps.filterMap fun | .exp _ t => so
 
 /-- A definition `$x` translated to the operator `f`: on represented value arguments (as many
 as `$x` has parameters, each of its parameter's type), the Maude results are exactly the IL
-results, read at the result type. -/
+results, read at the result type. Results are compared up to annotations (`SameVal`): the
+representation ignores them (`EncOk.fn`), while one IL result can carry several annotated
+forms (GAP G5). -/
 def DefCorrect (x : Id) (f : Maude.Name × Maude.Name) : Prop :=
   ∃ d, lookupFun S x = some d ∧ (∀ y t, Param.exp y t ∈ d.ps → t ∈ c.inputTypes) ∧
     ∀ vs ts, vs.length = d.ps.length → EncAll c (paramTypes d.ps) vs ts → ∀ v,
-      (MaudeResults M E c d.t (callTerm f ts) v ↔ CallEval fr bi S x (vs.map .exp) v)
+      (MaudeResults M E c d.t (callTerm f ts) v ↔
+        ∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v')
 
 /-- The component types of a relation's tuple type. -/
 def relComps : Typ → List Typ

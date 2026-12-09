@@ -173,3 +173,24 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   `field`에 `comm`, `#_`에 `id: true`, `#_`/`seq`/`'ALIGN` 머리 방정식 추가 → 모두 거부;
   `MUT`에 `assoc` → `mut` 타입만 빠짐 (57 → 56). 다음 단계에 남는 것: kind별 `obs`
   (`state`/`config`), 매개변수 타입(9단계와 함께), 성분 여럿인 `%` case, `int`/`text`.
+- 2026-12-09: 9단계 (닫힌 def; 변수 있는 절은 9c). **GAP G5 수정** (`Formal/Semantics.lean`):
+  `CMP EQ/NE`, `MEM`, `Step_expmatch_plain` eq/neq가 값을 `SameVal`(타입 주석 무시)로 비교.
+  **목표 문장 수정** (`Goal.lean`, 사용자 승인): `DefCorrect`는 `MaudeResults … v ↔ ∃ v',
+  CallEval … v' ∧ SameVal v v'` (IL 결과의 주석은 축약 순서에 따라 달라질 수 있음).
+  IL 쪽 `Spec2MaudeLean/DefIL.lean`: 절이 `CLAUSE [] p* => r`(양화 변수·전제 없음)이고 패턴/결과가
+  `INJ`로 검사되는 데이터(`Ck`, 결정 `ckB`)일 때 `callEval_sound`(결과는 패턴이 주석 무시로
+  맞는 절의 결과) + `callEval_complete`(맞는 절이 있으면 `chk r`이 결과). Maude 쪽
+  `Spec2MaudeLean/DefMaude.lean`: `closed_correct` — 맞는 절이 있으면 `eq f(P*) = R`로 한 걸음,
+  없으면(부분 함수, 예: `$signif`에 없는 `N`) `f(ts)`가 어떤 방정식으로도 바뀌지 않음(`no_step`:
+  공리 아래 `f`-응용의 인자 `obs`가 그대로 유지됨). `Check.lean`: step 7의 `def $x = n` 전용
+  경로를 지우고 `closedEntry`/`closedEntry_sound`로 바꿈 (cert 입력 타입에 `nat`, `bool` 추가;
+  Maude 이름은 번역기 규칙 `_`→`-`, 내장 이름과 겹치면 `spectec-`, 검색 순서일 뿐 증명은 고른
+  op에 대해 성립). `sorry` 0 (남은 `sorry`는 14단계 `exec_bisim`뿐).
+  `tv-check` 통과: 1.0 5/132 (`$Ki`, `$signif`, `$expon`, `$size`, `$bool`), 2.0 10/216 (+`$psize`,
+  `$vsize`, `$inv_isize`, `$inv_jsize`, `$inv_fsize`), 3.0 24/440 (+`$IN`, `$FN`, `$JN`, `$ANYREF` 등
+  12개, `$inv_jsize` 없음). 거부: 변수 있는 절 79/139/321 (9c), 절 없음 = `hint(builtin)`
+  46/65/90 (12단계), record/연산이 들어간 패턴·결과 2/2/5 (`$memarg0`, `$default_`, `$free_*`).
+  음성 검사 (1.0 평탄화 모듈을 바꿔 실행): `spectec-size(I32) = 33`, `Ki = 1023`, 패턴
+  `I32`→`I64`, `spectec-size(I32) = 33` 식 추가 → 모두 해당 def만 거부. 마지막 경우는 처음에
+  통과했음(증명은 맞음: 이런 모듈은 가정 `Engine.Sound`의 합류성을 깨서 정리가 공허해짐) →
+  `f`의 모든 식이 정확히 어떤 절의 식(오른쪽 항·조건 포함)이어야 하도록 검사를 강화.

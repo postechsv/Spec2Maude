@@ -42,6 +42,10 @@ lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # steps 7-8: ru
 - `Spec2MaudeLean/Encode.lean`: the value encoding `Enc R mo τ v t` over a representation
   table `R`, and `encOk` (functional up to annotations, injective modulo the axioms, canonical,
   total on the covered types).
-- `Spec2MaudeLean/Check.lean`: the table (`table`, `cover`, `encOkB`), `check` for
-  `def $x : nat = n` ↔ `eq x = n`, and `check_sound : CheckSound check` (no `sorry`);
-  `Tools/TvCheck.lean` runs it.
+- `Spec2MaudeLean/DefIL.lean`: IL side of closed definitions (`CLAUSE [] p* => r`, no
+  quantifiers or premises): `callEval_sound`, `callEval_complete`.
+- `Spec2MaudeLean/DefMaude.lean`: Maude side: `closed_correct` (a matching clause reduces by its
+  equation; no matching clause → no equation applies).
+- `Spec2MaudeLean/Check.lean`: the table (`table`, `cover`, `encOkB`), `check` for closed
+  definitions ↔ `eq f(P*) = R .` (`closedEntry`), and `check_sound : CheckSound check`
+  (no `sorry`); `Tools/TvCheck.lean` runs it.

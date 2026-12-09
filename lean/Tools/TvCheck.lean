@@ -110,8 +110,10 @@ def main (args : List String) : IO UInt32 := do
             IO.println s!"  TYPE NOT COVERED ({xs.length}): {r}: {" ".intercalate (xs.take 12)}{if xs.length > 12 then " ..." else ""}"
         IO.println s!"  definitions: {xs.length}, accepted {acc.length}, not covered {rej.length}"
         for (x, (f, srt)) in acc do IO.println s!"  ACCEPT ${x} -> {f} : {srt}"
-        let reasons := rej.map (Check.reason st m)
-        for r in reasons.eraseDups do
-          IO.println s!"  NOT COVERED ({reasons.count r}): {r}"
+        if let some R := Check.table s st m then
+          let reasons := rej.map fun x => (x, Check.reason st m R x)
+          for r in (reasons.map (·.2)).eraseDups do
+            let xs := (reasons.filter (·.2 == r)).map (·.1)
+            IO.println s!"  NOT COVERED ({xs.length}): {r}: {" ".intercalate (xs.take 8)}{if xs.length > 8 then " ..." else ""}"
         pure 0
   | _ => IO.eprintln "usage: tv-check FILE.il.json FILE.maude.txt"; pure 2

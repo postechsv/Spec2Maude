@@ -236,4 +236,29 @@ inductive IsVal : Exp → Prop where
   | str (t : Typ) (fs : List ExpField)
       (hq : ∀ f ∈ fs, f.qp = some trueqpr) (hv : ∀ f ∈ fs, IsVal f.e) : IsVal (.str t fs)
 
+/-- Two values that differ at most in the type annotations of `INJ` and `STR` (GAP G5).
+Formal reduction rewrites annotations (`Step_exp/INJ-ctx1`, `STR-ctx1`), so one IL value has
+several annotated forms. SpecTec's own AST keeps the type of a constructor or record value
+outside the value (`CaseE (mixop, exp, check)` with the type in the note, `lib/il/ast.ml`),
+and its equality ignores it (`Eq.eq_exp`, `lib/il/eq.ml`); upstream's value comparisons
+(`CMP-EQ`, `MEM`, `Step_expmatch_plain`) are therefore read up to `SameVal`. -/
+inductive SameVal : Exp → Exp → Prop where
+  | num (n : Num) : SameVal (.num n) (.num n)
+  | bool (b : Bool) : SameVal (.bool b) (.bool b)
+  | text (s : String) : SameVal (.text s) (.text s)
+  | tup {vs ws : List Exp} (hl : vs.length = ws.length)
+      (h : ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), SameVal vs[i] ws[i]) :
+      SameVal (.tup vs) (.tup ws)
+  | inj {e e' : Exp} (t t' : Typ) (m : Mixop) (qp : Option QuantPrems) (h : SameVal e e') :
+      SameVal (.inj t m e qp) (.inj t' m e' qp)
+  | none : SameVal (.opt none) (.opt none)
+  | some {e e' : Exp} (h : SameVal e e') : SameVal (.opt (some e)) (.opt (some e'))
+  | list {vs ws : List Exp} (hl : vs.length = ws.length)
+      (h : ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), SameVal vs[i] ws[i]) :
+      SameVal (.list vs) (.list ws)
+  | str {fs gs : List ExpField} (t t' : Typ) (hl : fs.length = gs.length)
+      (ha : ∀ i (h₁ : i < fs.length) (h₂ : i < gs.length), fs[i].a = gs[i].a ∧ fs[i].qp = gs[i].qp)
+      (h : ∀ i (h₁ : i < fs.length) (h₂ : i < gs.length), SameVal fs[i].e gs[i].e) :
+      SameVal (.str t fs) (.str t' gs)
+
 end Formal
