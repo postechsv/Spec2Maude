@@ -17,7 +17,7 @@ Spec2Maude를 Wasm이 아닌 SpecTec에 쓰려는 사람을 위한 문서다. �
 예외가 하나 있다. 쓰이지 않는 정의 때문에 전체가 막히지 않도록, 아래 세 경우는 **경고만 내고 넘어간다**. 그 정의를 호출하는 곳이 있으면 그때 `Unsupported`로 멈춘다. **[실행]**
 
 - `maude_compute`/`maude_check` hint가 없는, 실행 relation이 아닌 relation.
-- 그런 relation을 premise로 쓰는 함수 (선언만 나오고 본문이 없다).
+- 그런 relation을 premise로 쓰는 함수 (선언만 나오고 본문이 없다). spec 안에서 아무도 부르지 않고 실행 환경만 부르는 함수는 번역이 멈추지 않으므로 주의한다. 예: Wasm 3.0에서 `$instantiate`의 `maude_assume "Module_ok" "Externaddr_ok"`를 빼면 번역은 경고만 내고 `$instantiate`의 rule이 사라져, 실행 시 `instantiate(..)`가 멈춘다.
 - `maude_array`/`maude_map` 필드를 지원되지 않는 위치에서 레코드 패턴으로 꺼내는 함수 (5절).
 
 ## 2. 사용 방법
@@ -62,7 +62,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `builtin` | 본문을 번역하지 않는다. 구현은 `--builtins`로 넘긴 Maude 파일에 같은 이름으로 있어야 한다. | [실행] |
 | `maude_kind` | 결과가 없을 수 있는 함수로 선언한다 (부분 함수). | [코드] |
 | `maude_rule` | clause를 등식이 아니라 rewrite rule로 번역한다. 실행 relation을 premise로 쓰거나 결과가 여러 개일 수 있는 함수에 쓴다. clause 순서는 지킨다: 뒤 clause는 앞 clause가 안 맞을 때만 적용된다. | [실행] |
-| `maude_disjoint` | clause에 "앞 clause가 안 맞을 때"라는 조건을 붙이지 않는다. 3절의 가정이 필요하다. `otherwise` clause가 있으면 거부한다. | [실행] |
+| `maude_disjoint` | clause에 "앞 clause가 안 맞을 때"라는 조건을 붙이지 않는다. 3절의 가정이 필요하다. `otherwise` clause가 있으면 거부한다. 그 조건을 만들 수 없는 함수(`$vcvtop__`)에는 필요하고, 만들 수 있는 함수(`$signed_`)에는 중복 조건을 없앤다. | [실행] |
 | `inverse $g` | `$f(x) = y` 꼴의 premise에서 `y`를 알고 `x`를 모를 때 `$g`를 호출해 `x`를 구한다. | [코드] |
 | `maude_assume "R" ...` | 이름 붙인 relation의 premise를 생략한다. 규칙에도 붙일 수 있다. | [코드] |
 
@@ -74,9 +74,9 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `maude_check` | relation | 성립 여부를 검사하는 등식으로 번역한다. | [코드] |
 | `maude_subsume` | `maude_compute` relation의 규칙 | 그 규칙의 결론을 계산과 별도의 검사 연산자로 번역한다. | [코드] |
 | `maude_trans "C" ...` | `maude_check` relation의 이행 규칙 | 가운데 항을 나열한 생성자들에서만 찾는다. | [코드] |
-| `k_heatcool` | 실행 premise(`~>`, `~>*`)가 있는 규칙 | heating(rule)과 cooling(등식)으로 번역한다. 실행 premise가 있는 규칙에는 반드시 붙인다. | [실행] |
+| `k_heatcool` | 실행 premise(`~>`, `~>*`)가 있는 규칙 | 선택이다. 없으면 실행 premise를 rewrite condition으로 쓰는 `crl` 하나로 번역한다. 붙이면 heating(rule)과 cooling(등식)으로 번역한다. | [실행] |
 | `k_heatcool "v_1 ... v_k"` | 위와 같음 | 추가로 이 규칙을 sequence context로 본다. `v_1 ... v_k`는 결론 입력 sequence에서 하나의 변수로 묶어 매칭할 연속된 변수들(그룹)이고, 그중 정확히 하나(hole)가 실행 premise의 입력 sequence여야 한다. 그룹 밖 부분은 heating 패턴에 그대로 남는다. `-- if x =/= eps` (`/\`, `\/`) premise는 heating rule의 조건으로 남고, hint 없이 `identifyFocus` 앞의 filter equation들도 만든다 (`val* =/= eps \/ instr_1* =/= eps`: `filter(VAL+ INSTR+ INSTR_1*)`, `filter(VAL* INSTR+ INSTR_1+)`). relation에 `identifyFocus` 규칙이 생긴다 (6절). | [실행] |
-| `identifyFocus "i_1 ... i_k"` | sequence context relation의 규칙 (bridge로 패턴이 되는 규칙 포함) | 이 규칙에서 만든 `identifyFocus` 규칙에 source premise `i_1 < ... < i_k`번(1부터)을 조건으로 넣는다. `val^n`의 `n`처럼 focus 길이를 정하는 premise에 쓴다. 실행 premise, `otherwise`, 반복 premise, 없는 번호, `identifyFocus` 규칙이 안 생기는 규칙은 Unsupported. | [실행] |
+| `identifyFocus "i_1 ... i_k"` | sequence context relation의 규칙 (bridge로 패턴이 되는 규칙 포함) | 이 규칙에서 만든 `identifyFocus` 규칙에 source premise `i_1 < ... < i_k`번(1부터)을 조건으로 넣는다. `val^n`의 `n`처럼 focus 길이를 정하는 premise에 쓴다. 실행 premise, `otherwise`, 반복 premise, 없는 번호, `identifyFocus` 규칙이 안 생기는 규칙(예: relation에 `k_heatcool` sequence context가 없음)은 Unsupported. | [실행] |
 
 ## 5. 지원 범위: 거부되는 모양
 

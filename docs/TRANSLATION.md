@@ -128,7 +128,10 @@ and the interpreter (AL) does not check them either. The formal IL checks them, 
   remains: if an earlier clause's condition is stuck (neither true nor false), the IL keeps the call stuck
   (`Step_exp/MATCH-false` needs `false`), but `[owise]` applies. This is the same as the complement `_=/=_` of two stuck
   terms; the Wasm 1.0–3.0 output has no such clause (its only new `[owise]` follows unconditional clauses).
-  A negation already implied by the clause's own condition may be added (`$signed_`): it is redundant but not wrong.
+  A negation already implied by the clause's own condition may be added: it is redundant but not wrong.
+  `hint(maude_disjoint)` states that the clauses are pairwise exclusive, so no complement is added; it is used
+  where that is proved from the source, for example `$signed_` (`i < 2^(N-1)` against `2^(N-1) <= i`) and
+  `$inv_signed_`, and where a complement cannot be stated (`$vcvtop__`).
   An `ElsePr` clause is `[owise]` and must be the last clause (not checked).
 - The typecheck of a list alias (`resulttype = valtype*`, `expr = instr*`) is per element. A wrapped
   `seq(v)` is one alias value, and the direct equation applies only to one unwrapped element
@@ -402,7 +405,7 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `maude_subsort "T"` | Subsort relation between the marked source types. A wrong target or a cycle is rejected. |
 | `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. This condition is not checked (it holds for Wasm `byte`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
-| `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Translates a rule with execution premises by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
+| `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Optional. Without it, a rule with execution premises is a conditional rule whose rewrite conditions are the premises (below). With it, translates the rule by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
 | `identifyFocus "i_1 ... i_k"` (rule) | The `identifyFocus` rule made from this rule keeps its premises `i_1 < ... < i_k` (counted from 1 in the source rule), in source order, as conditions. Use it for enabling conditions: premises that decide whether the rule applies to the focus without computing its result, such as a premise that fixes the length of an input part (the `n` of `val^n`, `Step_read/block`: `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`) or one that tells rules with the same input pattern apart (`Step/call_ref-func` and `-hostfunc-res`: `-- if fi.CODE = FUNC x (LOCAL t)* (instr*)` / `_HOSTFUNC hf`). A premise that computes the step's effect (`$hostcall`) is left to the rule, so the focus does not compute it twice. Rejected: a rule that gives no `identifyFocus` rule, a missing or repeated position, an execution premise, `otherwise`, an iterated premise. |
 | `maude_kind` | Declares the result of a function with the partial arrow `~>`. A general function without this hint is declared with `->`. A function that contains a case premise check is also `~>` ([value construction and type constraints](#value-construction-and-type-constraints)). |
 | `maude_rule` | Translates a function that needs a rewrite premise to a request/rule. It keeps the source result and the possible branches. |
@@ -527,6 +530,24 @@ The internal state of a context is distinguished from the source state. Agreemen
 preservation proof for arbitrary LTL properties; the current limits are recorded in [limits of verification and model checking](#limits-of-verification-and-model-checking).
 
 ### k_heatcool scope
+
+**Without the hint.** A rule with execution premises is translated directly: a conditional rule whose rewrite
+conditions are the execution premises and whose other conditions are the remaining premises. For
+`Step/ctxt-instrs`:
+
+```maude
+crl Step(Z ; (VAL* (INSTR* INSTR_1*))) => Z' ; (VAL* (INSTR'* INSTR_1*))
+  if _or_(VAL* =/= nil, INSTR_1* =/= nil) /\ Step(Z ; INSTR*) => Z' ; INSTR'* .
+```
+
+Condition order: conditions follow the source premises, except that an equational condition whose variables are
+already bound is placed before a rewrite condition (`maude_il.ml:schedule_rule_conditions`). The conjunction is
+the same, but the order decides termination: with the source order, the split `VAL* = INSTR_1* = nil` makes the
+rewrite condition `Step(Z ; INSTR*)` search the same term again, which does not terminate (a minimal Maude
+module with this rule overflows the stack on `search step(c) =>1 Y:L`; with the guard first it ends with no
+solution). `identifyFocus` hints are rejected on a relation without a `k_heatcool` sequence context.
+
+**With the hint.**
 
 `hint(k_heatcool)` translates a rule with execution premises by heating and cooling, following split/plug
 (K book §5.4.5): splitting is a rule, since a term may split in several ways, and plugging is an equation.

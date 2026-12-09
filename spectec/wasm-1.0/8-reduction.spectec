@@ -149,6 +149,7 @@ rule Step_pure/return-label:
 rule Step_pure/trap-vals:
   val* TRAP admininstr*  ~>  TRAP
   -- if val* =/= eps \/ admininstr* =/= eps
+  hint(identifyFocus "1")
 
 rule Step_pure/trap-label:
   (LABEL_ n `{instr'*} TRAP)  ~>  TRAP

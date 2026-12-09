@@ -5162,15 +5162,13 @@ mod SPEC2MAUDE-GENERATED is
     if I < (2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) .
 
   ceq signed-(N-2, I) = _-_(I : nat <:> int, (2 ^ N-2) : nat <:> int)
-    if _and_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) <= I, I < (2 ^ N-2))
-      /\ (I < (2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat))) =/= true .
+    if _and_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) <= I, I < (2 ^ N-2)) .
 
   ceq inv-signed-(N-2, I-2) = I-2 : int <:> nat
     if _and_(0 <= I-2, I-2 < ((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int)) .
 
   ceq inv-signed-(N-2, I-2) = (I-2 + ((2 ^ N-2) : nat <:> int)) : int <:> nat
-    if _and_(-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= I-2, I-2 < 0)
-      /\ _and_(0 <= I-2, I-2 < ((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int)) =/= true .
+    if _and_(-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= I-2, I-2 < 0) .
 
   ceq spectec-sx(VALTYPE) = nil
     if typecheck(VALTYPE, valtype) .
@@ -7709,9 +7707,11 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [context-focus-handler-vals] : identifyFocusContext(Z ; (VAL*-1 ((HANDLER- N-3 { CATCH* } VAL*) INSTR_1*))) = true .
 
-  rl [focus-trap-instrs] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (INSTR* INSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | INSTR_1* } .
+  crl [focus-trap-instrs] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (INSTR* INSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | INSTR_1* }
+    if _or_(VAL* =/= nil, INSTR* =/= nil) .
 
-  eq [context-focus-trap-instrs] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (INSTR* INSTR_1*))))) = true .
+  ceq [context-focus-trap-instrs] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (INSTR* INSTR_1*))))) = true
+    if _or_(VAL* =/= nil, INSTR* =/= nil) .
 
   rl [focus-trap-label] : identifyFocus(Z ; (VAL* ((LABEL- N-3 { INSTR'* } TRAP) INSTR_1*))) => { VAL* | (Z ; (LABEL- N-3 { INSTR'* } TRAP)) | INSTR_1* } .
 
@@ -7965,9 +7965,11 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [context-focus-throw-ref-null] : identifyFocusContext(Z ; (VAL* ((REF.NULL-ADDR) (THROW-REF INSTR_1*)))) = true .
 
-  rl [focus-throw-ref-instrs] : identifyFocus(Z ; (VAL*-1 (VAL* (REF.EXN-ADDR(A) (THROW-REF (INSTR* INSTR_1*)))))) => { VAL*-1 | (Z ; (VAL* (REF.EXN-ADDR(A) (THROW-REF INSTR*)))) | INSTR_1* } .
+  crl [focus-throw-ref-instrs] : identifyFocus(Z ; (VAL*-1 (VAL* (REF.EXN-ADDR(A) (THROW-REF (INSTR* INSTR_1*)))))) => { VAL*-1 | (Z ; (VAL* (REF.EXN-ADDR(A) (THROW-REF INSTR*)))) | INSTR_1* }
+    if _or_(VAL* =/= nil, INSTR* =/= nil) .
 
-  eq [context-focus-throw-ref-instrs] : identifyFocusContext(Z ; (VAL*-1 (VAL* (REF.EXN-ADDR(A) (THROW-REF (INSTR* INSTR_1*)))))) = true .
+  ceq [context-focus-throw-ref-instrs] : identifyFocusContext(Z ; (VAL*-1 (VAL* (REF.EXN-ADDR(A) (THROW-REF (INSTR* INSTR_1*)))))) = true
+    if _or_(VAL* =/= nil, INSTR* =/= nil) .
 
   rl [focus-throw-ref-label] : identifyFocus(Z ; (VAL* ((LABEL- N-3 { INSTR'* } (REF.EXN-ADDR(A) THROW-REF)) INSTR_1*))) => { VAL* | (Z ; (LABEL- N-3 { INSTR'* } (REF.EXN-ADDR(A) THROW-REF))) | INSTR_1* } .
 
@@ -8469,7 +8471,8 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [focus-pure-handler-vals] : identifyFocusPure(HANDLER- N-3 { CATCH* } VAL*) = true .
 
-  eq [focus-pure-trap-instrs] : identifyFocusPure(VAL* (TRAP INSTR*)) = true .
+  ceq [focus-pure-trap-instrs] : identifyFocusPure(VAL* (TRAP INSTR*)) = true
+    if _or_(VAL* =/= nil, INSTR* =/= nil) .
 
   eq [focus-pure-trap-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } TRAP) = true .
 
@@ -8602,7 +8605,8 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [focus-read-throw-ref-null] : identifyFocusRead(Z ; ((REF.NULL-ADDR) THROW-REF)) = true .
 
-  eq [focus-read-throw-ref-instrs] : identifyFocusRead(Z ; (VAL* (REF.EXN-ADDR(A) (THROW-REF INSTR*)))) = true .
+  ceq [focus-read-throw-ref-instrs] : identifyFocusRead(Z ; (VAL* (REF.EXN-ADDR(A) (THROW-REF INSTR*)))) = true
+    if _or_(VAL* =/= nil, INSTR* =/= nil) .
 
   eq [focus-read-throw-ref-label] : identifyFocusRead(Z ; (LABEL- N-3 { INSTR'* } (REF.EXN-ADDR(A) THROW-REF))) = true .
 

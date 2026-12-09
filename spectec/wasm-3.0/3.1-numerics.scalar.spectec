@@ -49,11 +49,11 @@ def $inv_cbytes_ hint(builtin)
 
 ;; Signed numbers
 
-def $signed_(N, nat) : int hint(inverse $inv_signed_) hint(maude_kind)
+def $signed_(N, nat) : int hint(inverse $inv_signed_) hint(maude_kind) hint(maude_disjoint)
 def $signed_(N, i) = i           -- if $(i < 2^(N-1))
 def $signed_(N, i) = $(i - 2^N)  -- if $(2^(N-1) <= i < 2^N)
 
-def $inv_signed_(N, int) : nat    hint(show $signed_(%)^(-1)#((%))) hint(maude_kind)
+def $inv_signed_(N, int) : nat    hint(show $signed_(%)^(-1)#((%))) hint(maude_kind) hint(maude_disjoint)
 def $inv_signed_(N, i) = i          -- if $(0 <= i < 2^(N-1))
 def $inv_signed_(N, i) = $(i + 2^N) -- if $(-2^(N-1) <= i < 0)
 

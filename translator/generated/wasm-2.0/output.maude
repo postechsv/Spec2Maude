@@ -2800,15 +2800,13 @@ mod SPEC2MAUDE-GENERATED is
     if I < (2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) .
 
   ceq signed-(N-2, I) = _-_(I : nat <:> int, (2 ^ N-2) : nat <:> int)
-    if _and_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) <= I, I < (2 ^ N-2))
-      /\ (I < (2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat))) =/= true .
+    if _and_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) <= I, I < (2 ^ N-2)) .
 
   ceq inv-signed-(N-2, I-2) = I-2 : int <:> nat
     if _and_(0 <= I-2, I-2 < ((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int)) .
 
   ceq inv-signed-(N-2, I-2) = (I-2 + ((2 ^ N-2) : nat <:> int)) : int <:> nat
-    if _and_(-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= I-2, I-2 < 0)
-      /\ _and_(0 <= I-2, I-2 < ((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int)) =/= true .
+    if _and_(-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= I-2, I-2 < 0) .
 
   ceq sat-u-(N-2, I-2) = 0
     if I-2 < 0 .
@@ -4657,9 +4655,11 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [context-focus-return-label] : identifyFocusContext(Z ; (VAL*-1 ((LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) ADMININSTR_1*))) = true .
 
-  rl [focus-trap-vals] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP ADMININSTR*))) | ADMININSTR_1* } .
+  crl [focus-trap-vals] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) => { VAL*-1 | (Z ; (VAL* (TRAP ADMININSTR*))) | ADMININSTR_1* }
+    if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
-  eq [context-focus-trap-vals] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) = true .
+  ceq [context-focus-trap-vals] : identifyFocusContext(Z ; (VAL*-1 (VAL* (TRAP (ADMININSTR* ADMININSTR_1*))))) = true
+    if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
   rl [focus-trap-label] : identifyFocus(Z ; (VAL* ((LABEL- N-3 { INSTR'* } TRAP) ADMININSTR_1*))) => { VAL* | (Z ; (LABEL- N-3 { INSTR'* } TRAP)) | ADMININSTR_1* } .
 
@@ -5031,7 +5031,8 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [focus-pure-return-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) = true .
 
-  eq [focus-pure-trap-vals] : identifyFocusPure(VAL* (TRAP ADMININSTR*)) = true .
+  ceq [focus-pure-trap-vals] : identifyFocusPure(VAL* (TRAP ADMININSTR*)) = true
+    if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
   eq [focus-pure-trap-label] : identifyFocusPure(LABEL- N-3 { INSTR'* } TRAP) = true .
 
