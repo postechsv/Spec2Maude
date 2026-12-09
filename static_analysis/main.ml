@@ -1,4 +1,4 @@
-(* The hint analysis tool (docs/STATIC_ANALYSIS_PLAN.md).
+(* The hint analysis tool (static_analysis/docs/STATIC_ANALYSIS_PLAN.md).
 
    main list [--all] SPECTEC...
      One line per hint the analysis infers (every hint with --all): kind,
@@ -7,6 +7,9 @@
      Copy the SpecTec files to DIR with the hints of LIST (lines as list prints
      them): field hints inserted after the field's type, the others as
      standalone declarations in DIR/zz-static-analysis-hints.spectec.
+   main infer SPECTEC...
+     The hints the analysis infers, as list prints them plus a reason
+     column; diagnostics on stderr. So far: maude_rule (P1).
    main compare EXPECTED ACTUAL
      Compare two lists by kind, target, hint, and argument. *)
 
@@ -19,6 +22,7 @@ let die message =
 let usage =
   "usage: main list [--all] SPECTEC...\n\
   \       main annotate --add LIST -o DIR SPECTEC...\n\
+  \       main infer SPECTEC...\n\
   \       main compare EXPECTED ACTUAL"
 
 let load_script files =
@@ -29,6 +33,11 @@ let list all files =
   |> Hint_table.collect
   |> List.filter (fun (entry : Hint_table.entry) -> all || Hint_table.inferred entry.hint)
   |> List.iter (fun entry -> print_endline (Hint_table.to_line entry))
+
+let infer files =
+  let hints, diagnostics = Maude_rule.infer (load_script files) in
+  List.iter (fun (entry, reason) -> print_endline (Hint_table.to_line entry ^ "\t" ^ reason)) hints;
+  List.iter (fun message -> prerr_endline ("[static_analysis] " ^ message)) diagnostics
 
 let read_lines file =
   In_channel.with_open_bin file In_channel.input_lines
@@ -134,6 +143,7 @@ let () =
     | "list" :: (_ :: _ as files) -> list false files
     | "annotate" :: "--add" :: list_file :: "-o" :: dir :: (_ :: _ as files) ->
         annotate list_file dir files
+    | "infer" :: (_ :: _ as files) -> infer files
     | ["compare"; expected; actual] -> compare_lists expected actual
     | _ -> die usage
   with

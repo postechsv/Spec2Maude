@@ -34,7 +34,7 @@ QuickChick(PLDI'22)도 이런 존재 변수는 열거(enumeration)로만 다루�
 | hint | 분석 | 방향 | 근거 |
 |---|---|---|---|
 | `maude_kind` | determinism의 "실패할 수 있음": 입력 deconstruction이 여러 생성자 타입이면 실패 가능, 덮지 못한 case, 실패 가능한 premise, 실패 가능한 함수 호출. 상호 재귀는 최소 고정점 | may | Mercury ref. "Determinism checking and inference"; SPA §4.4, §5.3 |
-| `maude_rule` | determinism의 "결과 >1"(`MemE` 선택, sequence 분할) + call graph에서 실행 relation 도달. 최소 고정점 | may | Mercury 같은 절; SPA §5.3 worklist |
+| `maude_rule` | call graph에서 실행 relation 도달, 또는 rewrite로만 결과가 나오는 함수(`maude_rule`, membership choice) 호출. 최소 고정점 (`STATIC_ANALYSIS_P1.md`) | may | SPA §4.4, §5.3 worklist |
 | `maude_disjoint` | switch 탐지: clause들이 같은 입력을 서로 다른 생성자로 검사하면 많아야 하나만 맞음. 확장: 같은 식을 서로 다른 생성자 값과 비교하는 guard, 호출한 함수의 생성자별 결과 표 | must | Mercury "switch"; 확장 부분은 문헌 근거 없음, 별도 증명 필요 |
 | `maude_compute` / `maude_check` | mode 분석: 인자를 in/out으로 나누고, premise를 순서대로 보며 각 premise가 이미 아는 변수만으로 실행 가능한지(필요하면 재정렬) 확인. compute는 그 mode에서 결과가 많아야 하나(determinism)일 때 | must | Mercury "Modes"; QuickChick §4 (`out_set`, compatible); Berghofer et al. TPHOLs'09 §4.1 |
 | `maude_subsume` | mode 분석 중, 출력이 여러 개가 되는 원인인 `R(x,t) ⇐ R(x,t'), S(t',t)` 모양 규칙을 찾음 | 구조 패턴 | 문헌 근거 없음 |
@@ -77,7 +77,7 @@ Berghofer, Bulwahn, Haftmann(TPHOLs 2009) §4.1, §4.3, §5.2, §6에서 확인�
 | 한계 | 이 프로젝트에서 나타나는 곳 | 처리 |
 |---|---|---|
 | mode 일관성(§4.1)은 premise를 재정렬해서 찾는다 | 번역기는 source premise 순서를 지킨다(AGENTS.md) | 분석기는 source 순서로만 판정한다. 재정렬해야만 되는 경우는 재정렬하지 않고 진단으로 보고한다 |
-| pattern matching이 되려면 결론의 입력 인자가 생성자와 변수로만 되어 있어야 한다(§4.3). 생성자가 아닌 식(`v @ w`)은 분해를 열거하는 premise로 바꾼다(§5.2) | SpecTec 결론의 sequence 연결(`val* instr* instr_1*`) | Maude 결합 매칭이 분해를 열거한다. 분해가 여럿이면 결과가 여럿이므로 `maude_rule` 판정의 "결과 >1"에 넣는다 |
+| pattern matching이 되려면 결론의 입력 인자가 생성자와 변수로만 되어 있어야 한다(§4.3). 생성자가 아닌 식(`v @ w`)은 분해를 열거하는 premise로 바꾼다(§5.2) | SpecTec 결론의 sequence 연결(`val* instr* instr_1*`) | Maude 결합 매칭이 분해를 열거한다. 분해가 여럿이면 결과가 여럿이다. 이것은 `maude_rule` 사유가 아니다(번역기 계약, `STATIC_ANALYSIS_P1.md` §1) |
 | 각 mode는 결과 집합(enumeration)을 돌려준다. 결과가 많아야 하나인지는 따지지 않는다(§4.2–4.3) | `maude_compute`는 결과가 많아야 하나여야 한다 | determinism 판정은 Mercury 규칙으로 따로 한다 |
 | mode 추론이 성공해도 종료는 보장되지 않는다(§6) | 이행 규칙의 중간 항을 출력 mode로 열거하면 후보가 무한하다 | 이런 자리는 hint를 달지 않고 진단만 한다. 사용자 `maude_trans`/`maude_assume` 자리 |
 
@@ -96,7 +96,7 @@ Berghofer, Bulwahn, Haftmann(TPHOLs 2009) §4.1, §4.3, §5.2, §6에서 확인�
 ### P1. 고정점 틀 + `maude_rule` — high
 1. call graph(함수 → 함수/relation 호출)를 IL에서 만든다.
 2. lattice와 worklist 고정점(SPA §4.4, §5.3)을 분석 하나에 맞는 크기로 구현한다. 범용 프레임워크는 만들지 않는다.
-3. `maude_rule`: "결과가 여러 개일 수 있음 ∨ 실행 relation 도달"의 최소 고정점.
+3. `maude_rule`: "실행 relation 도달 ∨ rewrite 함수 호출"의 최소 고정점(`STATIC_ANALYSIS_P1.md`).
 - 완료 조건: 1.0/2.0/3.0 정답지와 대조, 불일치마다 IL 사례와 이유.
 
 ### P2. determinism: `maude_kind`, `maude_disjoint` — high (`maude_disjoint` 확장은 xhigh)

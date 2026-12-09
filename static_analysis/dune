@@ -3,8 +3,8 @@
 
 (library
  (name static_analysis)
- (modules hint_table)
- (libraries il el util xl))
+ (modules hint_table maude_rule)
+ (libraries il el util xl frontend))
 
 (executable
  (name main)

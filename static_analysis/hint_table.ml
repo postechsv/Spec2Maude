@@ -19,7 +19,7 @@ type place =
 
 type entry = {place : place; hint : hint}
 
-(* The hints the analysis infers (docs/STATIC_ANALYSIS_PLAN.md §1). *)
+(* The hints the analysis infers (static_analysis/docs/STATIC_ANALYSIS_PLAN.md §1). *)
 let inferred_names =
   [ "maude_kind"; "maude_rule"; "maude_disjoint"; "maude_compute"
   ; "maude_check"; "maude_subsume"; "identifyFocus"; "maude_sort"
