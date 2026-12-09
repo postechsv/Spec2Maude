@@ -9,7 +9,8 @@
      standalone declarations in DIR/zz-static-analysis-hints.spectec.
    main infer SPECTEC...
      The hints the analysis infers, as list prints them plus a reason
-     column; diagnostics on stderr. So far: maude_rule (P1).
+     column; diagnostics on stderr. So far: maude_rule (P1), maude_kind and
+     maude_disjoint (P2).
    main compare EXPECTED ACTUAL
      Compare two lists by kind, target, hint, and argument. *)
 
@@ -35,7 +36,9 @@ let list all files =
   |> List.iter (fun entry -> print_endline (Hint_table.to_line entry))
 
 let infer files =
-  let hints, diagnostics = Maude_rule.infer (load_script files) in
+  let script = load_script files in
+  let results = [Maude_rule.infer script; Maude_kind.infer script; Maude_disjoint.infer script] in
+  let hints = List.concat_map fst results and diagnostics = List.concat_map snd results in
   List.iter (fun (entry, reason) -> print_endline (Hint_table.to_line entry ^ "\t" ^ reason)) hints;
   List.iter (fun message -> prerr_endline ("[static_analysis] " ^ message)) diagnostics
 

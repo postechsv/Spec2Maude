@@ -3,7 +3,7 @@
 
 (library
  (name static_analysis)
- (modules hint_table maude_rule)
+ (modules hint_table maude_rule maude_kind maude_disjoint)
  (libraries il el util xl frontend))
 
 (executable
