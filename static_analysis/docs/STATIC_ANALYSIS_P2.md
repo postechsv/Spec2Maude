@@ -117,7 +117,12 @@ Maude에서 `~>` 연산자가 늘어난다. 늘어난 만큼 테스트가 그대
 - 방향: `maude_kind`는 빠뜨리면 안 되고 더 붙는 것은 괜찮다. 빠지면 `->` 선언의 멈춘 호출이 결과 sort의 값이 되어
   실행이 틀린다(실측: "증명된 것만" 붙인 실험에서 `$growtable`이 빠져 3.0 `table_grow`가 WRONG_RESULT). 더 붙으면 `~>`가
   될 뿐 계산은 같다. "결과가 있는가"는 일반적으로 결정 불가능하므로 정확히 맞게 붙일 수는 없고, 불필요한 것을 줄이는
-  규칙을 더해 간다.
+  규칙을 더해 간다. 줄이는 규칙은 "그 입력에 결과가 있다"를 증명할 때만 hint를 뺀다.
+- 유효한 입력(첫 정밀화 규칙): 매개변수 타입이 다른 매개변수에 대한 type family(`testop_(numtype)`)이면, 그 값은
+  매개변수가 맞는 instance의 case 중 하나다. 그래서 유효한 입력은 instance마다 만든 벡터(instance 인자 패턴 + 그
+  instance의 case) 중 하나에 맞고, coverage는 이 벡터마다 Maranget usefulness로 본다. 예: `$testop_(F32, ..)`는
+  `testop_(F32)` instance가 없어 유효한 입력이 아니다. 벡터는 실제보다 넓게 잡고(모르는 패턴은 wildcard, case
+  premise 무시), 매개변수 자신의 타입에 없는 생성자는 뺀다(`$const`의 `lit_(packtype)`).
 - rewrite 함수(`maude_rule`, membership choice)에는 달지 않는다: request sort로 선언되어 멈춘 호출이 결과 sort의 값이
   아니다. 이들을 부르는 식은 실패할 수 있다.
 - def 파라미터가 있는 함수에는 달지 않고 진단으로 보고한다. 번역기가 그런 함수의 `maude_kind`를 받지 않는다

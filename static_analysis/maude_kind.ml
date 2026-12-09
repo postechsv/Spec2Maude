@@ -68,6 +68,21 @@ let shapes defs =
     defs;
   table
 
+(* The instances of each parameterized type: argument patterns and the
+   defined type. *)
+let families defs =
+  let table = Hashtbl.create 64 in
+  List.iter
+    (fun def ->
+      match def.it with
+      | TypD (id, _ :: _, insts) ->
+          let insts = List.map (fun inst -> match inst.it with InstD (_, args, dt) -> args, dt) insts in
+          let known = Option.value (Hashtbl.find_opt table id.it) ~default:[] in
+          Hashtbl.replace table id.it (known @ insts)
+      | TypD _ | RelD _ | DecD _ | GramD _ | HintD _ | RecD _ -> ())
+    defs;
+  table
+
 (* The shape of a named type, through aliases. *)
 let rec resolve shapes depth (typ : typ) =
   match typ.it with
@@ -233,41 +248,148 @@ let rec split n xs = if n = 0 then [], xs else match xs with
   | x :: rest -> let front, back = split (n - 1) rest in x :: front, back
   | [] -> [], []
 
-(* An input of [width] columns that no row matches, if any. *)
-let rec missing width rows =
-  if width = 0 then if rows = [] then Some [] else None
-  else
-    let constructors =
-      List.filter_map (function Con (name, siblings, _) :: _ -> Some (name, siblings) | _ -> None) rows
-    in
-    let complete =
+(* Maranget's usefulness: an input matching the vector [q] that no row
+   matches, if any. *)
+let rec useful rows q =
+  match q with
+  | [] -> if rows = [] then Some [] else None
+  | Con (name, _, args) :: rest ->
+      let arity = List.length args in
+      Option.map
+        (fun witness -> let args, rest = split arity witness in Con (name, None, args) :: rest)
+        (useful (specialize name arity rows) (args @ rest))
+  | Wild :: rest ->
+      let constructors =
+        List.filter_map (function Con (name, siblings, _) :: _ -> Some (name, siblings) | _ -> None) rows
+      in
       match constructors with
       | (_, Some cases) :: _ when List.for_all (fun (name, _) -> List.mem_assoc name constructors) cases ->
-          Some cases
-      | _ -> None
-    in
-    match complete with
-    | Some cases ->
-        List.find_map
-          (fun (name, arity) ->
-            Option.map
-              (fun witness -> let args, rest = split arity witness in Con (name, None, args) :: rest)
-              (missing (arity + width - 1) (specialize name arity rows)))
-          cases
-    | None ->
-        let absent =
-          match constructors with
-          | (_, Some cases) :: _ ->
-              List.find_map
-                (fun (name, arity) ->
-                  if List.mem_assoc name constructors then None
-                  else Some (Con (name, None, List.init arity (fun _ -> Wild))))
-                cases
-          | _ -> None
+          List.find_map
+            (fun (name, arity) -> useful rows (Con (name, None, List.init arity (fun _ -> Wild)) :: rest))
+            cases
+      | _ ->
+          let absent =
+            match constructors with
+            | (_, Some cases) :: _ ->
+                List.find_map
+                  (fun (name, arity) ->
+                    if List.mem_assoc name constructors then None
+                    else Some (Con (name, None, List.init arity (fun _ -> Wild))))
+                  cases
+            | _ -> None
+          in
+          Option.map
+            (fun witness -> Option.value absent ~default:Wild :: witness)
+            (useful (default rows) rest)
+
+(* Valid inputs (static_analysis/docs/STATIC_ANALYSIS_P2.md §2). A value of
+   a parameter typed by a type family applied to other parameters belongs
+   to the instance that those parameters match: its constructor is one of
+   that instance's cases, and the other parameters match the instance's
+   argument patterns. So every valid input matches one of the vectors
+   below. The patterns here may match more than the source (unknown is a
+   wildcard); an instance with no case has no value. *)
+let rec region_patterns shapes (exp : exp) =
+  let pats = region_patterns shapes in
+  match exp.it with
+  | SubE ({it = VarE _; _}, sub, super) ->
+      begin match own_cases shapes sub with
+      | Some cases ->
+          List.map
+            (fun (name, typ) -> Con (name, signature shapes super, List.init (case_arity typ) (fun _ -> Wild)))
+            cases
+      | None -> [Wild]
+      end
+  | SubE (inner, _, _) -> pats inner
+  | CaseE (mixop, arg, _) ->
+      let args = match arg.it with TupE exps -> exps | _ -> [arg] in
+      List.map (fun args -> Con (case_name mixop, None, args)) (product (List.map pats args))
+  | BoolE b -> [Con (string_of_bool b, None, [])]
+  | _ -> [Wild]
+
+let rec meet p1 p2 =
+  match p1, p2 with
+  | Wild, p | p, Wild -> Some p
+  | Con (a, siblings, args1), Con (b, _, args2) ->
+      if a <> b then None
+      else if List.length args1 <> List.length args2 then Some p1
+      else Option.map (fun args -> Con (a, siblings, args)) (meet_all args1 args2)
+
+and meet_all ps1 ps2 =
+  List.fold_right2
+    (fun p1 p2 acc -> Option.bind acc (fun ps -> Option.map (fun p -> p :: ps) (meet p1 p2)))
+    ps1 ps2 (Some [])
+
+let region shapes families (params : param list) =
+  let names = List.map (fun (p : param) -> match p.it with ExpP (x, _) -> Some x.it | _ -> None) params in
+  let column (exp : exp) =
+    let exp = match exp.it with SubE (inner, _, _) -> inner | _ -> exp in
+    match exp.it with
+    | VarE x -> List.find_index (( = ) (Some x.it)) names
+    | _ -> None
+  in
+  let width = List.length params in
+  (* A constructor outside the parameter's own type gives no value. *)
+  let own_type c (p : pat) =
+    match p, (List.nth params c).it with
+    | Con (name, _, _), ExpP (_, typ) ->
+        begin match signature shapes typ with
+        | Some cases -> List.mem_assoc name cases
+        | None -> true
+        end
+    | _ -> true
+  in
+  let restrict vectors i (param : param) =
+    match param.it with
+    | ExpP (_, {it = VarT (fam, args); _}) when Hashtbl.mem families fam.it ->
+        let columns =
+          List.map (fun (arg : arg) -> match arg.it with ExpA exp -> column exp | _ -> None) args
         in
-        Option.map
-          (fun witness -> Option.value absent ~default:Wild :: witness)
-          (missing (width - 1) (default rows))
+        if List.mem None columns || List.mem (Some i) columns then vectors
+        else
+          let instance (inst_args, (dt : deftyp)) =
+            let own = match dt.it with
+              | VariantT [] -> []
+              | VariantT cases ->
+                  List.map
+                    (fun (mixop, (typ, _, _), _) -> Con (case_name mixop, None, List.init (case_arity typ) (fun _ -> Wild)))
+                    cases
+              | AliasT _ | StructT _ -> [Wild]
+            in
+            if List.length inst_args <> List.length args then [List.init width (fun _ -> Wild)]
+            else
+              let alts =
+                List.map (fun (arg : arg) -> match arg.it with ExpA exp -> region_patterns shapes exp | _ -> [Wild]) inst_args
+              in
+              (* The argument patterns, placed at the columns of the
+                 parameters they constrain. *)
+              let place pats =
+                List.fold_left2
+                  (fun vector col q ->
+                    Option.bind vector (fun v ->
+                      let c = Option.get col in
+                      Option.bind (meet (List.nth v c) q) (fun p ->
+                        if own_type c p then Some (List.mapi (fun k old -> if k = c then p else old) v) else None)))
+                  (Some (List.init width (fun _ -> Wild))) columns pats
+              in
+              List.concat_map
+                (fun (own : pat) ->
+                  List.filter_map
+                    (fun pats -> Option.map (List.mapi (fun c p -> if c = i then own else p)) (place pats))
+                    (product alts))
+                own
+          in
+          let insts = Hashtbl.find families fam.it in
+          List.concat_map
+            (fun v -> List.filter_map (fun w -> meet_all v w) (List.concat_map instance insts))
+            vectors
+    | _ -> vectors
+  in
+  let rec go i vectors = function
+    | [] -> vectors
+    | p :: ps -> go (i + 1) (restrict vectors i p) ps
+  in
+  go 0 [List.init width (fun _ -> Wild)] params
 
 let rec string_of_pat = function
   | Wild -> "_"
@@ -286,6 +408,7 @@ type reason =
 
 type context =
   { shapes : (string, shape) Hashtbl.t
+  ; families : (string, (arg list * deftyp) list) Hashtbl.t
   ; may_fail : string -> string option  (* why a call to this definition may fail *)
   }
 
@@ -476,7 +599,7 @@ let eval ctx f =
             match clause.it with DefD (quants, args, _, _) -> head_rows ctx.shapes quants f.params args)
           safe
       in
-      match missing (List.length f.params) rows with
+      match List.find_map (useful rows) (region ctx.shapes ctx.families f.params) with
       | None -> None
       | Some witness -> Some (Uncovered (witness, List.length safe, first failing f.clauses))
 
@@ -505,9 +628,9 @@ let facts script =
             }
       | TypD _ | RelD _ | GramD _ | HintD _ | RecD _ -> None)
     defs,
-  shapes defs
+  (shapes defs, families defs)
 
-let solve (facts, shapes) =
+let solve (facts, (shapes, families)) =
   let table = Hashtbl.create 16 in
   let fact id = List.find_opt (fun f -> f.id = id) facts in
   let may_fail id =
@@ -517,7 +640,7 @@ let solve (facts, shapes) =
     | Some {rewrite = Some why; _} -> Some why
     | Some _ -> if Hashtbl.mem table id then Some "maude_kind" else None
   in
-  let ctx = {shapes; may_fail} in
+  let ctx = {shapes; families; may_fail} in
   let callers id = List.filter (fun f -> List.mem id f.calls) facts in
   let work = Queue.of_seq (List.to_seq facts) in
   while not (Queue.is_empty work) do
@@ -544,8 +667,8 @@ let string_of_reason = function
    and the translator takes no hint(maude_kind) on it (translator/def.ml,
    check_hints): such a definition is reported instead. *)
 let infer script =
-  let facts, shapes = facts script in
-  let table = solve (facts, shapes) in
+  let facts, types = facts script in
+  let table = solve (facts, types) in
   let hints =
     List.filter_map
       (fun f ->
