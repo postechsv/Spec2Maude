@@ -125,7 +125,7 @@ let runtime_terms name =
   let module_ = T.app "spectec-moduleinst" [z] in
   let address =
     T.app (name "findFunc")
-      [T.app "_._" [module_; variable "'EXPORTS"];
+      [T.app (name "exports") [T.app "_._" [module_; variable "'EXPORTS"]];
        variable (name "inputName")]
   in
   let invocation = invoke store address (variable "ARGS") |> render in
@@ -136,6 +136,20 @@ let runtime_terms name =
     initialized;
     finished;
     invocation }
+
+(* The exports of a module instance as a sequence: a hint(maude_map) EXPORTS
+   field is read in index order, as storedList in stored-fields.maude, which a
+   harness does not load. *)
+let exports_sequence name =
+  Printf.sprintf
+    "  eq %s(sized-map(MAP-SIZE, MAP)) = %s(sized-map(MAP-SIZE, MAP), 0) .\n\
+     \  eq %s(EXPORTS) = EXPORTS [owise] .\n\
+     \  ceq %s(sized-map(MAP-SIZE, MAP), MAP-INDEX) =\n\
+     \      map-read(sized-map(MAP-SIZE, MAP), MAP-INDEX) %s(sized-map(MAP-SIZE, MAP), s MAP-INDEX)\n\
+     \    if MAP-INDEX < MAP-SIZE .\n\
+     \  ceq %s(sized-map(MAP-SIZE, MAP), MAP-INDEX) = nil if MAP-INDEX >= MAP-SIZE .\n"
+    (name "exports") (name "exportsFrom") (name "exports")
+    (name "exportsFrom") (name "exportsFrom") (name "exportsFrom")
 
 let export_lookup name runtime =
   Printf.sprintf
@@ -185,13 +199,17 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "  op %s : -> SpectecTerminals .\n" (name "inputName");
   emit "  op %s : -> SpectecTerminal .\n" (name "emptyStore");
   emit "  op %s : SpectecTerminals SpectecTerminals ~> Nat .\n" (name "findFunc");
-  emit "  op %s : SpectecTerminals SpectecTerminals -> Bool .\n\n" (name "hasExport");
+  emit "  op %s : SpectecTerminals SpectecTerminals -> Bool .\n" (name "hasExport");
+  emit "  op %s : SpectecTerminals ~> SpectecTerminals .\n" (name "exports");
+  emit "  op %s : SpectecTerminal Nat ~> SpectecTerminals .\n\n" (name "exportsFrom");
   emit "  vars C C2 Z XA : SpectecTerminal .\n";
   emit "  vars NAME EXPORT-PREFIX EXPORTS : SpectecTerminals .\n";
-  emit "  vars ARGS RESULT : ValList .\n  var ADDR : Nat .\n\n";
+  emit "  vars ARGS RESULT : ValList .\n  vars ADDR MAP-SIZE MAP-INDEX : Nat .\n";
+  emit "  var MAP : TerminalMap .\n\n";
   emit "  eq %s = %s .\n" (name "inputModule") (term m);
   emit "  eq %s = %s .\n" (name "inputName") (render (Encode.name export));
   emit "  eq %s = %s .\n\n" (name "emptyStore") (render (empty_store ()));
+  emit "%s" (exports_sequence name);
   emit "%s\n" (export_lookup name runtime);
   (* One rewrite of init or exec is one source step: the condition
      Step(C) => C2 runs the heating, the inner rule, and the cooling of

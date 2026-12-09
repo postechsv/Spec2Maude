@@ -168,8 +168,8 @@ uses a temporary directory and does not modify the repository.
    built-in type representation), then declares separate convert, list, option,
    tuple, record, array, and map modules (they store the fields marked with
    `hint(maude_array)`, such as memory bytes, as a size and a prelude `ARRAY`,
-   and the fields marked with `hint(maude_map)`, such as the store's functions
-   and memories and table references, as a size and a prelude `MAP`; wasm2maude
+   and the fields marked with `hint(maude_map)`, such as the store's and module
+   instance's fields and table references, as a size and a prelude `MAP`; wasm2maude
    reads the same hints from `spectec/wasm-VERSION/` and builds its records to
    match, so run it from the repository root);
 3. generated semantics;

@@ -147,7 +147,9 @@ and the interpreter (AL) does not check them either. The formal IL checks them, 
   SpecTec source of the selected version with the translator's own reader (`Hintd.scan_stored`) and stores
   each value as the translator stores a source value into that field (`term.ml:translate_stored_value`):
   `map-of(L)`, `array-of(L)` or `sized-array(n, empty)` for `0^n`, and the sequence itself without a hint.
-  The WAST runtime reads record fields through `storedRead`/`storedSize`, which accept a map or a sequence.
+  The drivers read record fields through `storedRead`, `storedSize` and `storedList` (exports in index order) of
+  `wasm2maude/stored-fields.maude`, which accept a map or a sequence; a harness, which loads only the semantics,
+  defines the export sequence itself (`emit.ml:exports_sequence`).
   The source read must be the one the loaded semantics was generated from.
 - Unsupported branches remain for AST forms and hint combinations beyond the current input.
   Passing the Wasm specification translation and execution tests is not extended to translation support for arbitrary SpecTec specifications.
@@ -392,7 +394,7 @@ The encoding and order of each command are unchanged, and the SpecTec execution 
 output are not changed.
 
 WAST host memory (spectest `memory`) is built as `sized-array(size, empty)` because `BYTES` of `meminst` is a `maude_array`
-field (`wast_host_encode.ml`). The memory and
+field (`wast_host_encode.ml`, `stored.ml`). The memory and
 data instances of a module are built by the translated `allocmem`/`allocdata`.
 
 [language]: https://github.com/WebAssembly/spec/blob/b07507e80210a8640b7655355714b8e931a0b807/spectec/doc/Language.md
@@ -472,6 +474,22 @@ are separate checks. Source functions and rules are not deleted because they are
   (`$with_mem`), whole write (the tableinst value of `$with_tableinst`), list construction (`alloctable`), `r'* r^n` after a field pattern (`growtable`),
   and store `++` (`alloc*`), all of which are forms in the table above. The element types (`funcinst`, `ref`) have no default value, so
   MAP is used instead of ARRAY.
+- Which fields are stored (decision, 2026-12-09). Scope: the sequence fields of the record types reachable from the
+  configuration of the execution relation (state = store and frame: the store, the instances, `moduleinst`, `frame`).
+  The validation and syntax records (`context`, `free`) are not states and keep lists. In that scope, every field whose
+  source uses are all forms of the tables above is stored: as `maude_array` if its element is a number with 0
+  (`byte`), otherwise as `maude_map`. A definition that returns such a whole field (`def $globalinst((s; f)) = s.GLOBALS`)
+  is marked `maude_map` as a function. Each field was checked alone and all together by translating with the hint and
+  comparing the diagnostics.
+
+  | Version | `maude_map` fields | functions | kept as lists, with the use outside the tables |
+  | --- | --- | --- | --- |
+  | 1.0 | `store` FUNCS GLOBALS TABLES MEMS; `moduleinst` TYPES FUNCS GLOBALS TABLES MEMS EXPORTS; `tableinst.REFS`; `frame.LOCALS` | `$funcinst` `$globalinst` `$tableinst` `$meminst` `$funcaddr` | none |
+  | 2.0 | `store` FUNCS GLOBALS TABLES MEMS ELEMS DATAS; `moduleinst` TYPES FUNCS GLOBALS TABLES MEMS EXPORTS; `tableinst.REFS`; `eleminst.REFS`; `frame.LOCALS` | as 1.0, and `$eleminst` `$datainst` | `moduleinst` ELEMS DATAS (whole read in `$allocmodule`) |
+  | 3.0 | all ten `store` fields; `moduleinst` TAGS GLOBALS MEMS TABLES FUNCS DATAS ELEMS EXPORTS; `tableinst.REFS`; `structinst.FIELDS`; `arrayinst.FIELDS`; `frame.LOCALS` | none | `moduleinst.TYPES` (whole list to `$subst_all_valtype` in `$inst_valtype`), `eleminst.REFS` (slice `REFS[i : n]`), `exninst.FIELDS` (whole read in `throw_ref-handler-catch`) |
+
+  `context` fields together hit a translator limit: in 3.0 `Module_ok`, the premise `C' = {.., GLOBALS gt_I*, .., REFS x*}`
+  lists the other fields as `[]`, and a record pattern is supported only if every stored field in it binds a variable.
 
 ### Numeric builtins and profile
 

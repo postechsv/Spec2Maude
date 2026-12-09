@@ -833,15 +833,15 @@ mod SPEC2MAUDE-GENERATED is
 
   op bind-instantiate-2 : SpectecTerminal SpectecTerminals ~> SpectecTerminals-Iteration [frozen (1 2)] .
 
-  vars LIFT-ELEMENT VALUE-15 V VAL VAL_1 VAL_2 : val .
+  vars LIFT-ELEMENT VALUE-15 V VAL VAL_1 VAL_2 VAL-2-3 : val .
 
   var LIFT-ELEMENT-2 : instr .
 
   var LIFT-ELEMENT-3 : admininstr .
 
-  vars VALUE I J N-3 N-2 M-3 U32 VALUE-5 SZ LABELIDX TYPEIDX IN I_1 I_2 IN_1 IN_2 FA GA TA MA X-4 A C-3 INPUT-FIELD L L' K CASE-PART1 N_FUNC N_GLOBAL N_TABLE N_MEM N_F ITER-COUNT I_FUNC I_GLOBAL I_TABLE I_MEM X'-2 J-2-3 I_E-2 : Nat .
+  vars VALUE I J N-3 N-2 M-3 U32 VALUE-5 SZ LABELIDX TYPEIDX IN I_1 I_2 IN_1 IN_2 FA GA TA MA X-4 A C-3 INPUT-FIELD L L' K CASE-PART1 N_FUNC N_GLOBAL N_TABLE N_MEM N_F ITER-COUNT I_FUNC I_GLOBAL I_TABLE I_MEM X'-1-2 X'-2 X-1-2 J-2-3 I_E-1-2 : Nat .
 
-  vars N'* W* W'** W'* X* CHAR* VALUE-4 U32? MUT-2 VALTYPE* VALTYPE*-2 EXTERNTYPE* EXTERNTYPE*-2 BLOCKTYPE LABELIDX* VALUE2-2 SZ? INN? LOCAL* FUNCIDX* BYTE* NAME NAME-2 TYPE* IMPORT* FUNC* GLOBAL* TABLE* MEM* ELEM* DATA* START? EXPORT* XT* VALUE-8 VALUE-9 VALUE-10 VALUE-11 VALUE-12 XV* B* J? VALUE-16 VALUE-17 T? L* MEMBER-PREFIX MEMBER-SUFFIX T_1* T_2* CASE-PART2 T* EXTERNADDR'* FUNC'* FA'* GLOBALTYPE'* GA'* TABLETYPE'* TA'* MEMTYPE'* MA'* FA* GA* TA* MA* CASE-PART1-2 CASE-PART3-2 CASE-PART4 CASE-PART5 CASE-PART6 CASE-PART7 CASE-PART8 CASE-PART9 CASE-PART10 FT* EXPR_1* GLOBALTYPE* TABLETYPE* MEMTYPE* EXTERNADDR* FA_EX* GA_EX* TA_EX* MA_EX* XI* A'** A* I'* B'** FUNCTYPE* EXPR_G* EXPR_E* X** B** EXPR_D* X'? I_E* I_D* PROJECT-REST PROJECT-COLUMN-1 T*-REST PROJECT-COLUMN-2 EXPORT*-REST A*-REST X*-2 X**-REST X*-REST EXPR_G*-REST REST-2 EXPR_E*-REST : SpectecTerminals .
+  vars N'* W* W'** W'* X* CHAR* VALUE-4 U32? MUT-2 VALTYPE* VALTYPE*-2 EXTERNTYPE* EXTERNTYPE*-2 BLOCKTYPE LABELIDX* VALUE2-2 SZ? INN? LOCAL* FUNCIDX* BYTE* NAME NAME-2 TYPE* IMPORT* FUNC* GLOBAL* TABLE* MEM* ELEM* DATA* START? EXPORT* XT* VALUE-8 VALUE-9 VALUE-10 VALUE-11 VALUE-12 XV* B* J? VALUE-16 VALUE-17 T? L* MEMBER-PREFIX MEMBER-SUFFIX T_1* T_2* CASE-PART2 T* EXTERNADDR'* FUNC'* FA'* GLOBALTYPE'* GA'* TABLETYPE'* TA'* MEMTYPE'* MA'* FA* GA* TA* MA* CASE-PART1-2 CASE-PART3-2 CASE-PART4 CASE-PART5 CASE-PART6 CASE-PART7 CASE-PART8 CASE-PART9 CASE-PART10 FT* EXPR_1* GLOBALTYPE* TABLETYPE* MEMTYPE* EXTERNADDR* FA_EX* GA_EX* TA_EX* MA_EX* XI* A'** A* I'* B'** FUNCTYPE* EXPR_G* EXPR_E* X** B** EXPR_D* X'? I_E* I_D* PROJECT-REST PROJECT-COLUMN-1 T*-REST PROJECT-COLUMN-2 EXPORT*-REST A*-REST X*-2 X*-1 X*-1*-REST X-1*-REST EXPR_G-1*-REST REST-2 EXPR_E-1*-REST : SpectecTerminals .
 
   var X : SpectecType .
 
@@ -849,7 +849,7 @@ mod SPEC2MAUDE-GENERATED is
 
   vars I-2 VALUE-2 EXP EXP-1 J_1 J_2 : Int .
 
-  vars INSTR* INSTR*-2 VALUE-6 EXPR INSTR_1* INSTR_2* INSTR'* CASE-PART3 INSTR_0* EXPR_1-2 EXPR_G-2 EXPR_E-2 EXPR_D-2 : InstrList .
+  vars INSTR* INSTR*-2 VALUE-6 EXPR INSTR_1* INSTR_2* INSTR'* CASE-PART3 INSTR_0* EXPR_1-2 EXPR_G-2 EXPR_E-2 EXPR_D-2 EXPR_G-1-2 EXPR_E-1-2 : InstrList .
 
   vars VALUE-7 VAL* VAL'* VAL*-1 REST : ValList .
 
@@ -1699,7 +1699,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(VALUE-11, memaddr)
       /\ typecheck(VALUE-12, exportinst) .
 
-  eq recordConcat(LEFT, RIGHT, moduleinst) = { (((((field('TYPES, (LEFT . 'TYPES) (RIGHT . 'TYPES)) ; field('FUNCS, (LEFT . 'FUNCS) (RIGHT . 'FUNCS))) ; field('GLOBALS, (LEFT . 'GLOBALS) (RIGHT . 'GLOBALS))) ; field('TABLES, (LEFT . 'TABLES) (RIGHT . 'TABLES))) ; field('MEMS, (LEFT . 'MEMS) (RIGHT . 'MEMS))) ; field('EXPORTS, (LEFT . 'EXPORTS) (RIGHT . 'EXPORTS))) } .
+  eq recordConcat(LEFT, RIGHT, moduleinst) = { (((((field('TYPES, map-concat(LEFT . 'TYPES, RIGHT . 'TYPES)) ; field('FUNCS, map-concat(LEFT . 'FUNCS, RIGHT . 'FUNCS))) ; field('GLOBALS, map-concat(LEFT . 'GLOBALS, RIGHT . 'GLOBALS))) ; field('TABLES, map-concat(LEFT . 'TABLES, RIGHT . 'TABLES))) ; field('MEMS, map-concat(LEFT . 'MEMS, RIGHT . 'MEMS))) ; field('EXPORTS, map-concat(LEFT . 'EXPORTS, RIGHT . 'EXPORTS))) } .
 
   ceq typecheck({ ((field('TYPE, VALUE-3) ; field('MODULE, VALUE-13)) ; field('CODE, VALUE-14)) }, funcinst) = true
     if typecheck(VALUE-3, functype)
@@ -1724,12 +1724,12 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(VALUE-9, tableinst)
       /\ typecheck(VALUE-10, meminst) .
 
-  eq recordConcat(LEFT, RIGHT, store) = { (((field('FUNCS, map-concat(LEFT . 'FUNCS, RIGHT . 'FUNCS)) ; field('GLOBALS, (LEFT . 'GLOBALS) (RIGHT . 'GLOBALS))) ; field('TABLES, (LEFT . 'TABLES) (RIGHT . 'TABLES))) ; field('MEMS, map-concat(LEFT . 'MEMS, RIGHT . 'MEMS))) } .
+  eq recordConcat(LEFT, RIGHT, store) = { (((field('FUNCS, map-concat(LEFT . 'FUNCS, RIGHT . 'FUNCS)) ; field('GLOBALS, map-concat(LEFT . 'GLOBALS, RIGHT . 'GLOBALS))) ; field('TABLES, map-concat(LEFT . 'TABLES, RIGHT . 'TABLES))) ; field('MEMS, map-concat(LEFT . 'MEMS, RIGHT . 'MEMS))) } .
 
   ceq typecheck({ (field('LOCALS, VALUE-7) ; field('MODULE, VALUE-3)) }, frame) = true
     if typecheck(VALUE-3, moduleinst) .
 
-  eq recordConcat(LEFT, RIGHT, frame) = { (field('LOCALS, (LEFT . 'LOCALS) (RIGHT . 'LOCALS)) ; field('MODULE, recordConcat(LEFT . 'MODULE, RIGHT . 'MODULE, moduleinst))) } .
+  eq recordConcat(LEFT, RIGHT, frame) = { (field('LOCALS, map-concat(LEFT . 'LOCALS, RIGHT . 'LOCALS)) ; field('MODULE, recordConcat(LEFT . 'MODULE, RIGHT . 'MODULE, moduleinst))) } .
 
   ceq typecheck(STORE-2 ; FRAME, state) = true
     if typecheck(STORE-2, store)
@@ -1887,29 +1887,29 @@ mod SPEC2MAUDE-GENERATED is
 
   eq spectec-moduleinst(S-2 ; F) = F . 'MODULE .
 
-  eq spectec-type(S-2 ; F, X-4) = ((F . 'MODULE) . 'TYPES) [ X-4 ] .
+  eq spectec-type(S-2 ; F, X-4) = map-read((F . 'MODULE) . 'TYPES, X-4) .
 
-  eq spectec-func(S-2 ; F, X-4) = map-read(S-2 . 'FUNCS, #rat(((F . 'MODULE) . 'FUNCS) [ X-4 ])) .
+  eq spectec-func(S-2 ; F, X-4) = map-read(S-2 . 'FUNCS, #rat(map-read((F . 'MODULE) . 'FUNCS, X-4))) .
 
-  eq spectec-global(S-2 ; F, X-4) = (S-2 . 'GLOBALS) [ #rat(((F . 'MODULE) . 'GLOBALS) [ X-4 ]) ] .
+  eq spectec-global(S-2 ; F, X-4) = map-read(S-2 . 'GLOBALS, #rat(map-read((F . 'MODULE) . 'GLOBALS, X-4))) .
 
-  eq spectec-table(S-2 ; F, X-4) = (S-2 . 'TABLES) [ #rat(((F . 'MODULE) . 'TABLES) [ X-4 ]) ] .
+  eq spectec-table(S-2 ; F, X-4) = map-read(S-2 . 'TABLES, #rat(map-read((F . 'MODULE) . 'TABLES, X-4))) .
 
-  eq spectec-mem(S-2 ; F, X-4) = map-read(S-2 . 'MEMS, #rat(((F . 'MODULE) . 'MEMS) [ X-4 ])) .
+  eq spectec-mem(S-2 ; F, X-4) = map-read(S-2 . 'MEMS, #rat(map-read((F . 'MODULE) . 'MEMS, X-4))) .
 
-  eq spectec-local(S-2 ; F, X-4) = (F . 'LOCALS) [ X-4 ] .
+  eq spectec-local(S-2 ; F, X-4) = map-read(F . 'LOCALS, X-4) .
 
-  eq with-local(S-2 ; F, X-4, V) = S-2 ; (F [. 'LOCALS = ((F . 'LOCALS) [ X-4 = V ]) ]) .
+  eq with-local(S-2 ; F, X-4, V) = S-2 ; (F [. 'LOCALS = map-write(F . 'LOCALS, X-4, V) ]) .
 
-  eq with-global(S-2 ; F, X-4, V) = (S-2 [. 'GLOBALS = ((S-2 . 'GLOBALS) [ #rat(((F . 'MODULE) . 'GLOBALS) [ X-4 ]) = (((S-2 . 'GLOBALS) [ #rat(((F . 'MODULE) . 'GLOBALS) [ X-4 ]) ]) [. 'VALUE = V ]) ]) ]) ; F .
+  eq with-global(S-2 ; F, X-4, V) = (S-2 [. 'GLOBALS = map-write(S-2 . 'GLOBALS, #rat(map-read((F . 'MODULE) . 'GLOBALS, X-4)), map-read(S-2 . 'GLOBALS, #rat(map-read((F . 'MODULE) . 'GLOBALS, X-4))) [. 'VALUE = V ]) ]) ; F .
 
-  eq with-table(S-2 ; F, X-4, I, A) = (S-2 [. 'TABLES = ((S-2 . 'TABLES) [ #rat(((F . 'MODULE) . 'TABLES) [ X-4 ]) = (((S-2 . 'TABLES) [ #rat(((F . 'MODULE) . 'TABLES) [ X-4 ]) ]) [. 'REFS = map-write(((S-2 . 'TABLES) [ #rat(((F . 'MODULE) . 'TABLES) [ X-4 ]) ]) . 'REFS, I, seq((# A) ?)) ]) ]) ]) ; F .
+  eq with-table(S-2 ; F, X-4, I, A) = (S-2 [. 'TABLES = map-write(S-2 . 'TABLES, #rat(map-read((F . 'MODULE) . 'TABLES, X-4)), map-read(S-2 . 'TABLES, #rat(map-read((F . 'MODULE) . 'TABLES, X-4))) [. 'REFS = map-write(map-read(S-2 . 'TABLES, #rat(map-read((F . 'MODULE) . 'TABLES, X-4))) . 'REFS, I, seq((# A) ?)) ]) ]) ; F .
 
-  eq with-tableinst(S-2 ; F, X-4, TI) = (S-2 [. 'TABLES = ((S-2 . 'TABLES) [ #rat(((F . 'MODULE) . 'TABLES) [ X-4 ]) = TI ]) ]) ; F .
+  eq with-tableinst(S-2 ; F, X-4, TI) = (S-2 [. 'TABLES = map-write(S-2 . 'TABLES, #rat(map-read((F . 'MODULE) . 'TABLES, X-4)), TI) ]) ; F .
 
-  eq with-mem(S-2 ; F, X-4, I, J, B*) = (S-2 [. 'MEMS = map-write(S-2 . 'MEMS, #rat(((F . 'MODULE) . 'MEMS) [ X-4 ]), map-read(S-2 . 'MEMS, #rat(((F . 'MODULE) . 'MEMS) [ X-4 ])) [. 'BYTES = array-write(map-read(S-2 . 'MEMS, #rat(((F . 'MODULE) . 'MEMS) [ X-4 ])) . 'BYTES, I, J, B*) ]) ]) ; F .
+  eq with-mem(S-2 ; F, X-4, I, J, B*) = (S-2 [. 'MEMS = map-write(S-2 . 'MEMS, #rat(map-read((F . 'MODULE) . 'MEMS, X-4)), map-read(S-2 . 'MEMS, #rat(map-read((F . 'MODULE) . 'MEMS, X-4))) [. 'BYTES = array-write(map-read(S-2 . 'MEMS, #rat(map-read((F . 'MODULE) . 'MEMS, X-4))) . 'BYTES, I, J, B*) ]) ]) ; F .
 
-  eq with-meminst(S-2 ; F, X-4, MI) = (S-2 [. 'MEMS = map-write(S-2 . 'MEMS, #rat(((F . 'MODULE) . 'MEMS) [ X-4 ]), MI) ]) ; F .
+  eq with-meminst(S-2 ; F, X-4, MI) = (S-2 [. 'MEMS = map-write(S-2 . 'MEMS, #rat(map-read((F . 'MODULE) . 'MEMS, X-4)), MI) ]) ; F .
 
   ceq growmemory(MI, N-3) = MI'
     if { (field('TYPE, [ I .. J? ]) ; field('BYTES, B*)) } := MI
@@ -2041,7 +2041,7 @@ mod SPEC2MAUDE-GENERATED is
     if size(T?) <= 1 .
 
   crl Step-read(Z ; CALL(X-4)) => RESULT
-    if RESULT := CALL-ADDR(#rat(spectec-funcaddr(Z) [ X-4 ])) .
+    if RESULT := CALL-ADDR(#rat(map-read(spectec-funcaddr(Z), X-4))) .
 
   crl Step-read(Z ; (CONST(I32, # I) CALL-INDIRECT(X-4))) => CALL-ADDR(A)
     if (# A) ? := unseq(map-read(spectec-table(Z, 0) . 'REFS, I))
@@ -2059,7 +2059,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ X-4 := CASE-PART1
       /\ INSTR* := CASE-PART3
       /\ T* := unzip-LOCAL(CASE-PART2)
-      /\ F := { (field('LOCALS, VAL* map-default(T*)) ; field('MODULE, MM)) } .
+      /\ F := { (field('LOCALS, map-of(VAL* map-default(T*))) ; field('MODULE, MM)) } .
 
   crl Step-read(Z ; LOCAL.GET(X-4)) => RESULT
     if RESULT := spectec-local(Z, X-4) .
@@ -2469,7 +2469,7 @@ mod SPEC2MAUDE-GENERATED is
 
   ceq allocfunc(S-2, MODULEINST, FUNC-3) = tuple((S-2 [. 'FUNCS = map-append(S-2 . 'FUNCS, FI) ]) (# map-size(S-2 . 'FUNCS)))
     if spectec-FUNC(X-4, LOCAL*, EXPR) := FUNC-3
-      /\ FI := { (field('TYPE, (MODULEINST . 'TYPES) [ X-4 ]) ; (field('MODULE, MODULEINST) ; field('CODE, FUNC-3))) } .
+      /\ FI := { (field('TYPE, map-read(MODULEINST . 'TYPES, X-4)) ; (field('MODULE, MODULEINST) ; field('CODE, FUNC-3))) } .
 
   eq allocfuncs(S-2, MODULEINST, nil) = tuple(S-2 seq(nil)) .
 
@@ -2477,7 +2477,7 @@ mod SPEC2MAUDE-GENERATED is
     if tuple(S_1 (# FA)) := allocfunc(S-2, MODULEINST, FUNC-3)
       /\ tuple(S_2 seq(FA'*)) := allocfuncs(S_1, MODULEINST, FUNC'*) .
 
-  ceq allocglobal(S-2, GLOBALTYPE, VAL) = tuple((S-2 [. 'GLOBALS = ((S-2 . 'GLOBALS) GI) ]) (# size(S-2 . 'GLOBALS)))
+  ceq allocglobal(S-2, GLOBALTYPE, VAL) = tuple((S-2 [. 'GLOBALS = map-append(S-2 . 'GLOBALS, GI) ]) (# map-size(S-2 . 'GLOBALS)))
     if GI := { (field('TYPE, GLOBALTYPE) ; field('VALUE, VAL)) } .
 
   eq allocglobals(S-2, nil, nil) = tuple(S-2 seq(nil)) .
@@ -2486,7 +2486,7 @@ mod SPEC2MAUDE-GENERATED is
     if tuple(S_1 (# GA)) := allocglobal(S-2, GLOBALTYPE, VAL)
       /\ tuple(S_2 seq(GA'*)) := allocglobals(S_1, GLOBALTYPE'*, VAL'*) .
 
-  ceq alloctable(S-2, [ I .. J? ]) = tuple((S-2 [. 'TABLES = ((S-2 . 'TABLES) TI) ]) (# size(S-2 . 'TABLES)))
+  ceq alloctable(S-2, [ I .. J? ]) = tuple((S-2 [. 'TABLES = map-append(S-2 . 'TABLES, TI) ]) (# map-size(S-2 . 'TABLES)))
     if size(J?) <= 1
       /\ TI := { (field('TYPE, [ I .. J? ]) ; field('REFS, map-of(repeatSeq(I, seq(nil))))) } .
 
@@ -2540,7 +2540,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ TA* := map-allocmodule-3(S-2, N_TABLE, 0)
       /\ MA* := map-allocmodule-4(S-2, N_MEM, 0)
       /\ XI* := map-instexport(FA_EX*, FA*, GA_EX*, GA*, TA_EX*, TA*, MA_EX*, MA*, EXPORT*)
-      /\ MODULEINST := { (field('TYPES, FT*) ; (field('FUNCS, FA_EX* FA*) ; (field('GLOBALS, GA_EX* GA*) ; (field('TABLES, TA_EX* TA*) ; (field('MEMS, MA_EX* MA*) ; field('EXPORTS, XI*)))))) }
+      /\ MODULEINST := { (field('TYPES, map-of(FT*)) ; (field('FUNCS, map-of(FA_EX* FA*)) ; (field('GLOBALS, map-of(GA_EX* GA*)) ; (field('TABLES, map-of(TA_EX* TA*)) ; (field('MEMS, map-of(MA_EX* MA*)) ; field('EXPORTS, map-of(XI*))))))) }
       /\ tuple(S_1 seq(FA*)) := allocfuncs(S-2, MODULEINST, FUNC*)
       /\ tuple(S_2 seq(GA*)) := allocglobals(S_1, GLOBALTYPE*, VAL*)
       /\ tuple(S_3 seq(TA*)) := alloctables(S_2, TABLETYPE*)
@@ -2550,13 +2550,13 @@ mod SPEC2MAUDE-GENERATED is
 
   ceq initelem(S-2, MODULEINST, (# I) I'*, seq(A*) A'**) = S_2
     if typecheck(A'**, iterList(addr))
-      /\ S_1 := S-2 [. 'TABLES = ((S-2 . 'TABLES) [ #rat((MODULEINST . 'TABLES) [ 0 ]) = (((S-2 . 'TABLES) [ #rat((MODULEINST . 'TABLES) [ 0 ]) ]) [. 'REFS = map-write-range(((S-2 . 'TABLES) [ #rat((MODULEINST . 'TABLES) [ 0 ]) ]) . 'REFS, I, size(A*), map-initelem(A*)) ]) ]) ]
+      /\ S_1 := S-2 [. 'TABLES = map-write(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0)), map-read(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0))) [. 'REFS = map-write-range(map-read(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0))) . 'REFS, I, size(A*), map-initelem(A*)) ]) ]
       /\ S_2 := initelem(S_1, MODULEINST, I'*, A'**) .
 
   eq initdata(S-2, MODULEINST, nil, nil) = S-2 .
 
   ceq initdata(S-2, MODULEINST, (# I) I'*, seq(B*) B'**) = S_2
-    if S_1 := S-2 [. 'MEMS = map-write(S-2 . 'MEMS, #rat((MODULEINST . 'MEMS) [ 0 ]), map-read(S-2 . 'MEMS, #rat((MODULEINST . 'MEMS) [ 0 ])) [. 'BYTES = array-write(map-read(S-2 . 'MEMS, #rat((MODULEINST . 'MEMS) [ 0 ])) . 'BYTES, I, size(B*), B*) ]) ]
+    if S_1 := S-2 [. 'MEMS = map-write(S-2 . 'MEMS, #rat(map-read(MODULEINST . 'MEMS, 0)), map-read(S-2 . 'MEMS, #rat(map-read(MODULEINST . 'MEMS, 0))) [. 'BYTES = array-write(map-read(S-2 . 'MEMS, #rat(map-read(MODULEINST . 'MEMS, 0))) . 'BYTES, I, size(B*), B*) ]) ]
       /\ S_2 := initdata(S_1, MODULEINST, I'*, B'**) .
 
   crl instantiate(S-2, MODULE-2, EXTERNADDR*) => (S_3 ; F) ; admininstrLift(map-CALL(X'?))
@@ -2568,8 +2568,8 @@ mod SPEC2MAUDE-GENERATED is
       /\ tuple(seq(B**) seq(EXPR_D*)) := unzip-DATA(DATA*)
       /\ X'? := unzip-START(START?)
       /\ N_F := size(FUNC*)
-      /\ MODULEINST_INIT := { (field('TYPES, FUNCTYPE*) ; (field('FUNCS, funcs(EXTERNADDR*) map-allocmodule(S-2, N_F, 0)) ; (field('GLOBALS, globals(EXTERNADDR*)) ; (field('TABLES, nil) ; (field('MEMS, nil) ; field('EXPORTS, nil)))))) }
-      /\ F_INIT := { (field('LOCALS, nil) ; field('MODULE, MODULEINST_INIT)) }
+      /\ MODULEINST_INIT := { (field('TYPES, map-of(FUNCTYPE*)) ; (field('FUNCS, map-of(funcs(EXTERNADDR*) map-allocmodule(S-2, N_F, 0))) ; (field('GLOBALS, map-of(globals(EXTERNADDR*))) ; (field('TABLES, map-of(nil)) ; (field('MEMS, map-of(nil)) ; field('EXPORTS, map-of(nil))))))) }
+      /\ F_INIT := { (field('LOCALS, map-of(nil)) ; field('MODULE, MODULEINST_INIT)) }
       /\ Z := S-2 ; F_INIT
       /\ bind-instantiate(Z, EXPR_G*) => VAL*
       /\ bind-instantiate-2(Z, EXPR_E*) => I_E*
@@ -2577,11 +2577,11 @@ mod SPEC2MAUDE-GENERATED is
       /\ tuple(S_1 MODULEINST) := allocmodule(S-2, MODULE-2, EXTERNADDR*, VAL*)
       /\ S_2 := initelem(S_1, MODULEINST, I_E*, map-instantiate(MODULEINST, X**))
       /\ S_3 := initdata(S_2, MODULEINST, I_D*, B**)
-      /\ F := { (field('LOCALS, nil) ; field('MODULE, MODULEINST)) } .
+      /\ F := { (field('LOCALS, map-of(nil)) ; field('MODULE, MODULEINST)) } .
 
   ceq invoke(S-2, FA, VAL*) = (S-2 ; F) ; (VAL* CALL-ADDR(FA))
     if N-3 := size(VAL*)
-      /\ F := { (field('LOCALS, nil) ; field('MODULE, { (field('TYPES, nil) ; (field('FUNCS, nil) ; (field('GLOBALS, nil) ; (field('TABLES, nil) ; (field('MEMS, nil) ; field('EXPORTS, nil)))))) })) }
+      /\ F := { (field('LOCALS, map-of(nil)) ; field('MODULE, { (field('TYPES, map-of(nil)) ; (field('FUNCS, map-of(nil)) ; (field('GLOBALS, map-of(nil)) ; (field('TABLES, map-of(nil)) ; (field('MEMS, map-of(nil)) ; field('EXPORTS, map-of(nil))))))) })) }
       /\ T_1* -> T_2* := map-read(spectec-funcinst(S-2 ; F), FA) . 'TYPE
       /\ N-3 = size(T_1*) .
 
@@ -2620,11 +2620,11 @@ mod SPEC2MAUDE-GENERATED is
 
   eq map-allocmodule-2(S-2, 0, I_GLOBAL) = nil .
 
-  eq map-allocmodule-2(S-2, s(ITER-COUNT), I_GLOBAL) = (# (size(S-2 . 'GLOBALS) + I_GLOBAL)) map-allocmodule-2(S-2, ITER-COUNT, s(I_GLOBAL)) .
+  eq map-allocmodule-2(S-2, s(ITER-COUNT), I_GLOBAL) = (# (map-size(S-2 . 'GLOBALS) + I_GLOBAL)) map-allocmodule-2(S-2, ITER-COUNT, s(I_GLOBAL)) .
 
   eq map-allocmodule-3(S-2, 0, I_TABLE) = nil .
 
-  eq map-allocmodule-3(S-2, s(ITER-COUNT), I_TABLE) = (# (size(S-2 . 'TABLES) + I_TABLE)) map-allocmodule-3(S-2, ITER-COUNT, s(I_TABLE)) .
+  eq map-allocmodule-3(S-2, s(ITER-COUNT), I_TABLE) = (# (map-size(S-2 . 'TABLES) + I_TABLE)) map-allocmodule-3(S-2, ITER-COUNT, s(I_TABLE)) .
 
   eq map-allocmodule-4(S-2, 0, I_MEM) = nil .
 
@@ -2640,7 +2640,7 @@ mod SPEC2MAUDE-GENERATED is
 
   eq map-CALL(nil) = nil .
 
-  eq map-CALL((# X'-2) ?) = CALL(X'-2) ? .
+  eq map-CALL((# X'-1-2) ?) = CALL(X'-1-2) ? .
 
   eq unzip-instantiate(nil) = tuple(seq(nil) seq(nil)) .
 
@@ -2663,11 +2663,11 @@ mod SPEC2MAUDE-GENERATED is
 
   eq map-instantiate(MODULEINST, nil) = nil .
 
-  eq map-instantiate(MODULEINST, seq(X*-2) X**-REST) = seq(map-instantiate-2(MODULEINST, X*-2)) map-instantiate(MODULEINST, X**-REST) .
+  eq map-instantiate(MODULEINST, seq(X*-1) X*-1*-REST) = seq(map-instantiate-2(MODULEINST, X*-1)) map-instantiate(MODULEINST, X*-1*-REST) .
 
   eq map-instantiate-2(MODULEINST, nil) = nil .
 
-  eq map-instantiate-2(MODULEINST, (# X-4) X*-REST) = (# #rat((MODULEINST . 'FUNCS) [ X-4 ])) map-instantiate-2(MODULEINST, X*-REST) .
+  eq map-instantiate-2(MODULEINST, (# X-1-2) X-1*-REST) = (# #rat(map-read(MODULEINST . 'FUNCS, X-1-2))) map-instantiate-2(MODULEINST, X-1*-REST) .
 
   eq bind-exp(VALTYPE, nil) = nil .
 
@@ -2683,13 +2683,13 @@ mod SPEC2MAUDE-GENERATED is
 
   rl bind-instantiate(Z, nil) => nil .
 
-  crl bind-instantiate(Z, seq(EXPR_G-2) EXPR_G*-REST) => VAL REST
-    if Eval-expr(Z, EXPR_G-2) => tuple(Z seq(VAL))
-      /\ bind-instantiate(Z, EXPR_G*-REST) => REST .
+  crl bind-instantiate(Z, seq(EXPR_G-1-2) EXPR_G-1*-REST) => VAL-2-3 REST
+    if Eval-expr(Z, EXPR_G-1-2) => tuple(Z seq(VAL-2-3))
+      /\ bind-instantiate(Z, EXPR_G-1*-REST) => REST .
 
   rl bind-instantiate-2(Z, nil) => nil .
 
-  crl bind-instantiate-2(Z, seq(EXPR_E-2) EXPR_E*-REST) => (# I_E-2) REST-2
-    if Eval-expr(Z, EXPR_E-2) => tuple(Z seq(CONST(I32, # I_E-2)))
-      /\ bind-instantiate-2(Z, EXPR_E*-REST) => REST-2 .
+  crl bind-instantiate-2(Z, seq(EXPR_E-1-2) EXPR_E-1*-REST) => (# I_E-1-2) REST-2
+    if Eval-expr(Z, EXPR_E-1-2) => tuple(Z seq(CONST(I32, # I_E-1-2)))
+      /\ bind-instantiate-2(Z, EXPR_E-1*-REST) => REST-2 .
 endm

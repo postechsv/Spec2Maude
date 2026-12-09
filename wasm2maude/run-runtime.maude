@@ -1,10 +1,11 @@
 --- Fixed run rules; the generated module supplies the input data.
+load stored-fields.maude
 
 --- Invocation of an export of a fresh instance, shared with the modelcheck
 --- runtime (modelcheck-runtime.maude). The generated module supplies the
 --- empty store of its Wasm version and the input.
 mod WASM-INVOCATION is
-  protecting WASM-BUILTINS .
+  protecting WASM-STORED-FIELDS .
 
   op inputModule : -> SpectecTerminal .
   op inputName : -> SpectecTerminals .
@@ -32,7 +33,7 @@ mod WASM-INVOCATION is
   eq hasExport(EXPORTS, NAME) = false [owise] .
 
   eq invocation(Z) = invoke(spectec-store(Z),
-      findFunc((spectec-moduleinst(Z) . 'EXPORTS), inputName), inputArgs) .
+      findFunc(storedList(spectec-moduleinst(Z) . 'EXPORTS), inputName), inputArgs) .
   eq isConfig(Z ; IS) = true .
   eq isConfig(C) = false [owise] .
 endm

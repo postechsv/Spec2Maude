@@ -89,10 +89,10 @@ syntax fieldval hint(desc "field value") =
   | val | packval
 
 syntax structinst hint(desc "structure instance") hint(macro "%" "SI%") =
-  { TYPE deftype, FIELDS fieldval* }
+  { TYPE deftype, FIELDS fieldval* hint(maude_map) }
 
 syntax arrayinst hint(desc "array instance") hint(macro "%" "AI%") =
-  { TYPE deftype, FIELDS fieldval* }
+  { TYPE deftype, FIELDS fieldval* hint(maude_map) }
 
 syntax exninst hint(desc "exception instance") hint(macro "%" "EI%") =
   { TAG tagaddr, FIELDS val* }
@@ -100,32 +100,32 @@ syntax exninst hint(desc "exception instance") hint(macro "%" "EI%") =
 
 syntax moduleinst hint(desc "module instance") hint(macro "%" "MI%") =
   { TYPES deftype*,
-    TAGS tagaddr*,
-    GLOBALS globaladdr*,
-    MEMS memaddr*,
-    TABLES tableaddr*,
-    FUNCS funcaddr*,
-    DATAS dataaddr*,
-    ELEMS elemaddr*,
-    EXPORTS exportinst* }
+    TAGS tagaddr* hint(maude_map),
+    GLOBALS globaladdr* hint(maude_map),
+    MEMS memaddr* hint(maude_map),
+    TABLES tableaddr* hint(maude_map),
+    FUNCS funcaddr* hint(maude_map),
+    DATAS dataaddr* hint(maude_map),
+    ELEMS elemaddr* hint(maude_map),
+    EXPORTS exportinst* hint(maude_map) }
 
 
 ;; State
 
 syntax store hint(desc "store") hint(macro "%" "S%") =
-  { TAGS taginst*,
-    GLOBALS globalinst*,
+  { TAGS taginst* hint(maude_map),
+    GLOBALS globalinst* hint(maude_map),
     MEMS meminst* hint(maude_map),
-    TABLES tableinst*,
+    TABLES tableinst* hint(maude_map),
     FUNCS funcinst* hint(maude_map),
-    DATAS datainst*,
-    ELEMS eleminst*,
-    STRUCTS structinst*,
-    ARRAYS arrayinst*,
-    EXNS exninst* }
+    DATAS datainst* hint(maude_map),
+    ELEMS eleminst* hint(maude_map),
+    STRUCTS structinst* hint(maude_map),
+    ARRAYS arrayinst* hint(maude_map),
+    EXNS exninst* hint(maude_map) }
 
 syntax frame hint(desc "frame") hint(macro "%" "A%") =
-  { LOCALS (val?)*, MODULE moduleinst }
+  { LOCALS (val?)* hint(maude_map), MODULE moduleinst }
 
 
 ;; Administrative instructions

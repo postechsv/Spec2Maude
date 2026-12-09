@@ -52,15 +52,15 @@ def $store((s; f)) = s
 def $frame((s; f)) = f
 
 
-def $funcaddr(state) : funcaddr*      hint(show %.MODULE.FUNCS)
+def $funcaddr(state) : funcaddr*      hint(show %.MODULE.FUNCS) hint(maude_map)
 def $funcaddr((s; f)) = f.MODULE.FUNCS
 
 def $funcinst(state) : funcinst*      hint(show %.FUNCS) hint(maude_map)
-def $globalinst(state) : globalinst*  hint(show %.GLOBALS)
-def $tableinst(state) : tableinst*    hint(show %.TABLES)
+def $globalinst(state) : globalinst*  hint(show %.GLOBALS) hint(maude_map)
+def $tableinst(state) : tableinst*    hint(show %.TABLES) hint(maude_map)
 def $meminst(state) : meminst*        hint(show %.MEMS) hint(maude_map)
-def $eleminst(state) : eleminst*      hint(show %.ELEMS)
-def $datainst(state) : datainst*      hint(show %.DATAS)
+def $eleminst(state) : eleminst*      hint(show %.ELEMS) hint(maude_map)
+def $datainst(state) : datainst*      hint(show %.DATAS) hint(maude_map)
 def $moduleinst(state) : moduleinst   hint(show %.MODULE)
 
 def $funcinst((s; f)) = s.FUNCS

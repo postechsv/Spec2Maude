@@ -1,0 +1,36 @@
+--- Record fields read by the drivers, as the translated semantics stores them
+--- and wasm2maude/stored.ml builds them: a hint(maude_map) field is
+--- sized-map(size, map) of spectec-semantics.maude, and a field without a stored-field hint is the
+--- sequence itself. A hint(maude_array) field holds numbers and is not read
+--- here. The drivers read record-valued fields only through these operations.
+mod WASM-STORED-FIELDS is
+  protecting WASM-BUILTINS .
+
+  op storedRead : SpectecTerminals Nat ~> SpectecTerminal .   --- f[i]
+  op storedSize : SpectecTerminals ~> Nat .                   --- |f|
+  op storedList : SpectecTerminals ~> SpectecTerminals .      --- f as a sequence
+  op sequenceField : SpectecTerminals -> Bool .
+  op mapEntriesFrom : SpectecTerminal Nat ~> SpectecTerminals .
+
+  var F : SpectecTerminals .
+  vars N I : Nat .
+  var M : TerminalMap .
+  var A : ZeroArray .
+
+  eq sequenceField(sized-map(N, M)) = false .
+  eq sequenceField(sized-array(N, A)) = false .
+  eq sequenceField(F) = true [owise] .
+
+  eq storedRead(sized-map(N, M), I) = map-read(sized-map(N, M), I) .
+  ceq storedRead(F, I) = F [ I ] if sequenceField(F) .
+  eq storedSize(sized-map(N, M)) = N .
+  ceq storedSize(F) = size(F) if sequenceField(F) .
+
+  --- The entries of a map at indices I, I + 1, ..., size - 1, in index order.
+  eq storedList(sized-map(N, M)) = mapEntriesFrom(sized-map(N, M), 0) .
+  ceq storedList(F) = F if sequenceField(F) .
+  ceq mapEntriesFrom(sized-map(N, M), I) =
+      map-read(sized-map(N, M), I) mapEntriesFrom(sized-map(N, M), s I)
+    if I < N .
+  ceq mapEntriesFrom(sized-map(N, M), I) = nil if I >= N .
+endm

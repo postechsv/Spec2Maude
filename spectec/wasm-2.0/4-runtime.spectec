@@ -72,7 +72,7 @@ syntax meminst hint(desc "memory instance") =
     BYTES byte* hint(maude_array) }
 syntax eleminst hint(desc "element instance") =
   { TYPE elemtype,
-    REFS ref* }
+    REFS ref* hint(maude_map) }
 syntax datainst hint(desc "data instance") =
   { BYTES byte* hint(maude_array) }
 syntax exportinst hint(desc "export instance") =
@@ -80,14 +80,14 @@ syntax exportinst hint(desc "export instance") =
     ADDR externaddr }
 
 syntax moduleinst hint(desc "module instance") =
-  { TYPES functype*,
-    FUNCS funcaddr*,
-    GLOBALS globaladdr*,
-    TABLES tableaddr*,
-    MEMS memaddr*,
+  { TYPES functype* hint(maude_map),
+    FUNCS funcaddr* hint(maude_map),
+    GLOBALS globaladdr* hint(maude_map),
+    TABLES tableaddr* hint(maude_map),
+    MEMS memaddr* hint(maude_map),
     ELEMS elemaddr*,
     DATAS dataaddr*,
-    EXPORTS exportinst* }
+    EXPORTS exportinst* hint(maude_map) }
 
 var mm : moduleinst
 var fi : funcinst
@@ -103,14 +103,14 @@ var xi : exportinst
 
 syntax store hint(desc "store") =
   { FUNCS funcinst* hint(maude_map),
-    GLOBALS globalinst*,
-    TABLES tableinst*,
+    GLOBALS globalinst* hint(maude_map),
+    TABLES tableinst* hint(maude_map),
     MEMS meminst* hint(maude_map),
-    ELEMS eleminst*,
-    DATAS datainst* }
+    ELEMS eleminst* hint(maude_map),
+    DATAS datainst* hint(maude_map) }
 
 syntax frame hint(desc "frame") =
-  { LOCALS val*,
+  { LOCALS val* hint(maude_map),
     MODULE moduleinst }
 
 syntax state hint(desc "state") = store; frame
