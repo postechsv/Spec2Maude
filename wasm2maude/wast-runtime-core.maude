@@ -112,6 +112,14 @@ mod WASM-WAST-CORE is
 
   op runtimeResults : ValList -> Bool .
 
+  --- A record-valued sequence field the runtime reads: hint(maude_map) stores it
+  --- as sized-map(size, map) (spectec-semantics.maude), and a field without a
+  --- stored-field hint is the sequence itself (wasm2maude/stored.ml). A
+  --- hint(maude_array) field holds numbers, not records, and is not read here.
+  op storedRead : SpectecTerminals Nat ~> SpectecTerminal .
+  op storedSize : SpectecTerminals ~> Nat .
+  op sequenceField : SpectecTerminals -> Bool .
+
   vars WSHC WSHC2 WSHM WSHS WSHF WSHMI WSHCURRENT WSHXA WSHHEAD : SpectecTerminal .
   var WSHVALUE : SpectecTerminal .
   vars WSHNAME WSHEXPORTPREFIX WSHLOCALS WSHEXPORTS : SpectecTerminals .
@@ -126,6 +134,9 @@ mod WASM-WAST-CORE is
   vars WSHEXPECTED WSHPATTERNS : ResultPatterns .
   vars WSHALTERNATIVES WSHALTPREFIX WSHALTSUFFIX : ResultAlternatives .
   vars WSHID WSHTARGET WSHA WSHADDR WSHN WSHREQUIRED : Nat .
+  var WSHFIELD : SpectecTerminals .
+  var WSHMAP : TerminalMap .
+  var WSHARRAY : ZeroArray .
 
   eq hasInstance(instances.concat(WSHENVPREFIX,
     instances.concat(instances.entry(WSHID, WSHMI), WSHENVSUFFIX)), WSHID) = true .
@@ -146,15 +157,23 @@ mod WASM-WAST-CORE is
   eq link.append(link.ok(WSHXA), link.ok(WSHEXPORTS)) =
     link.ok(WSHXA WSHEXPORTS) .
 
+  eq sequenceField(sized-map(WSHN, WSHMAP)) = false .
+  eq sequenceField(sized-array(WSHN, WSHARRAY)) = false .
+  eq sequenceField(WSHFIELD) = true [owise] .
+  eq storedRead(sized-map(WSHN, WSHMAP), WSHA) = map-read(sized-map(WSHN, WSHMAP), WSHA) .
+  ceq storedRead(WSHFIELD, WSHA) = WSHFIELD [ WSHA ] if sequenceField(WSHFIELD) .
+  eq storedSize(sized-map(WSHN, WSHMAP)) = WSHN .
+  ceq storedSize(WSHFIELD) = size(WSHFIELD) if sequenceField(WSHFIELD) .
+
   --- A memory (table) import needs a memory (table) of at least the required
   --- minimum; any other external value does not link.
   eq checkImport(WSHS, WSHXA, import.ready) = link.ok(WSHXA) .
   ceq checkImport(WSHS, MEM(WSHA),
     import.current-memory-min(WSHREQUIRED)) = link.ok(MEM(WSHA))
-    if memoryMin(map-read(WSHS . 'MEMS, WSHA) . 'TYPE) >= WSHREQUIRED = true .
+    if memoryMin(storedRead(WSHS . 'MEMS, WSHA) . 'TYPE) >= WSHREQUIRED = true .
   ceq checkImport(WSHS, TABLE(WSHA),
     import.current-table-min(WSHREQUIRED)) = link.ok(TABLE(WSHA))
-    if tableMin((WSHS . 'TABLES)[WSHA] . 'TYPE) >= WSHREQUIRED = true .
+    if tableMin(storedRead(WSHS . 'TABLES, WSHA) . 'TYPE) >= WSHREQUIRED = true .
   eq checkImport(WSHS, WSHXA, WSHREQUIREMENT) = link.error [owise] .
 
   eq linkImports(WSHS, WSHENV, imports.nil) = link.ok(nil) .
@@ -275,7 +294,7 @@ mod WASM-WAST-CORE is
       action.get(WSHTARGET, WSHNAME), WSHEXPECTED), WSHCMDS))
     => script.ready(WSHS, WSHENV, WSHCMDS)
     if WSHA := findGlobal((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME)
-       /\ WSHACTUAL := ((WSHS . 'GLOBALS)[WSHA] . 'VALUE)
+       /\ WSHACTUAL := (storedRead(WSHS . 'GLOBALS, WSHA) . 'VALUE)
        /\ typecheck(WSHACTUAL, val)
        /\ typecheck(WSHACTUAL, instr)
        /\ match.values(WSHACTUAL, WSHEXPECTED) = match.yes .
@@ -284,7 +303,7 @@ mod WASM-WAST-CORE is
       action.get(WSHTARGET, WSHNAME), WSHEXPECTED), WSHCMDS))
     => script.wrong-result(WSHID, WSHACTUAL, WSHEXPECTED)
     if WSHA := findGlobal((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME)
-       /\ WSHACTUAL := ((WSHS . 'GLOBALS)[WSHA] . 'VALUE)
+       /\ WSHACTUAL := (storedRead(WSHS . 'GLOBALS, WSHA) . 'VALUE)
        /\ typecheck(WSHACTUAL, val)
        /\ typecheck(WSHACTUAL, instr)
        /\ match.values(WSHACTUAL, WSHEXPECTED) = match.no .
@@ -327,7 +346,7 @@ mod WASM-WAST-CORE is
       action.get(WSHTARGET, WSHNAME)), WSHCMDS))
     => script.ready(WSHS, WSHENV, WSHCMDS)
     if WSHA := findGlobal((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME)
-       /\ WSHACTUAL := ((WSHS . 'GLOBALS)[WSHA] . 'VALUE)
+       /\ WSHACTUAL := (storedRead(WSHS . 'GLOBALS, WSHA) . 'VALUE)
        /\ typecheck(WSHACTUAL, val)
        /\ typecheck(WSHACTUAL, instr) .
 

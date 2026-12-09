@@ -142,6 +142,13 @@ and the interpreter (AL) does not check them either. The formal IL checks them, 
   not checked. Concatenation of text values is translated as list concatenation and is not in the current input.
   The wasm2maude encoder decides the `#` positions directly from the Wasm structure, so if the semantics'
   sorts change, it must be fixed together.
+- Record fields built by the wasm2maude encoder (the store, host resources, module instances) follow
+  the source hints: `wasm2maude/stored.ml` reads the `maude_array`/`maude_map` field hints from the
+  SpecTec source of the selected version with the translator's own reader (`Hintd.scan_stored`) and stores
+  each value as the translator stores a source value into that field (`term.ml:translate_stored_value`):
+  `map-of(L)`, `array-of(L)` or `sized-array(n, empty)` for `0^n`, and the sequence itself without a hint.
+  The WAST runtime reads record fields through `storedRead`/`storedSize`, which accept a map or a sequence.
+  The source read must be the one the loaded semantics was generated from.
 - Unsupported branches remain for AST forms and hint combinations beyond the current input.
   Passing the Wasm specification translation and execution tests is not extended to translation support for arbitrary SpecTec specifications.
 

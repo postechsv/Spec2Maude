@@ -200,11 +200,16 @@ let rec fields = function
   | [entry] -> entry
   | entry :: rest -> raw_app "_;_" [entry; fields rest]
 
-let record named_fields =
+(* A record of the SpecTec record type named record; each field is stored as
+   its hint says (Stored). *)
+let stored_record record named_fields =
   named_fields
-  |> List.map (fun (name, value) -> field name value)
+  |> List.map (fun (name, value) -> field name (Stored.field record name value))
   |> fields
   |> fun fields -> raw_app "{_}" [fields]
+
+let record name named_fields =
+  stored_record name (List.map (fun (field, value) -> field, Stored.Value value) named_fields)
 
 let app name arguments =
   match name, arguments with
@@ -213,32 +218,32 @@ let app name arguments =
   | "tabletype.wrap", [addr; limits; reftype] ->
       raw_app "tuple" [seq [addr; limits; reftype]]
   | "rec.memarg", [align; offset] ->
-      record ["ALIGN", align; "OFFSET", offset]
+      record "memarg" ["ALIGN", align; "OFFSET", offset]
   | "rec.exportinst", [name; addr] ->
-      record ["NAME", name; "ADDR", addr]
+      record "exportinst" ["NAME", name; "ADDR", addr]
   | "rec.globalinst", [typ; value] ->
-      record ["TYPE", typ; "VALUE", value]
-  | "rec.meminst", [typ; bytes] ->
-      record ["TYPE", typ; "BYTES", bytes]
-  (* tableinst REFS and store MEMS and FUNCS are hint(maude_map) fields. *)
+      record "globalinst" ["TYPE", typ; "VALUE", value]
+  (* A new memory: BYTES is 0^size. *)
+  | "rec.meminst", [typ; size] ->
+      stored_record "meminst" ["TYPE", Stored.Value typ; "BYTES", Stored.Zeros size]
   | "rec.tableinst", [typ; refs] ->
-      record ["TYPE", typ; "REFS", raw_app "map-of" [refs]]
+      record "tableinst" ["TYPE", typ; "REFS", refs]
   | "rec.funcinst", [typ; module_; code] ->
-      record ["TYPE", typ; "MODULE", module_; "CODE", code]
+      record "funcinst" ["TYPE", typ; "MODULE", module_; "CODE", code]
   | "rec.frame", [locals; module_] ->
-      record ["LOCALS", locals; "MODULE", module_]
+      record "frame" ["LOCALS", locals; "MODULE", module_]
   | ( "rec.moduleinst"
     , [types; tags; globals; mems; tables; funcs; datas; elems; exports] ) ->
-      record
+      record "moduleinst"
         [ "TYPES", types; "TAGS", tags; "GLOBALS", globals; "MEMS", mems
         ; "TABLES", tables; "FUNCS", funcs; "DATAS", datas; "ELEMS", elems
         ; "EXPORTS", exports
         ]
   | ( "rec.store"
     , [tags; globals; mems; tables; funcs; datas; elems; structs; arrays; exns] ) ->
-      record
-        [ "TAGS", tags; "GLOBALS", globals; "MEMS", raw_app "map-of" [mems]; "TABLES", tables
-        ; "FUNCS", raw_app "map-of" [funcs]; "DATAS", datas; "ELEMS", elems
+      record "store"
+        [ "TAGS", tags; "GLOBALS", globals; "MEMS", mems; "TABLES", tables
+        ; "FUNCS", funcs; "DATAS", datas; "ELEMS", elems
         ; "STRUCTS", structs; "ARRAYS", arrays; "EXNS", exns
         ]
   | _ -> raw_app (source_name name) arguments

@@ -19,6 +19,13 @@ let semantics = function
   | V2 -> "translator/backend/main-wasm-2.0.maude"
   | V3 -> "translator/backend/main.maude"
 
+(* The SpecTec source the semantics is generated from; wasm2maude reads its
+   record field hints (Stored). *)
+let spectec_source = function
+  | V1 -> "spectec/wasm-1.0"
+  | V2 -> "spectec/wasm-2.0"
+  | V3 -> "spectec/wasm-3.0"
+
 let wast_runtime = function
   | V1 -> "wasm2maude/wast-runtime-1.0.maude"
   | V2 -> "wasm2maude/wast-runtime-2.0.maude"

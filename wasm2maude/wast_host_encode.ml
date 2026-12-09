@@ -72,8 +72,8 @@ let host_resource_term {Wast_plan.export; _} =
       T.app "rec.globalinst" [globaltype typ; Encode.num_value value]
   | Wast_host.Memory (Wasm.Types.MemoryT (_, lim) as typ) ->
       let bytes = Int64.mul lim.min 65536L in
-      (* meminst BYTES is a maude_array field: size and an empty array (all 0). *)
-      T.app "rec.meminst" [memtype typ; T.app "sized-array" [u64 bytes; T.atom "empty"]]
+      (* A new memory: BYTES is 0^bytes. *)
+      T.app "rec.meminst" [memtype typ; u64 bytes]
   | Wast_host.Table (Wasm.Types.TableT (_, lim, _) as typ) ->
       T.app "rec.tableinst"
         [tabletype typ;
@@ -106,14 +106,7 @@ let host_provider_term {Wast_plan.id; binding} =
 module Mvp = struct
   module M = Maude_term
 
-  let record fields =
-    let field (name, value) = M.app "field" [M.atom ("'" ^ name); value] in
-    let rec join = function
-      | [] -> M.atom "EMPTY"
-      | [f] -> field f
-      | f :: rest -> M.app "_;_" [field f; join rest]
-    in
-    M.app "{_}" [join fields]
+  let record = T.record
 
   (* Wasm 2.0 module instances and stores also have element and data segments. *)
   let segments () =
@@ -122,7 +115,7 @@ module Mvp = struct
 
   let instance_record exports =
     let empty = List.map (fun f -> f, M.seq []) ["TYPES"; "FUNCS"; "GLOBALS"; "TABLES"; "MEMS"] in
-    record (empty @ segments () @ ["EXPORTS", M.seq exports])
+    record "moduleinst" (empty @ segments () @ ["EXPORTS", M.seq exports])
 
   let functype = function
     | Wasm.Types.DefT
@@ -134,22 +127,22 @@ module Mvp = struct
     match Wast_host.kind export with
     | Wast_host.Function typ ->
         let code = M.app "spectec-FUNC" [M.atom "0"; M.seq []; M.seq []] in
-        record ["TYPE", functype typ; "MODULE", instance_record []; "CODE", code]
+        record "funcinst" ["TYPE", functype typ; "MODULE", instance_record []; "CODE", code]
     | Wast_host.Global (typ, value) ->
-        record ["TYPE", Encode_version.globaltype typ; "VALUE", Encode.num_value value]
+        record "globalinst" ["TYPE", Encode_version.globaltype typ; "VALUE", Encode.num_value value]
     | Wast_host.Memory (Wasm.Types.MemoryT (_, lim) as typ) ->
         let bytes = Int64.mul lim.min 65536L in
-        record
-          [ "TYPE", Encode_version.memtype typ
-          ; "BYTES", M.app "sized-array" [M.atom (Int64.to_string bytes); M.atom "empty"] ]
+        T.stored_record "meminst"
+          [ "TYPE", Stored.Value (Encode_version.memtype typ)
+          ; "BYTES", Stored.Zeros (M.atom (Int64.to_string bytes)) ]
     | Wast_host.Table (Wasm.Types.TableT (_, lim, _) as typ) ->
         let null =
           if !Wasm_version.current = Wasm_version.V2 then Encode_v2.null_reference Wasm.Types.FuncHT
           else M.app "seq" [M.seq []]
         in
-        record
+        record "tableinst"
           [ "TYPE", Encode_version.tabletype typ
-          ; "REFS", M.app "map-of" [M.app "repeatSeq" [M.atom (Int64.to_string lim.min); null]] ]
+          ; "REFS", M.app "repeatSeq" [M.atom (Int64.to_string lim.min); null] ]
 
   let extern {Wast_plan.export; address} =
     let address = M.atom (string_of_int address) in
@@ -161,19 +154,19 @@ module Mvp = struct
 
   let instance binding =
     let export =
-      record ["NAME", Encode.name (Wast_host.name binding.Wast_plan.export); "ADDR", extern binding]
+      record "exportinst" ["NAME", Encode.name (Wast_host.name binding.Wast_plan.export); "ADDR", extern binding]
     in
     instance_record [export]
 
   let store (host : Wast_plan.host) =
     let resources bindings = M.seq (List.map resource bindings) in
     let fields =
-      [ "FUNCS", M.app "map-of" [resources host.funcs]
+      [ "FUNCS", resources host.funcs
       ; "GLOBALS", resources host.globals
       ; "TABLES", resources host.tables
-      ; "MEMS", M.app "map-of" [resources host.memories] ]
+      ; "MEMS", resources host.memories ]
     in
-    record (fields @ segments ())
+    record "store" (fields @ segments ())
 end
 
 let instances providers =

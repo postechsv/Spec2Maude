@@ -224,6 +224,15 @@ let scan_stored script =
   let source = scan_source script in
   stored_of (Il.Env.env_of_script script) source.definitions source.type_hints
 
+(* The stored fields of SpecTec source files as (record, field) and kind, read
+   as the translator reads them, for a program encoder that builds records of
+   the translated semantics (wasm2maude/stored.ml). *)
+let stored_fields_of_files files =
+  let script =
+    files |> List.concat_map Frontend.Parse.parse_file |> Frontend.Elab.elab |> fst
+  in
+  (scan_stored script).fields
+
 let stored_record_name stored typ =
   match (reduce_typ stored.stored_env typ).it with
   | VarT (id, []) -> Some id.it

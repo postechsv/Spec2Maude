@@ -65,7 +65,7 @@ mod WASM-WAST-VECTOR is
   --- rule's right-hand side; update it with the rule.
   eq tableLimit = 16777216 .
   eq tableFits(WSHS, WSHA, WSHN) =
-    map-size(spectec-table(WSHS, WSHA) . 'REFS) + WSHN <= tableLimit .
+    storedSize(spectec-table(WSHS, WSHA) . 'REFS) + WSHN <= tableLimit .
   ceq Step(WSHS ; (WSHC (CONST(WSHAT, # WSHN) TABLE.GROW(WSHA)))) =
     WSHS ; CONST(WSHAT, # inv-signed-(spectec-size(WSHAT), -_(1 : nat <:> int)))
     if tableFits(WSHS, WSHA, WSHN) = false .
