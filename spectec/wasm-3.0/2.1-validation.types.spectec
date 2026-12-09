@@ -159,7 +159,7 @@ def $before(typeuse, nat) : bool   hint(show % << %) hint(macro none)
 def $before(REC j, i) = j < i
 def $before(typeuse, i) = true  -- otherwise
 
-def $unrollht_(context, heaptype) : subtype
+def $unrollht_(context, heaptype) : subtype hint(maude_kind)
 def $unrollht_(C, deftype) = $unrolldt(deftype)
 def $unrollht_(C, _IDX typeidx) = $unrolldt(C.TYPES[typeidx])
 def $unrollht_(C, REC i) = C.RECS[i]

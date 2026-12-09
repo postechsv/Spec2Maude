@@ -40,7 +40,7 @@ def $concat_(syntax X, (X*)*) : X*  hint(show $concat(%2)) hint(inverse $inv_con
 def $concat_(syntax X, eps) = eps
 def $concat_(syntax X, (w*) (w'*)*) = w* $concat_(X, (w'*)*)
 
-def $inv_concat_(syntax X, X*) : (X*)*
+def $inv_concat_(syntax X, X*) : (X*)* hint(maude_kind)
 def $inv_concat_ hint(builtin)
 
 def $disjoint_(syntax X, X*) : bool  hint(show %2 $disjoint) hint(macro none)

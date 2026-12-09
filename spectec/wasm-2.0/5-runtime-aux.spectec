@@ -71,14 +71,14 @@ def $eleminst((s; f)) = s.ELEMS
 def $datainst((s; f)) = s.DATAS
 def $moduleinst((s; f)) = f.MODULE
 
-def $type(state, typeidx) : functype        hint(show %.TYPES[%])
-def $func(state, funcidx) : funcinst        hint(show %.FUNCS[%])
-def $global(state, globalidx) : globalinst  hint(show %.GLOBALS[%])
-def $table(state, tableidx) : tableinst     hint(show %.TABLES[%])
-def $mem(state, memidx) : meminst           hint(show %.MEMS[%])
-def $elem(state, tableidx) : eleminst       hint(show %.ELEMS[%])
-def $data(state, dataidx) : datainst        hint(show %.DATAS[%])
-def $local(state, localidx) : val           hint(show %.LOCALS[%])
+def $type(state, typeidx) : functype        hint(show %.TYPES[%]) hint(maude_kind)
+def $func(state, funcidx) : funcinst        hint(show %.FUNCS[%]) hint(maude_kind)
+def $global(state, globalidx) : globalinst  hint(show %.GLOBALS[%]) hint(maude_kind)
+def $table(state, tableidx) : tableinst     hint(show %.TABLES[%]) hint(maude_kind)
+def $mem(state, memidx) : meminst           hint(show %.MEMS[%]) hint(maude_kind)
+def $elem(state, tableidx) : eleminst       hint(show %.ELEMS[%]) hint(maude_kind)
+def $data(state, dataidx) : datainst        hint(show %.DATAS[%]) hint(maude_kind)
+def $local(state, localidx) : val           hint(show %.LOCALS[%]) hint(maude_kind)
 
 def $type((s; f), x) = f.MODULE.TYPES[x]
 def $func((s; f), x) = s.FUNCS[f.MODULE.FUNCS[x]]
@@ -92,14 +92,14 @@ def $local((s; f), x) = f.LOCALS[x]
 
 ;; Update
 
-def $with_local(state, localidx, val) : state               hint(show %[.LOCALS[%] = %])
-def $with_global(state, globalidx, val) : state             hint(show %[.GLOBALS[%].VALUE = %])
-def $with_table(state, tableidx, nat, ref) : state          hint(show %[.TABLES[%].REFS[%] = %])
-def $with_tableinst(state, tableidx, tableinst) : state     hint(show %[.TABLES[%] = %])
-def $with_mem(state, memidx, nat, nat, byte*) : state       hint(show %[.MEMS[%].BYTES[% : %] = %])
-def $with_meminst(state, memidx, meminst) : state           hint(show %[.MEMS[%] = %])
-def $with_elem(state, elemidx, ref*) : state                hint(show %[.ELEMS[%].REFS = %])
-def $with_data(state, dataidx, byte*) : state               hint(show %[.DATAS[%].BYTES = %])
+def $with_local(state, localidx, val) : state               hint(show %[.LOCALS[%] = %]) hint(maude_kind)
+def $with_global(state, globalidx, val) : state             hint(show %[.GLOBALS[%].VALUE = %]) hint(maude_kind)
+def $with_table(state, tableidx, nat, ref) : state          hint(show %[.TABLES[%].REFS[%] = %]) hint(maude_kind)
+def $with_tableinst(state, tableidx, tableinst) : state     hint(show %[.TABLES[%] = %]) hint(maude_kind)
+def $with_mem(state, memidx, nat, nat, byte*) : state       hint(show %[.MEMS[%].BYTES[% : %] = %]) hint(maude_kind)
+def $with_meminst(state, memidx, meminst) : state           hint(show %[.MEMS[%] = %]) hint(maude_kind)
+def $with_elem(state, elemidx, ref*) : state                hint(show %[.ELEMS[%].REFS = %]) hint(maude_kind)
+def $with_data(state, dataidx, byte*) : state               hint(show %[.DATAS[%].BYTES = %]) hint(maude_kind)
 
 def $with_local((s; f), x, v) = s; f[.LOCALS[x] = v]
 def $with_global((s; f), x, v) = s[.GLOBALS[f.MODULE.GLOBALS[x]].VALUE = v]; f

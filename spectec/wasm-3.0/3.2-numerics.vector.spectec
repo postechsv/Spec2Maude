@@ -10,7 +10,7 @@
 def $lanes_(shape, vec_(V128)) : lane_($lanetype(shape))* hint(inverse $inv_lanes_)
 
 def $inv_lanes_(shape, lane_($lanetype(shape))*) : vec_(V128)
-    hint(show $lanes_(%)^(-1)#((%)))
+    hint(show $lanes_(%)^(-1)#((%))) hint(maude_kind)
 
 ;; TODO(3, rossberg): implement numerics internally
 def $lanes_ hint(builtin)
@@ -361,18 +361,18 @@ def $ivadd_pairwise_(N, iN(N)*) : iN(N)*  hint(show $ivadd__pairwise_(%,%))
 def $ivadd_pairwise_(N, i*) = $iadd_(N, j_1, j_2)*
   -- if $concat_(N, (j_1 j_2)*) = i*
 
-def $ivmul_(N, iN(N)*, iN(N)*) : iN(N)*
+def $ivmul_(N, iN(N)*, iN(N)*) : iN(N)* hint(maude_kind)
 def $ivmul_(N, i_1*, i_2*) = $imul_(N, i_1, i_2)*
 
-def $ivdot_(N, iN(N)*, iN(N)*) : iN(N)*
+def $ivdot_(N, iN(N)*, iN(N)*) : iN(N)* hint(maude_kind)
 def $ivdot_(N, i_1*, i_2*) = $iadd_(N, j_1, j_2)*
   -- if $concat_(iN(N), (j_1 j_2)*) = $imul_(N, i_1, i_2)*
 
-def $ivdot_sat_(N, iN(N)*, iN(N)*) : iN(N)*  hint(show $ivdot__sat_(%,%,%))
+def $ivdot_sat_(N, iN(N)*, iN(N)*) : iN(N)*  hint(show $ivdot__sat_(%,%,%)) hint(maude_kind)
 def $ivdot_sat_(N, i_1*, i_2*) = $iadd_sat_(N, S, j_1, j_2)*
   -- if $concat_(iN(N), (j_1 j_2)*) = $imul_(N, i_1, i_2)*
 
-def $ivrelaxed_dot_(N, iN(N)*, iN(N)*) : iN(N)*  hint(show $ivrelaxed__dot_(%,%,%))
+def $ivrelaxed_dot_(N, iN(N)*, iN(N)*) : iN(N)*  hint(show $ivrelaxed__dot_(%,%,%)) hint(maude_kind)
 def $ivrelaxed_dot_(N, i_1*, i_2*) = $relaxed2($R_idot, iN(N)*, $ivdot_(N, i_1*, i_2*), $ivdot_sat_(N, i_1*, i_2*))
 
 def $vextunop__(Jnn_1 X M_1, Jnn_2 X M_2, EXTADD_PAIRWISE sx, v_1) =

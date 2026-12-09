@@ -72,19 +72,19 @@ var ex : export
 
 def $free_type(type) : free
 def $free_tag(tag) : free
-def $free_global(global) : free
+def $free_global(global) : free hint(maude_kind)
 def $free_mem(mem) : free
-def $free_table(table) : free
+def $free_table(table) : free hint(maude_kind)
 def $free_local(local) : free
-def $free_func(func) : free
-def $free_data(data) : free
-def $free_elem(elem) : free
-def $free_datamode(datamode) : free
-def $free_elemmode(elemmode) : free
+def $free_func(func) : free hint(maude_kind)
+def $free_data(data) : free hint(maude_kind)
+def $free_elem(elem) : free hint(maude_kind)
+def $free_datamode(datamode) : free hint(maude_kind)
+def $free_elemmode(elemmode) : free hint(maude_kind)
 def $free_start(start) : free
 def $free_import(import) : free
 def $free_export(export) : free
-def $free_module(module) : free
+def $free_module(module) : free hint(maude_kind)
 
 
 def $free_type(TYPE rectype) = $free_rectype(rectype)
@@ -138,8 +138,8 @@ def $free_module(MODULE type* import* tag* global* mem* table* func* data* elem*
   $free_list($free_export(export)*)
 
 
-def $funcidx_module(module) : funcidx*  hint(show $funcidx(%)) hint(macro "freefuncidx")
+def $funcidx_module(module) : funcidx*  hint(show $funcidx(%)) hint(macro "freefuncidx") hint(maude_kind)
 def $funcidx_module(module) = $free_module(module).FUNCS
 
-def $dataidx_funcs(func*) : dataidx*  hint(show $dataidx(%)) hint(macro "freedataidx")
+def $dataidx_funcs(func*) : dataidx*  hint(show $dataidx(%)) hint(macro "freedataidx") hint(maude_kind)
 def $dataidx_funcs(func*) = $free_list($free_func(func)*).DATAS

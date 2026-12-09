@@ -4,7 +4,7 @@
 
 ;; Allocation
 
-def $alloctypes(type*) : deftype* hint(show $alloctype*#((%)))
+def $alloctypes(type*) : deftype* hint(show $alloctype*#((%))) hint(maude_kind)
 def $alloctypes(eps) = eps
 def $alloctypes(type'* type) = deftype'* deftype*
   -- if deftype'* = $alloctypes(type'*)
@@ -28,7 +28,7 @@ def $allocglobal(s, globaltype, val) = (s ++ {GLOBALS globalinst}, |s.GLOBALS|)
   ---- ----
   -- if globalinst = { TYPE globaltype, VALUE val }
 
-def $allocglobals(store, globaltype*, val*) : (store, globaladdr*) hint(show $allocglobal*#((%,%,%))) hint(prose_allocxs)
+def $allocglobals(store, globaltype*, val*) : (store, globaladdr*) hint(show $allocglobal*#((%,%,%))) hint(prose_allocxs) hint(maude_kind)
 def $allocglobals(s, eps, eps) = (s, eps)
 def $allocglobals(s, globaltype globaltype'*, val val'*) = (s_2, ga ga'*)
   -- if (s_1, ga) = $allocglobal(s, globaltype, val)
@@ -50,7 +50,7 @@ def $alloctable(s, at `[i .. j?] rt, ref) = (s ++ {TABLES tableinst}, |s.TABLES|
   ---- ----
   -- if tableinst = { TYPE (at `[i .. j?] rt), REFS ref^i }
 
-def $alloctables(store, tabletype*, ref*) : (store, tableaddr*) hint(show $alloctable*#((%,%,%))) hint(prose_allocxs)
+def $alloctables(store, tabletype*, ref*) : (store, tableaddr*) hint(show $alloctable*#((%,%,%))) hint(prose_allocxs) hint(maude_kind)
 def $alloctables(s, eps, eps) = (s, eps)
 def $alloctables(s, tabletype tabletype'*, ref ref'*) = (s_2, ta ta'*)
   -- if (s_1, ta) = $alloctable(s, tabletype, ref)
@@ -61,7 +61,7 @@ def $allocfunc(s, deftype, funccode, moduleinst) = (s ++ {FUNCS funcinst}, |s.FU
   ---- ----
   -- if funcinst = { TYPE deftype, MODULE moduleinst, CODE funccode }
 
-def $allocfuncs(store, deftype*, funccode*, moduleinst*) : (store, funcaddr*) hint(show $allocfunc*#((%,%,%,%))) hint(prose_allocxs)
+def $allocfuncs(store, deftype*, funccode*, moduleinst*) : (store, funcaddr*) hint(show $allocfunc*#((%,%,%,%))) hint(prose_allocxs) hint(maude_kind)
 def $allocfuncs(s, eps, eps, eps) = (s, eps)
 def $allocfuncs(s, dt dt'*, funccode funccode'*, moduleinst moduleinst'*) = (s_2, fa fa'*)
   -- if (s_1, fa) = $allocfunc(s, dt, funccode, moduleinst)
@@ -72,7 +72,7 @@ def $allocdata(s, OK, byte*) = (s ++ {DATAS datainst}, |s.DATAS|)
   ---- ----
   -- if datainst = { BYTES byte* }
 
-def $allocdatas(store, datatype*, (byte*)*) : (store, dataaddr*) hint(show $allocdata*#((%,%,%))) hint(prose_allocxs)
+def $allocdatas(store, datatype*, (byte*)*) : (store, dataaddr*) hint(show $allocdata*#((%,%,%))) hint(prose_allocxs) hint(maude_kind)
 def $allocdatas(s, eps, eps) = (s, eps)
 def $allocdatas(s, ok ok'*, (b*) (b'*)*) = (s_2, da da'*)
   -- if (s_1, da) = $allocdata(s, ok, b*)
@@ -83,24 +83,24 @@ def $allocelem(s, elemtype, ref*) = (s ++ {ELEMS eleminst}, |s.ELEMS|)
   ---- ----
   -- if eleminst = { TYPE elemtype, REFS ref* }
 
-def $allocelems(store, elemtype*, (ref*)*) : (store, elemaddr*) hint(show $allocelem*#((%,%,%))) hint(prose_allocxs)
+def $allocelems(store, elemtype*, (ref*)*) : (store, elemaddr*) hint(show $allocelem*#((%,%,%))) hint(prose_allocxs) hint(maude_kind)
 def $allocelems(s, eps, eps) = (s, eps)
 def $allocelems(s, rt rt'*, (ref*) (ref'*)*) = (s_2, ea ea'*)
   -- if (s_1, ea) = $allocelem(s, rt, ref*)
   -- if (s_2, ea'*) = $allocelems(s_1, rt'*, (ref'*)*)
 
-def $allocexport(moduleinst, export) : exportinst hint(show $allocexport(moduleinst, %2))  ;; HACK !
+def $allocexport(moduleinst, export) : exportinst hint(show $allocexport(moduleinst, %2)) hint(maude_kind)  ;; HACK !
 def $allocexport(moduleinst, EXPORT name (TAG x)) = { NAME name, ADDR (TAG moduleinst.TAGS[x]) }
 def $allocexport(moduleinst, EXPORT name (GLOBAL x)) = { NAME name, ADDR (GLOBAL moduleinst.GLOBALS[x]) }
 def $allocexport(moduleinst, EXPORT name (MEM x)) = { NAME name, ADDR (MEM moduleinst.MEMS[x]) }
 def $allocexport(moduleinst, EXPORT name (TABLE x)) = { NAME name, ADDR (TABLE moduleinst.TABLES[x]) }
 def $allocexport(moduleinst, EXPORT name (FUNC x)) = { NAME name, ADDR (FUNC moduleinst.FUNCS[x]) }
 
-def $allocexports(moduleinst, export*) : exportinst* hint(show $allocexport*#(%,%)) hint(prose_allocxs)
+def $allocexports(moduleinst, export*) : exportinst* hint(show $allocexport*#(%,%)) hint(prose_allocxs) hint(maude_kind)
 def $allocexports(moduleinst, export*) = $allocexport(moduleinst, export)*
 
 
-def $allocmodule(store, module, externaddr*, val*, ref*, (ref*)*) : (store, moduleinst)
+def $allocmodule(store, module, externaddr*, val*, ref*, (ref*)*) : (store, moduleinst) hint(maude_kind)
 def $allocmodule(s, module, externaddr*, val_G*, ref_T*, (ref_E*)*) = (s_7, moduleinst)
   ---- ----
   -- if module = MODULE type* import* tag* global* mem* table* func* data* elem* start? export*
@@ -211,7 +211,7 @@ def $instantiate(s, module, externaddr*) = s''''; {MODULE moduleinst}; instr_E* 
 
 ;; Invocation
 
-def $invoke(store, funcaddr, val*) : config
+def $invoke(store, funcaddr, val*) : config hint(maude_kind)
 def $invoke(s, funcaddr, val*) = s; {MODULE {}}; val* (REF.FUNC_ADDR funcaddr) (CALL_REF s.FUNCS[funcaddr].TYPE)
   ----
   -- Expand: s.FUNCS[funcaddr].TYPE ~~ FUNC t_1* -> t_2*

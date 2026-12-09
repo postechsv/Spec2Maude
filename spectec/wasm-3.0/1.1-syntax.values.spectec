@@ -37,10 +37,10 @@ def $expon(N) : nat hint(maude_kind)
 def $expon(32) = 8
 def $expon(64) = 11
 
-def $M(N) : nat hint(show `M) hint(macro none)
+def $M(N) : nat hint(show `M) hint(macro none) hint(maude_kind)
 def $M(N) = $signif(N)
 
-def $E(N) : nat hint(show `E) hint(macro none)
+def $E(N) : nat hint(show `E) hint(macro none) hint(maude_kind)
 def $E(N) = $expon(N)
 
 syntax fN(N) hint(desc "floating-point number") hint(show f#%) hint(macro "fNX") =
@@ -66,7 +66,7 @@ def $fnat(N, n) = POS (NORM n 0)
 def $fone(N) : fN(N)  hint(show $(+1))
 def $fone(N) = POS (NORM 1 0)
 
-def $canon_(N) : nat
+def $canon_(N) : nat hint(maude_kind)
 def $canon_(N) = $(2^($signif(N)-1))
 
 

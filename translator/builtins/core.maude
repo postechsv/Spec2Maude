@@ -749,7 +749,7 @@ mod WASM-BUILTINS-CORE is
   op float-mag-from-bits : Nat Nat -> SpectecTerminal .
   op float-from-bits : Nat Nat -> SpectecTerminal .
   op float-mag-to-bits : Nat SpectecTerminal -> Nat .
-  op float-to-bits : Nat SpectecTerminal -> Nat .
+  op float-to-bits : Nat SpectecTerminal ~> Nat .
   eq float-bias(FB_N) = _-_(_^_(2, _-_(expon(FB_N), 1)), 1) .
   eq float-max-exp-field(FB_N) = _-_(_^_(2, expon(FB_N)), 1) .
   ceq float-sign-field(FB_N, FB_I) = _quo_(_rem_(FB_I, _^_(2, FB_N)), _^_(2, _-_(FB_N, 1)))
@@ -809,8 +809,8 @@ mod WASM-BUILTINS-CORE is
   var NB_BYTES : SpectecTerminals .
   op nbytes-int : Nat SpectecTerminal -> SpectecTerminals .
   op nbytes-float : Nat SpectecTerminal -> SpectecTerminals .
-  op inv-nbytes-int : Nat SpectecTerminals -> SpectecTerminal .
-  op inv-nbytes-float : Nat SpectecTerminals -> SpectecTerminal .
+  op inv-nbytes-int : Nat SpectecTerminals ~> SpectecTerminal .
+  op inv-nbytes-float : Nat SpectecTerminals ~> SpectecTerminal .
   ceq nbytes-int(NB_N, # NB_I) = ibytes-(NB_N, NB_I)
     if _<_(NB_I, _^_(2, NB_N)) .
   eq nbytes-float(NB_N, POS(FB_MAG)) = fbytes-(NB_N, POS(FB_MAG)) .

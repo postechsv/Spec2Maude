@@ -62,12 +62,12 @@ def $mems(externaddr externaddr'*) = $mems(externaddr'*)
 
 ;; Definitions
 
-def $allocfunc(store, moduleinst, func) : (store, funcaddr)
+def $allocfunc(store, moduleinst, func) : (store, funcaddr) hint(maude_kind)
 def $allocfunc(s, moduleinst, func) = (s[.FUNCS =++ fi], |s.FUNCS|)
   -- if fi = { TYPE moduleinst.TYPES[x], MODULE moduleinst, CODE func }
   -- if func = FUNC x local* expr
 
-def $allocfuncs(store, moduleinst, func*) : (store, funcaddr*)
+def $allocfuncs(store, moduleinst, func*) : (store, funcaddr*) hint(maude_kind)
 def $allocfuncs(s, moduleinst, eps) = (s, eps)
 def $allocfuncs(s, moduleinst, func func'*) = (s_2, fa fa'*)
   -- if (s_1, fa) = $allocfunc(s, moduleinst, func)
@@ -77,7 +77,7 @@ def $allocglobal(store, globaltype, val) : (store, globaladdr)
 def $allocglobal(s, globaltype, val) = (s[.GLOBALS =++ gi], |s.GLOBALS|)
   -- if gi = { TYPE globaltype, VALUE val }
 
-def $allocglobals(store, globaltype*, val*) : (store, globaladdr*)
+def $allocglobals(store, globaltype*, val*) : (store, globaladdr*) hint(maude_kind)
 def $allocglobals(s, eps, eps) = (s, eps)
 def $allocglobals(s, globaltype globaltype'*, val val'*) = (s_2, ga ga'*)
   -- if (s_1, ga) = $allocglobal(s, globaltype, val)
@@ -107,7 +107,7 @@ def $allocelem(store, reftype, ref*) : (store, elemaddr)
 def $allocelem(s, rt, ref*) = (s[.ELEMS =++ ei], |s.ELEMS|)
   -- if ei = { TYPE rt, REFS ref* }
 
-def $allocelems(store, reftype*, (ref*)*) : (store, elemaddr*)
+def $allocelems(store, reftype*, (ref*)*) : (store, elemaddr*) hint(maude_kind)
 def $allocelems(s, eps, eps) = (s, eps)
 def $allocelems(s, rt rt'*, (ref*) (ref'*)*) = (s_2, ea ea'*)
   -- if (s_1, ea) = $allocelem(s, rt, ref*)
@@ -126,14 +126,14 @@ def $allocdatas(s, (byte*) (byte'*)*) = (s_2, da da'*)
 
 ;; Modules
 
-def $instexport(funcaddr*, globaladdr*, tableaddr*, memaddr*, export) : exportinst
+def $instexport(funcaddr*, globaladdr*, tableaddr*, memaddr*, export) : exportinst hint(maude_kind)
 def $instexport(fa*, ga*, ta*, ma*, EXPORT name (FUNC x)) = { NAME name, ADDR (FUNC fa*[x]) }
 def $instexport(fa*, ga*, ta*, ma*, EXPORT name (GLOBAL x)) = { NAME name, ADDR (GLOBAL ga*[x]) }
 def $instexport(fa*, ga*, ta*, ma*, EXPORT name (TABLE x)) = { NAME name, ADDR (TABLE ta*[x]) }
 def $instexport(fa*, ga*, ta*, ma*, EXPORT name (MEM x)) = { NAME name, ADDR (MEM ma*[x]) }
 
 
-def $allocmodule(store, module, externaddr*, val*, (ref*)*) : (store, moduleinst)
+def $allocmodule(store, module, externaddr*, val*, (ref*)*) : (store, moduleinst) hint(maude_kind)
 def $allocmodule(s, module, externaddr*, val*, (ref*)*) = (s_6, moduleinst)
   -- if module =
     MODULE
@@ -224,7 +224,7 @@ def $instantiate(s, module, externaddr*) = s'; f; instr_E* instr_D* (CALL x)?
 ;; Invocation
 ;;
 
-def $invoke(store, funcaddr, val*) : config
+def $invoke(store, funcaddr, val*) : config hint(maude_kind)
 def $invoke(s, fa, val^n) = s; f; val^n (CALL_ADDR fa)
   -- if f = { MODULE {} }
   -- if $funcinst((s; f))[fa].TYPE = t_1^n -> t_2*

@@ -424,9 +424,9 @@ def $free_shape(shape) : free
 def $free_blocktype(blocktype) : free
 def $free_catch(catch) : free
 
-def $free_instr(instr) : free
-def $free_block(instr*) : free
-def $free_expr(expr) : free
+def $free_instr(instr) : free hint(maude_kind)
+def $free_block(instr*) : free hint(maude_kind)
+def $free_expr(expr) : free hint(maude_kind)
 
 
 def $free_shape(lanetype X dim) = $free_lanetype(lanetype)

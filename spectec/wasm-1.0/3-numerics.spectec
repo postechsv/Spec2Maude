@@ -15,11 +15,11 @@ def $truncz hint(builtin)
 
 ;; Signed numbers
 
-def $signed_(N, nat) : int hint(inverse $inv_signed_)
+def $signed_(N, nat) : int hint(inverse $inv_signed_) hint(maude_kind)
 def $signed_(N, i) = i           -- if $(i < 2^(N-1))
 def $signed_(N, i) = $(i - 2^N)  -- if $(2^(N-1) <= i < 2^N)
 
-def $inv_signed_(N, int) : nat    hint(show $signed_(%)^(-1)#((%)))
+def $inv_signed_(N, int) : nat    hint(show $signed_(%)^(-1)#((%))) hint(maude_kind)
 def $inv_signed_(N, i) = i          -- if $(0 <= i < 2^(N-1))
 def $inv_signed_(N, i) = $(i + 2^N) -- if $(-2^(N-1) <= i < 0)
 
@@ -36,13 +36,13 @@ def $relop_(valtype, relop_(valtype), val_(valtype), val_(valtype)) : val_(I32)
 def $cvtop__(valtype_1, valtype_2, cvtop__(valtype_1, valtype_2), val_(valtype_1)) : val_(valtype_2)*
     hint(show %3#$__(%1,%2)#((%4)))
 
-def $wrap__(M, N, iN(M)) : iN(N)
-def $extend__(M, N, sx, iN(M)) : iN(N)               hint(show $extend__(%,%)^(%)#((%)))
-def $trunc__(M, N, sx, fN(M)) : iN(N)?               hint(show $trunc__(%,%)^(%)#((%)))
-def $demote__(M, N, fN(M)) : fN(N)*
-def $promote__(M, N, fN(M)) : fN(N)*
-def $convert__(M, N, sx, iN(M)) : fN(N)              hint(show $convert__(%,%)^(%)#((%)))
-def $reinterpret__(valtype_1, valtype_2, val_(valtype_1)) : val_(valtype_2)
+def $wrap__(M, N, iN(M)) : iN(N) hint(maude_kind)
+def $extend__(M, N, sx, iN(M)) : iN(N)               hint(show $extend__(%,%)^(%)#((%))) hint(maude_kind)
+def $trunc__(M, N, sx, fN(M)) : iN(N)?               hint(show $trunc__(%,%)^(%)#((%))) hint(maude_kind)
+def $demote__(M, N, fN(M)) : fN(N)* hint(maude_kind)
+def $promote__(M, N, fN(M)) : fN(N)* hint(maude_kind)
+def $convert__(M, N, sx, iN(M)) : fN(N)              hint(show $convert__(%,%)^(%)#((%))) hint(maude_kind)
+def $reinterpret__(valtype_1, valtype_2, val_(valtype_1)) : val_(valtype_2) hint(maude_kind)
 
 ;; TODO(3, rossberg): implement numerics internally
 def $wrap__        hint(builtin)
@@ -53,13 +53,13 @@ def $promote__     hint(builtin)
 def $convert__     hint(builtin)
 def $reinterpret__ hint(builtin)
 
-def $ibytes_(N, iN(N)) : byte*                   hint(show $bytes_(I#%,%)) hint(inverse $inv_ibytes_)
-def $fbytes_(N, fN(N)) : byte*                   hint(show $bytes_(F#%,%)) hint(inverse $inv_fbytes_)
+def $ibytes_(N, iN(N)) : byte*                   hint(show $bytes_(I#%,%)) hint(inverse $inv_ibytes_) hint(maude_kind)
+def $fbytes_(N, fN(N)) : byte*                   hint(show $bytes_(F#%,%)) hint(inverse $inv_fbytes_) hint(maude_kind)
 def $bytes_(valtype, val_(valtype)) : byte*      hint(inverse $inv_bytes_)
 
-def $inv_ibytes_(N, byte*) : iN(N)               hint(show $bytes_(I#%,%))
-def $inv_fbytes_(N, byte*) : fN(N)               hint(show $bytes_(F#%,%))
-def $inv_bytes_(valtype, byte*) : val_(valtype)  hint(show $bytes_(%,%))
+def $inv_ibytes_(N, byte*) : iN(N)               hint(show $bytes_(I#%,%)) hint(maude_kind)
+def $inv_fbytes_(N, byte*) : fN(N)               hint(show $bytes_(F#%,%)) hint(maude_kind)
+def $inv_bytes_(valtype, byte*) : val_(valtype)  hint(show $bytes_(%,%)) hint(maude_kind)
 
 def $ibytes_ hint(builtin)
 def $fbytes_ hint(builtin)
@@ -75,17 +75,17 @@ def $isub_(N, iN(N), iN(N)) : iN(N)
 def $imul_(N, iN(N), iN(N)) : iN(N)
 def $idiv_(N, sx, iN(N), iN(N)) : iN(N)? hint(show $idiv_(%)^(%)#((%,%)))
 def $irem_(N, sx, iN(N), iN(N)) : iN(N)? hint(show $irem_(%)^(%)#((%,%)))
-def $inot_(N, iN(N)) : iN(N)
-def $iand_(N, iN(N), iN(N)) : iN(N)
-def $ior_(N, iN(N), iN(N)) : iN(N)
-def $ixor_(N, iN(N), iN(N)) : iN(N)
-def $ishl_(N, iN(N), iN(N)) : iN(N)
-def $ishr_(N, sx, iN(N), iN(N)) : iN(N)    hint(show $ishr_(%)^(%)#((%,%)))
-def $irotl_(N, iN(N), iN(N)) : iN(N)
-def $irotr_(N, iN(N), iN(N)) : iN(N)
-def $iclz_(N, iN(N)) : iN(N)
-def $ictz_(N, iN(N)) : iN(N)
-def $ipopcnt_(N, iN(N)) : iN(N)
+def $inot_(N, iN(N)) : iN(N) hint(maude_kind)
+def $iand_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $ior_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $ixor_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $ishl_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $ishr_(N, sx, iN(N), iN(N)) : iN(N)    hint(show $ishr_(%)^(%)#((%,%))) hint(maude_kind)
+def $irotl_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $irotr_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $iclz_(N, iN(N)) : iN(N) hint(maude_kind)
+def $ictz_(N, iN(N)) : iN(N) hint(maude_kind)
+def $ipopcnt_(N, iN(N)) : iN(N) hint(maude_kind)
 def $ieqz_(N, iN(N)) : u32
 def $inez_(N, iN(N)) : u32
 def $ieq_(N, iN(N), iN(N)) : u32
@@ -142,16 +142,16 @@ def $ile_(N, S, i_1, i_2) = $bool($signed_(N, i_1) <= $signed_(N, i_2))
 def $ige_(N, U, i_1, i_2) = $bool(i_1 >= i_2)
 def $ige_(N, S, i_1, i_2) = $bool($signed_(N, i_1) >= $signed_(N, i_2))
 
-def $fadd_(N, fN(N), fN(N)) : fN(N)*
-def $fsub_(N, fN(N), fN(N)) : fN(N)*
+def $fadd_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
+def $fsub_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
 def $fmul_(N, fN(N), fN(N)) : fN(N)*
-def $fdiv_(N, fN(N), fN(N)) : fN(N)*
+def $fdiv_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
 def $fmin_(N, fN(N), fN(N)) : fN(N)*
 def $fmax_(N, fN(N), fN(N)) : fN(N)*
 def $fcopysign_(N, fN(N), fN(N)) : fN(N)*
 def $fabs_(N, fN(N)) : fN(N)*
 def $fneg_(N, fN(N)) : fN(N)*
-def $fsqrt_(N, fN(N)) : fN(N)*
+def $fsqrt_(N, fN(N)) : fN(N)* hint(maude_kind)
 def $fceil_(N, fN(N)) : fN(N)*
 def $ffloor_(N, fN(N)) : fN(N)*
 def $ftrunc_(N, fN(N)) : fN(N)*

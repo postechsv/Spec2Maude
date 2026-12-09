@@ -17,7 +17,7 @@ mod WASM-BUILTINS is
   var ZB_PAYLOAD : SpectecTerminal .
   var ZB_BYTES : SpectecTerminals .
   op zbytes-pack : Nat SpectecTerminal -> SpectecTerminals .
-  op inv-zbytes-pack : Nat SpectecTerminals -> SpectecTerminal .
+  op inv-zbytes-pack : Nat SpectecTerminals ~> SpectecTerminal .
   ceq zbytes-pack(ZB_N, # ZB_RAW) = ibytes-(ZB_N, ZB_RAW)
     if _<_(ZB_RAW, _^_(2, ZB_N)) .
   ceq inv-zbytes-pack(ZB_N, ZB_BYTES) = # ZB_RAW

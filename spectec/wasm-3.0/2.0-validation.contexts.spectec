@@ -54,12 +54,12 @@ def $with_locals(C, x_1 x*, lct_1 lct*) = $with_locals(C[.LOCALS[x_1] = lct_1], 
 
 ;; Type closure
 
-def $clos_valtype(context, valtype) : valtype  hint(show $clos_(%,%)) hint(macro "clostype")
-def $clos_deftype(context, deftype) : deftype  hint(show $clos_(%,%)) hint(macro "clostype")
-def $clos_tagtype(context, tagtype) : tagtype  hint(show $clos_(%,%)) hint(macro "clostype")
-def $clos_externtype(context, externtype) : externtype  hint(show $clos_(%,%)) hint(macro "clostype")
-def $clos_moduletype(context, moduletype) : moduletype  hint(show $clos_(%,%)) hint(macro "clostype")
-def $clos_deftypes(deftype*) : deftype*        hint(show $clos*#((%))) hint(macro "clostype")
+def $clos_valtype(context, valtype) : valtype  hint(show $clos_(%,%)) hint(macro "clostype") hint(maude_kind)
+def $clos_deftype(context, deftype) : deftype  hint(show $clos_(%,%)) hint(macro "clostype") hint(maude_kind)
+def $clos_tagtype(context, tagtype) : tagtype  hint(show $clos_(%,%)) hint(macro "clostype") hint(maude_kind)
+def $clos_externtype(context, externtype) : externtype  hint(show $clos_(%,%)) hint(macro "clostype") hint(maude_kind)
+def $clos_moduletype(context, moduletype) : moduletype  hint(show $clos_(%,%)) hint(macro "clostype") hint(maude_kind)
+def $clos_deftypes(deftype*) : deftype*        hint(show $clos*#((%))) hint(macro "clostype") hint(maude_kind)
 
 ;; TODO(3, rossberg): enable inlining dt* (requires coercing deftype* to typeuse*)
 def $clos_valtype(C, t) = $subst_all_valtype(t, dt*) -- if dt* = $clos_deftypes(C.TYPES)
