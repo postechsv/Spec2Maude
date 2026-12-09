@@ -1,0 +1,12 @@
+; The hint analysis, kept apart from the translator: it reads SpecTec and
+; writes SpecTec with hints, which spec2maude translates as usual.
+
+(library
+ (name static_analysis)
+ (modules hint_table)
+ (libraries il el util xl))
+
+(executable
+ (name main)
+ (modules main)
+ (libraries frontend util static_analysis))
