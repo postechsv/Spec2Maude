@@ -164,6 +164,7 @@ type target =
   | Relation of string
   | Definition of string
   | Field of string * string  (* record type, field atom *)
+  | Rule of string * string   (* relation, rule *)
 
 type status = Proven | Assumed
 
@@ -174,3 +175,4 @@ let target_string = function
   | Relation name -> "relation " ^ name
   | Definition name -> "def $" ^ name
   | Field (record, field) -> "syntax " ^ record ^ " field " ^ field
+  | Rule (relation, rule) -> "rule " ^ relation ^ "/" ^ rule

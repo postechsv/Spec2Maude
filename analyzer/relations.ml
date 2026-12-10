@@ -14,7 +14,15 @@
    A computed relation must be functional. Proven when its rules, apart from
    a maude_subsume rule, have pairwise clashing inputs (a different
    constructor or literal at the same position) and bind no variable by
-   membership; otherwise Assumed. *)
+   membership; otherwise Assumed.
+
+   maude_subsume: a rule of a computed relation R that uses R on its own
+   inputs, R: in : o', and only checks its output o against o' (Ref_ok/sub:
+   -- Ref_ok: s |- ref : rt'  -- Reftype_sub: {} |- rt' <: rt). Its output is
+   not computed, so it is R's check form. Assumed: a derivation that nests
+   the rule gives no output beyond one use of it, i.e. the relation that
+   checks o against o' is transitive. Proven when that transitivity follows
+   from the rules (Transitive); otherwise Assumed. *)
 
 open Util.Source
 open Il.Ast
@@ -103,12 +111,104 @@ let membership_choice inputs prems =
       choice)
     prems
 
-let functional source relation mixop count rules =
+(* The subsumption rules of computed relation R (see above): a premise
+   R: in : o' on the conclusion's inputs, and an output that no premise
+   binds. Premises of computed relations and if/let premises bind their
+   variables; a checked or assumed relation binds none. *)
+let subsumptions source ~computed relation mixop count rules =
+  List.filter_map
+    (fun rule ->
+      let RuleD (rule_id, _, _, exp, prems) = rule.it in
+      let assumed = texts "maude_assume" (rule_hints source relation.it rule_id.it) in
+      let parts = components mixop exp in
+      let inputs = take count parts and outputs = drop count parts in
+      let recursive =
+        List.exists
+          (fun prem ->
+            match prem.it with
+            | RulePr (id, _, mixop', exp') when id.it = relation.it ->
+                Il.Eq.eq_list Il.Eq.eq_exp (take count (components mixop' exp')) inputs
+            | _ -> false)
+          prems
+      in
+      let bound =
+        List.fold_left
+          (fun bound prem ->
+            match prem.it with
+            | RulePr (id, _, _, _) when List.mem id.it assumed -> bound
+            | RulePr (id, _, _, _) when not (List.mem id.it computed) -> bound
+            | ElsePr -> bound
+            | RulePr _ | IfPr _ | LetPr _ | IterPr _ ->
+                Names.union bound Il.Free.(free_prem prem).varid)
+          (free_vars inputs) prems
+      in
+      let unbound = Names.diff (free_vars outputs) bound in
+      if recursive && not (Names.is_empty unbound) then
+        let checks =
+          List.filter_map
+            (fun prem ->
+              match prem.it with
+              | RulePr (id, _, _, _)
+                when not (List.mem id.it assumed)
+                     && not (Names.is_empty (Names.inter unbound Il.Free.(free_prem prem).varid)) ->
+                  Some id.it
+              | _ -> None)
+            prems
+        in
+        (* The proof: o is the whole output, R: in : o' binds o', and a check
+           S(p, o', o) relates them; S is transitive with the facts that the
+           rule's other premises give about o, which hold of every middle. *)
+        let proven =
+          match outputs, Names.elements unbound with
+          | [output], [o] when (match output.it with VarE x -> x.it = o | _ -> false) ->
+              let inner =
+                List.find_map
+                  (fun prem ->
+                    match prem.it with
+                    | RulePr (id, _, mixop', exp') when id.it = relation.it ->
+                        begin match drop count (components mixop' exp') with
+                        | [{it = VarE o'; _}] -> Some o'.it
+                        | _ -> None
+                        end
+                    | _ -> None)
+                  prems
+              in
+              let judgements = List.filter_map Transitive.judgement prems in
+
+              begin match inner with
+              | None -> false
+              | Some o' ->
+                  List.exists
+                    (fun (check, xs) ->
+                      match Transitive.split xs with
+                      | Some (prefix, {it = VarE x'; _}, {it = VarE x; _})
+                        when x'.it = o' && x.it = o && check <> relation.it ->
+                          (* Nested, the inner use's output o is the middle of a
+                             chain of checks, and the inner use's premises on o
+                             (3.0: Reftype_ok) hold of it. *)
+                          let facts =
+                            List.filter
+                              (fun (r, xs) -> r <> check && r <> relation.it
+                                              && Names.mem o (free_vars xs))
+                              judgements
+                          in
+                          Transitive.prove source check prefix output facts
+                      | _ -> false)
+                    judgements
+              end
+          | _ -> false
+        in
+        Some (rule_id.it, Names.elements unbound, checks, proven)
+      else None)
+    rules
+
+let functional source ?(subsumed = []) relation mixop count rules =
   let rules =
     List.filter
       (fun rule ->
         let RuleD (rule_id, _, _, _, _) = rule.it in
-        not (has "maude_subsume" (rule_hints source relation.it rule_id.it)))
+        not (has "maude_subsume" (rule_hints source relation.it rule_id.it)
+             || List.mem rule_id.it subsumed))
       rules
   in
   let inputs rule =
@@ -171,7 +271,13 @@ let analyze ~strict source =
     if uses' = uses then uses else fix uses'
   in
   let uses = fix (List.sort_uniq compare start) in
+  let computed =
+    List.filter_map
+      (fun (relation, _, _, _) -> if computes uses relation.it then Some relation.it else None)
+      all
+  in
   let notes = ref [] in
+  let subsume_results = ref [] in
   let results =
     List.filter_map
       (fun (relation, mixop, _, rules) ->
@@ -192,7 +298,33 @@ let analyze ~strict source =
                 notes := ("relation " ^ name ^ ": " ^ why ^ ", but it has no one : or ~~ marker") :: !notes;
                 None
             | Some count ->
-                match functional source relation mixop count rules with
+                let subsumed =
+                  match subsumptions source ~computed relation mixop count rules with
+                  | [] -> []
+                  | [(rule, unbound, checks, proven)] when proven || not strict ->
+                      let checked =
+                        "its output " ^ String.concat ", " unbound ^ " is checked by "
+                        ^ String.concat ", " checks ^ ", not computed; nesting the rule gives no \
+                           output beyond one use: "
+                      in
+                      subsume_results :=
+                        (if proven then
+                           {target = Rule (name, rule); hint = "maude_subsume"; status = Proven;
+                            reason = checked ^ String.concat ", " checks ^ " is transitive by its rules"}
+                         else
+                           {target = Rule (name, rule); hint = "maude_subsume"; status = Assumed;
+                            reason = checked ^ "assumed (" ^ String.concat ", " checks ^ " transitive)"})
+                        :: !subsume_results;
+                      [rule]
+                  | [(rule, _, _, _)] ->
+                      notes := ("strict: rule " ^ name ^ "/" ^ rule ^ " is not maude_subsume (assumed)") :: !notes;
+                      []
+                  | several ->
+                      notes := ("relation " ^ name ^ ": several rules only check their output: "
+                                ^ String.concat ", " (List.map (fun (rule, _, _, _) -> rule) several)) :: !notes;
+                      []
+                in
+                match functional source ~subsumed relation mixop count rules with
                 | Ok proof ->
                     Some {target = Relation name; hint = "maude_compute"; status = Proven;
                           reason = why ^ "; functional: " ^ proof}
@@ -208,4 +340,4 @@ let analyze ~strict source =
                   reason = "premise in " ^ first.site ^ "; every use gives all arguments"})
       all
   in
-  results, List.rev !notes
+  results @ List.rev !subsume_results, List.rev !notes

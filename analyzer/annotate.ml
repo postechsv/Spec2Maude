@@ -11,7 +11,9 @@ let analyze ~strict source =
   let sorts = Sorts.analyze source in
   let relations, relation_notes = Relations.analyze ~strict source in
   let stored, stored_notes = Stored.analyze source in
-  sorts @ relations @ stored, relation_notes @ stored_notes
+  let focus, focus_notes = Focus.analyze source in
+  let disjoint = Disjoint.analyze source in
+  sorts @ relations @ stored @ focus @ disjoint, relation_notes @ stored_notes @ focus_notes
 
 (* The name and string arguments of a hint text such as maude_subsort "u". *)
 let parse_hint text =
@@ -43,6 +45,7 @@ let present source result =
     | Relation r -> relation_hints source r
     | Definition d -> definition_hints source d
     | Field (record, field) -> field_hints source record field
+    | Rule (relation, rule) -> rule_hints source relation rule
   in
   List.exists
     (fun (hint : Il.Ast.hint) -> hint.hintid.it = name && texts name [hint] = args)
@@ -91,6 +94,8 @@ let position file lines target =
            Option.map (back lines) (equals lines typ.at.left)
        | RelD (id, _, _, _), Relation r when id.it = r -> Some (back lines def.at.right)
        | DecD (id, _, _, _), Definition d when id.it = d -> Some (back lines def.at.right)
+       | RuleD (id, _, rule, _, _, _), Rule (r, n) when id.it = r && rule.it = n ->
+           Some (back lines def.at.right)
        | _ -> None)
 
 let insert_at lines insertions =
@@ -111,7 +116,8 @@ let write_file path contents =
 
 (* Writes the files to dir and returns the results that were added. *)
 let annotate files dir results =
-  let added = List.filter (fun result -> not (present (Source.load files) result)) results in
+  let source = Source.load files in
+  let added = List.filter (fun result -> not (present source result)) results in
   let targets =
     List.fold_left
       (fun targets result -> if List.mem result.target targets then targets else targets @ [result.target])
@@ -120,7 +126,12 @@ let annotate files dir results =
   let text target =
     added
     |> List.filter_map (fun result ->
-         if result.target = target then Some (" hint(" ^ result.hint ^ ")") else None)
+         if result.target <> target then None
+         else
+           match target with
+           (* A rule hint on its own line after the premises, as written in the source. *)
+           | Rule _ -> Some ("\n  hint(" ^ result.hint ^ ")")
+           | Syntax _ | Relation _ | Definition _ | Field _ -> Some (" hint(" ^ result.hint ^ ")"))
     |> String.concat ""
   in
   let placed = ref [] in
