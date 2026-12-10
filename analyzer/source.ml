@@ -166,7 +166,9 @@ type target =
   | Field of string * string  (* record type, field atom *)
   | Rule of string * string   (* relation, rule *)
 
-type status = Proven | Assumed
+(* A Choice hint chooses how a meaning is translated, not what it is
+   (k_heatcool: heating and cooling instead of rewrite conditions). *)
+type status = Proven | Assumed | Choice
 
 type result = {target : target; hint : string; status : status; reason : string}
 
@@ -176,3 +178,38 @@ let target_string = function
   | Definition name -> "def $" ^ name
   | Field (record, field) -> "syntax " ^ record ^ " field " ^ field
   | Rule (relation, rule) -> "rule " ^ relation ^ "/" ^ rule
+
+(* The name and string arguments of a hint text such as maude_subsort "u". *)
+let parse_hint text =
+  match String.index_opt text ' ' with
+  | None -> text, []
+  | Some i ->
+      let args = String.sub text (i + 1) (String.length text - i - 1) in
+      String.sub text 0 i,
+      String.split_on_char '"' args |> List.filteri (fun k _ -> k mod 2 = 1)
+
+(* The source with the hints of results added, as if written, for the
+   analyses that read hints. *)
+let with_results source results =
+  let hint text =
+    let name, args = parse_hint text in
+    let exp it = it $ no_region in
+    { hintid = name $ no_region
+    ; hintexp =
+        exp (match args with
+             | [] -> El.Ast.SeqE []
+             | [arg] -> El.Ast.TextE arg
+             | args -> El.Ast.SeqE (List.map (fun arg -> exp (El.Ast.TextE arg)) args)) }
+  in
+  let hintdef result =
+    let id name = name $ no_region in
+    let def it = Some (it $ no_region) in
+    match result.target with
+    | Syntax name -> def (TypH (id name, [hint result.hint]))
+    | Relation name -> def (RelH (id name, [hint result.hint]))
+    | Definition name -> def (DecH (id name, [hint result.hint]))
+    | Rule (relation, rule) -> def (RuleH (id relation, id rule, [hint result.hint]))
+    | Field _ -> None
+  in
+  {source with hints = source.hints @ List.filter_map hintdef results}
+
