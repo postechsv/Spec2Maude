@@ -1,18 +1,17 @@
-(* The analysis driver and its output: a copy of the SpecTec files with the
-   hints added. A field hint is written after the field's type, since SpecTec
-   has no standalone declaration for one; the others are standalone hint
-   declarations in one added file, read after the source files. *)
+(* The analysis driver and its output: a copy of the SpecTec files with each
+   added hint written in its declaration, as a person would write it: a field
+   hint after the field's type, a syntax hint before its `=`, a relation or
+   definition hint at the end of its header. A target declared several times
+   gets its hints at its first declaration. *)
 
 open Util.Source
 open Source
 
-let hints_file = "zz-analysis-hints.spectec"
-
 let analyze ~strict source =
-  let sorts, sort_notes = Sorts.analyze ~strict source in
+  let sorts = Sorts.analyze source in
   let relations, relation_notes = Relations.analyze ~strict source in
   let stored, stored_notes = Stored.analyze source in
-  sorts @ relations @ stored, sort_notes @ relation_notes @ stored_notes
+  sorts @ relations @ stored, relation_notes @ stored_notes
 
 (* The name and string arguments of a hint text such as maude_subsort "u". *)
 let parse_hint text =
@@ -49,26 +48,49 @@ let present source result =
     (fun (hint : Il.Ast.hint) -> hint.hintid.it = name && texts name [hint] = args)
     hints
 
-(* Where a field hint goes: after the field's type (and premises) in the
-   EL source, as a 1-based line and 0-based column. *)
-let field_position file record field =
+(* The position just after the last non-blank character before pos. *)
+let rec back lines (pos : pos) =
+  let line = lines.(pos.line - 1) in
+  if pos.column > 0 && (line.[pos.column - 1] = ' ' || line.[pos.column - 1] = '\t') then
+    back lines {pos with column = pos.column - 1}
+  else if pos.column = 0 && pos.line > 1 then
+    back lines {pos with line = pos.line - 1; column = String.length lines.(pos.line - 2)}
+  else pos
+
+(* The position of the `=` that precedes pos. *)
+let rec equals lines (pos : pos) =
+  let line = lines.(pos.line - 1) in
+  match String.rindex_from_opt line (min (pos.column - 1) (String.length line - 1)) '=' with
+  | Some column when pos.column > 0 -> Some {pos with column}
+  | _ when pos.line > 1 ->
+      equals lines {pos with line = pos.line - 1; column = String.length lines.(pos.line - 2)}
+  | _ -> None
+
+(* Where the hints of target go in file, if it is declared there. *)
+let position file lines target =
   Frontend.Parse.parse_file file
   |> List.find_map (fun (def : El.Ast.def) ->
-       match def.it with
-       | TypD (id, _, _, {it = StrT (_, _, fields, _); _}, _) when id.it = record ->
+       match def.it, target with
+       | TypD (id, _, _, {it = StrT (_, _, fields, _); _}, _), Field (record, field)
+         when id.it = record ->
            List.find_map
              (function
                | El.Ast.Elem (atom, ((typ : El.Ast.typ), prems), _)
                  when El.Print.string_of_atom atom = field ->
                    let ends =
-                     typ.at.right
-                     :: List.filter_map
-                          (function El.Ast.Elem (prem : El.Ast.prem) -> Some prem.at.right | Nl -> None)
-                          prems
+                     List.filter_map
+                       (function El.Ast.Elem (prem : El.Ast.prem) -> Some prem.at.right | Nl -> None)
+                       prems
                    in
                    Some (List.fold_left max typ.at.right ends)
                | _ -> None)
              fields
+       | (FamD (id, _, _) | HintD {it = TypH (id, {it = ""; _}, _); _}), Syntax t when id.it = t ->
+           Some (back lines def.at.right)
+       | TypD (id, {it = ""; _}, _, typ, _), Syntax t when id.it = t ->
+           Option.map (back lines) (equals lines typ.at.left)
+       | RelD (id, _, _, _), Relation r when id.it = r -> Some (back lines def.at.right)
+       | DecD (id, _, _, _), Definition d when id.it = d -> Some (back lines def.at.right)
        | _ -> None)
 
 let insert_at lines insertions =
@@ -87,53 +109,48 @@ let read_lines file = In_channel.with_open_bin file In_channel.input_all |> Stri
 let write_file path contents =
   Out_channel.with_open_bin path (fun channel -> output_string channel contents)
 
-let declaration = function
-  | Syntax t -> "syntax " ^ t
-  | Relation r -> "relation " ^ r
-  | Definition d -> "def $" ^ d
-  | Field _ -> assert false
-
 (* Writes the files to dir and returns the results that were added. *)
 let annotate files dir results =
   let added = List.filter (fun result -> not (present (Source.load files) result)) results in
-  let fields, others =
-    List.partition (fun result -> match result.target with Field _ -> true | _ -> false) added
-  in
-  if not (Sys.file_exists dir) then Sys.mkdir dir 0o755;
-  List.iter
-    (fun file ->
-      let insertions =
-        List.filter_map
-          (fun result ->
-            match result.target with
-            | Field (record, field) ->
-                field_position file record field
-                |> Option.map (fun pos -> pos, " hint(" ^ result.hint ^ ")")
-            | _ -> None)
-          fields
-      in
-      let lines = insert_at (Array.of_list (read_lines file)) insertions in
-      write_file (Filename.concat dir (Filename.basename file))
-        (String.concat "\n" (Array.to_list lines)))
-    files;
   let targets =
     List.fold_left
       (fun targets result -> if List.mem result.target targets then targets else targets @ [result.target])
-      [] others
+      [] added
   in
-  let lines =
+  let text target =
+    added
+    |> List.filter_map (fun result ->
+         if result.target = target then Some (" hint(" ^ result.hint ^ ")") else None)
+    |> String.concat ""
+  in
+  let placed = ref [] in
+  let file_lines =
     List.map
-      (fun target ->
-        declaration target ^ " "
-        ^ String.concat " "
-            (List.filter_map
-               (fun result -> if result.target = target then Some ("hint(" ^ result.hint ^ ")") else None)
-               others))
-      targets
+      (fun file ->
+        let lines = Array.of_list (read_lines file) in
+        let insertions =
+          List.filter_map
+            (fun target ->
+              if List.mem target !placed then None
+              else
+                position file lines target
+                |> Option.map (fun pos -> placed := target :: !placed; pos, text target))
+            targets
+        in
+        file, insert_at lines insertions)
+      files
   in
-  write_file (Filename.concat dir hints_file)
-    (";; Hints added by spec2maude analyze; field hints are in the files.\n\n"
-     ^ String.concat "\n" lines ^ "\n");
+  List.iter
+    (fun target ->
+      if not (List.mem target !placed) then
+        failwith ("spec2maude analyze: no declaration of " ^ target_string target))
+    targets;
+  if not (Sys.file_exists dir) then Sys.mkdir dir 0o755;
+  List.iter
+    (fun (file, lines) ->
+      write_file (Filename.concat dir (Filename.basename file))
+        (String.concat "\n" (Array.to_list lines)))
+    file_lines;
   added
 
 let report results notes =

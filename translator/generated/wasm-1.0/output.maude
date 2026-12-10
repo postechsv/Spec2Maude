@@ -787,6 +787,10 @@ mod SPEC2MAUDE-GENERATED is
 
   op invoke : SpectecTerminal Nat ValList ~> SpectecTerminal .
 
+  op unzip-growtable : SpectecTerminals ~> SpectecTerminals .
+
+  op map-growtable : SpectecTerminals ~> SpectecTerminals .
+
   op unzip-LOCAL : SpectecTerminals ~> SpectecTerminals .
 
   op map-default : SpectecTerminals ~> ValList .
@@ -809,8 +813,6 @@ mod SPEC2MAUDE-GENERATED is
 
   op map-instexport : SpectecTerminals SpectecTerminals SpectecTerminals SpectecTerminals SpectecTerminals SpectecTerminals SpectecTerminals SpectecTerminals SpectecTerminals ~> SpectecTerminals .
 
-  op map-initelem : SpectecTerminals ~> SpectecTerminals .
-
   op map-CALL : SpectecTerminals ~> SpectecTerminals .
 
   op unzip-instantiate : SpectecTerminals ~> SpectecTerminal .
@@ -827,6 +829,8 @@ mod SPEC2MAUDE-GENERATED is
 
   op bind-exp : SpectecTerminal SpectecTerminals ~> SpectecTerminals .
 
+  op all-growtable : Nat SpectecTerminals ~> Bool .
+
   op all-growmemory : SpectecTerminal SpectecTerminals ~> Bool .
 
   op bind-instantiate : SpectecTerminal SpectecTerminals ~> ValList-Iteration [frozen (1 2)] .
@@ -839,13 +843,13 @@ mod SPEC2MAUDE-GENERATED is
 
   var LIFT-ELEMENT-3 : admininstr .
 
-  vars VALUE I J N-3 N-2 M-3 U32 VALUE-5 SZ LABELIDX TYPEIDX IN I_1 I_2 IN_1 IN_2 FA GA TA MA X-4 A C-3 INPUT-FIELD L L' K CASE-PART1 N_FUNC N_GLOBAL N_TABLE N_MEM N_F ITER-COUNT I_FUNC I_GLOBAL I_TABLE I_MEM X'-1-2 X'-2 X-1-2 J-2-3 I_E-1-2 : Nat .
+  vars VALUE I J N-3 N-2 M-3 U32 VALUE-5 SZ LABELIDX TYPEIDX IN I_1 I_2 IN_1 IN_2 FA GA TA MA X-4 A I' C-3 INPUT-FIELD L L' K CASE-PART1 N_FUNC N_GLOBAL N_TABLE N_MEM N_F ITER-COUNT I_FUNC I_GLOBAL I_TABLE I_MEM X'-1-2 X'-2 X-1-2 J-2-3 I_E-1-2 : Nat .
 
-  vars N'* W* W'** W'* X* CHAR* VALUE-4 U32? MUT-2 VALTYPE* VALTYPE*-2 EXTERNTYPE* EXTERNTYPE*-2 BLOCKTYPE LABELIDX* VALUE2-2 SZ? INN? LOCAL* FUNCIDX* BYTE* NAME NAME-2 TYPE* IMPORT* FUNC* GLOBAL* TABLE* MEM* ELEM* DATA* START? EXPORT* XT* VALUE-8 VALUE-9 VALUE-10 VALUE-11 VALUE-12 XV* B* J? VALUE-16 VALUE-17 T? L* MEMBER-PREFIX MEMBER-SUFFIX T_1* T_2* CASE-PART2 T* EXTERNADDR'* FUNC'* FA'* GLOBALTYPE'* GA'* TABLETYPE'* TA'* MEMTYPE'* MA'* FA* GA* TA* MA* CASE-PART1-2 CASE-PART3-2 CASE-PART4 CASE-PART5 CASE-PART6 CASE-PART7 CASE-PART8 CASE-PART9 CASE-PART10 FT* EXPR_1* GLOBALTYPE* TABLETYPE* MEMTYPE* EXTERNADDR* FA_EX* GA_EX* TA_EX* MA_EX* XI* A'** A* I'* B'** FUNCTYPE* EXPR_G* EXPR_E* X** B** EXPR_D* X'? I_E* I_D* PROJECT-REST PROJECT-COLUMN-1 T*-REST PROJECT-COLUMN-2 EXPORT*-REST A*-REST X*-2 X*-1 X*-1*-REST X-1*-REST EXPR_G-1*-REST REST-2 EXPR_E-1*-REST : SpectecTerminals .
+  vars N'* W* W'** W'* X* CHAR* VALUE-4 U32? MUT-2 VALTYPE* VALTYPE*-2 EXTERNTYPE* EXTERNTYPE*-2 BLOCKTYPE LABELIDX* VALUE2-2 SZ? INN? LOCAL* FUNCIDX* BYTE* NAME NAME-2 TYPE* IMPORT* FUNC* GLOBAL* TABLE* MEM* ELEM* DATA* START? EXPORT* XT* VALUE-8 VALUE-9 VALUE-10 VALUE-11 VALUE-12 XV* B* FIELD-PART2 J? A* VALUE-16 VALUE-17 T? L* MEMBER-PREFIX MEMBER-SUFFIX T_1* T_2* CASE-PART2 T* EXTERNADDR'* FUNC'* FA'* GLOBALTYPE'* GA'* TABLETYPE'* TA'* MEMTYPE'* MA'* FA* GA* TA* MA* CASE-PART1-2 CASE-PART3-2 CASE-PART4 CASE-PART5 CASE-PART6 CASE-PART7 CASE-PART8 CASE-PART9 CASE-PART10 FT* EXPR_1* GLOBALTYPE* TABLETYPE* MEMTYPE* EXTERNADDR* FA_EX* GA_EX* TA_EX* MA_EX* XI* A'** I'* B'** FUNCTYPE* EXPR_G* EXPR_E* X** B** EXPR_D* X'? I_E* I_D* PROJECT-REST PROJECT-COLUMN-1 A*-REST T*-REST PROJECT-COLUMN-2 EXPORT*-REST X*-2 X*-1 X*-1*-REST X-1*-REST EXPR_G-1*-REST REST-2 EXPR_E-1*-REST : SpectecTerminals .
 
   var X : SpectecType .
 
-  vars W VALUE-3 VALTYPE INN FNN INN_1 INN_2 FNN_2 FNN_1 SX VALUE2 VALTYPE_1 VALTYPE_2 VALUE3 MEMARG GLOBALTYPE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FN FN_1 FN_2 VALUE-13 VALUE-14 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI I'-2 MI' T UNOP-2 C_1 C-2 BINOP-2 C_2 TESTOP-2 RELOP-2 T_1-2 T_2-2 CVTOP-2 Z ENABLED-INPUT1 MM FUNC-3 AO RESULT-2 F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE MODULE-2 S_3 S_4 MODULEINST_INIT F_INIT EXPORT-3 : SpectecTerminal .
+  vars W VALUE-3 VALTYPE INN FNN INN_1 INN_2 FNN_2 FNN_1 SX VALUE2 VALTYPE_1 VALTYPE_2 VALUE3 MEMARG GLOBALTYPE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FN FN_1 FN_2 VALUE-13 VALUE-14 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI FIELD-PART1 TI' I'-2 MI' T UNOP-2 C_1 C-2 BINOP-2 C_2 TESTOP-2 RELOP-2 T_1-2 T_2-2 CVTOP-2 Z ENABLED-INPUT1 MM FUNC-3 AO RESULT-2 F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE MODULE-2 S_3 S_4 MODULEINST_INIT F_INIT EXPORT-3 : SpectecTerminal .
 
   vars I-2 VALUE-2 EXP EXP-1 J_1 J_2 : Int .
 
@@ -1911,6 +1915,17 @@ mod SPEC2MAUDE-GENERATED is
 
   eq with-meminst(S-2 ; F, X-4, MI) = (S-2 [. 'MEMS = map-write(S-2 . 'MEMS, #rat(map-read((F . 'MODULE) . 'MEMS, X-4)), MI) ]) ; F .
 
+  ceq growtable(TI, N-3) = TI'
+    if { (field('TYPE, FIELD-PART1) ; field('REFS, FIELD-PART2)) } := TI
+      /\ [ I .. J? ] := FIELD-PART1
+      /\ size(J?) <= 1
+      /\ A* := unzip-growtable(map-list(FIELD-PART2))
+      /\ I' := size(A*) + N-3
+      /\ _and_(I' >= 0, I' <= 4294967295)
+      /\ all-growtable(I', J?)
+      /\ I' < 4294967296
+      /\ TI' := { (field('TYPE, [ I' .. J? ]) ; field('REFS, map-of(map-growtable(A*) repeatSeq(N-3, seq(nil))))) } .
+
   ceq growmemory(MI, N-3) = MI'
     if { (field('TYPE, [ I .. J? ]) ; field('BYTES, B*)) } := MI
       /\ size(J?) <= 1
@@ -2550,7 +2565,7 @@ mod SPEC2MAUDE-GENERATED is
 
   ceq initelem(S-2, MODULEINST, (# I) I'*, seq(A*) A'**) = S_2
     if typecheck(A'**, iterList(addr))
-      /\ S_1 := S-2 [. 'TABLES = map-write(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0)), map-read(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0))) [. 'REFS = map-write-range(map-read(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0))) . 'REFS, I, size(A*), map-initelem(A*)) ]) ]
+      /\ S_1 := S-2 [. 'TABLES = map-write(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0)), map-read(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0))) [. 'REFS = map-write-range(map-read(S-2 . 'TABLES, #rat(map-read(MODULEINST . 'TABLES, 0))) . 'REFS, I, size(A*), map-growtable(A*)) ]) ]
       /\ S_2 := initelem(S_1, MODULEINST, I'*, A'**) .
 
   eq initdata(S-2, MODULEINST, nil, nil) = S-2 .
@@ -2584,6 +2599,15 @@ mod SPEC2MAUDE-GENERATED is
       /\ F := { (field('LOCALS, map-of(nil)) ; field('MODULE, { (field('TYPES, map-of(nil)) ; (field('FUNCS, map-of(nil)) ; (field('GLOBALS, map-of(nil)) ; (field('TABLES, map-of(nil)) ; (field('MEMS, map-of(nil)) ; field('EXPORTS, map-of(nil))))))) })) }
       /\ T_1* -> T_2* := map-read(spectec-funcinst(S-2 ; F), FA) . 'TYPE
       /\ N-3 = size(T_1*) .
+
+  eq unzip-growtable(nil) = nil .
+
+  ceq unzip-growtable(seq((# A) ?) PROJECT-REST) = (# A) PROJECT-COLUMN-1
+    if PROJECT-COLUMN-1 := unzip-growtable(PROJECT-REST) .
+
+  eq map-growtable(nil) = nil .
+
+  eq map-growtable((# A) A*-REST) = seq((# A) ?) map-growtable(A*-REST) .
 
   eq unzip-LOCAL(nil) = nil .
 
@@ -2634,10 +2658,6 @@ mod SPEC2MAUDE-GENERATED is
 
   eq map-instexport(FA_EX*, FA*, GA_EX*, GA*, TA_EX*, TA*, MA_EX*, MA*, EXPORT-3 EXPORT*-REST) = instexport(FA_EX* FA*, GA_EX* GA*, TA_EX* TA*, MA_EX* MA*, EXPORT-3) map-instexport(FA_EX*, FA*, GA_EX*, GA*, TA_EX*, TA*, MA_EX*, MA*, EXPORT*-REST) .
 
-  eq map-initelem(nil) = nil .
-
-  eq map-initelem((# A) A*-REST) = seq((# A) ?) map-initelem(A*-REST) .
-
   eq map-CALL(nil) = nil .
 
   eq map-CALL((# X'-1-2) ?) = CALL(X'-1-2) ? .
@@ -2675,6 +2695,11 @@ mod SPEC2MAUDE-GENERATED is
     if INN := VALTYPE
       /\ typecheck(INN, Inn)
       /\ SZ < spectec-size(INN) .
+
+  eq all-growtable(I', nil) = true .
+
+  ceq all-growtable(I', (# J) ?) = true
+    if I' <= J .
 
   eq all-growmemory(I'-2, nil) = true .
 

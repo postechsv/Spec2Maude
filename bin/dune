@@ -1,7 +1,7 @@
 (executable
  (name spec2maude)
  (modules spec2maude)
- (libraries frontend util spec2maude_translate))
+ (libraries frontend util spec2maude_translate spec2maude_analyze))
 
 (executable
  (name il2json)

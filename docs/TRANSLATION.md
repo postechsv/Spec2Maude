@@ -253,9 +253,20 @@ Nonempty lists are distinguished by the sort `SpectecNeTerminals`, as in the pre
 (`SpectecTerminal < SpectecNeTerminals < SpectecTerminals`). The shared list check
 `typecheck(T NTS, TYPE)` recurses only when there are two or more elements, and since the empty list is a
 valid value of `t*`, `typecheck(nil, TYPE) = true` is kept. For each typed list root,
-`NeXList < SpectecNeTerminals` is generated as well. The current Wasm `val < instr` lists share `nil` and `__`.
-No path that generates a separate concatenation operation is provided, and a hint combination in which the list sorts do not form one
-subsort chain is rejected (`Unsupported`).
+`NeXList < SpectecNeTerminals` is generated as well. Typed lists share `nil` and `__`.
+
+Two incomparable marked sorts can share terms: a constructor of both source types (in Wasm 2.0,
+`CONST`, `VCONST`, `REF.NULL` are both `val` and `instr`), and, for two typed lists, `nil` and the
+lists of shared elements. Such a term would have both sorts and no least one, so the signature would
+not be preregular (Maude manual, "Terms and preregularity"). The translator (`hintd.ml:add_meets`)
+declares their intersection sort `a&b` below both, as the prelude declares `NzNat` below `Nat` and
+`NzInt`: the shared constructors get the result sort `a&b`, and if both are typed lists, `A&bList`
+is a typed list below both lists, so `nil` has the least sort `A&bList`. An intersection is named by
+its components; one is added for the minimal owners of every shared constructor and for every set of
+typed lists. They are ordered by the marked sorts above them: `c < a&b` when `c < a` and `c < b`, and
+`a&b&c < a&b`. A constructor whose owners give it different payload types or premises is not one
+value of both types; it gets no intersection and is rejected (`Unsupported`). Wasm 2.0 has
+`instr&val` (`val < admininstr`, `instr < admininstr`).
 
 `typecheck` checks values and lists that belong to `SpectecTerminals`. The failure
 equations are also defined with sort variables. An option type `t?` is checked with `iterOpt(t)`,
@@ -322,6 +333,11 @@ search for duplicate entries of the same key every time. A read or write of a mi
 as in the source, there is no value.
 A function `def $f(..) : t* hint(maude_map)` means that its result is such a field, and the calls `$f(..)[i]`,
 `|$f(..)|` are translated to map operations. Each clause of the function must return a maude_map field.
+
+A record pattern binds a map field to a variable as is (as for an array). A pattern of the field that
+is not a variable (1.0 `$growtable`: `ti = {TYPE .., REFS ?(a)*}`) is matched against `map-list(ti . 'REFS)`,
+the stored sequence in index order (`map-list(sized-map(s S, (S |=> T, M))) = map-list(sized-map(S, M)) T`),
+so it binds what it binds in the source.
 
 | source | Maude |
 |---|---|
@@ -410,7 +426,7 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 
 | Hint | Role and applicability conditions |
 | --- | --- |
-| `maude_sort` | Gives a source type a separate Maude sort and list representation. The sorts used as lists must form one subsort chain. Without it, the general `SpectecTerminals` representation is used. |
+| `maude_sort` | Gives a source type a separate Maude sort and list representation. Incomparable sorts that share terms get an intersection sort. Without it, the general `SpectecTerminals` representation is used. |
 | `maude_subsort "T"` | Subsort relation between the marked source types. A wrong target or a cycle is rejected. |
 | `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. This condition is not checked (it holds for Wasm `byte`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
@@ -458,7 +474,7 @@ are separate checks. Source functions and rules are not deleted because they are
   for C = {} and closed types (semantic review, not proved).
   For all 169 pairs of abstract heap types, the results were compared with values computed from the source definition, confirming agreement and termination.
 - Queries during execution have C = {}, so the `_IDX`, `REC` rules are translated but do not apply.
-- `BYTES` fields of `meminst`, `datainst`: `maude_array`. The source keeps memory (1 page = 65,536 cells) and
+- `BYTES` fields of `meminst` (and of `datainst` in 3.0): `maude_array`. The source keeps memory (1 page = 65,536 cells) and
   data segment bytes as the list `byte*`. With a list, the range check `|$mem(z,x).BYTES|` counts
   the cells every time, and memory creation builds an element per cell (confirmed in the Maude profile).
   The source uses are length, element and range reads, range write (`$with_mem`), whole write (`$with_data`),
@@ -478,7 +494,8 @@ are separate checks. Source functions and rules are not deleted because they are
   configuration of the execution relation (state = store and frame: the store, the instances, `moduleinst`, `frame`).
   The validation and syntax records (`context`, `free`) are not states and keep lists. In that scope, every field whose
   source uses are all forms of the tables above is stored: as `maude_array` if its element is a number with 0
-  (`byte`), otherwise as `maude_map`. A definition that returns such a whole field (`def $globalinst((s; f)) = s.GLOBALS`)
+  (`byte`) and the spec fills it with zeros (`0^n`, `s 0^n`) or slice-reads it, otherwise as `maude_map`
+  (2.0 `datainst.BYTES` is built from a list and read by index, so it is a map). A definition that returns such a whole field (`def $globalinst((s; f)) = s.GLOBALS`)
   is marked `maude_map` as a function. Each field was checked alone and all together by translating with the hint and
   comparing the diagnostics.
 
@@ -489,7 +506,8 @@ are separate checks. Source functions and rules are not deleted because they are
   | 3.0 | all ten `store` fields; `moduleinst` TAGS GLOBALS MEMS TABLES FUNCS DATAS ELEMS EXPORTS; `tableinst.REFS`; `structinst.FIELDS`; `arrayinst.FIELDS`; `frame.LOCALS` | none | `moduleinst.TYPES` (whole list to `$subst_all_valtype` in `$inst_valtype`), `eleminst.REFS` (slice `REFS[i : n]`), `exninst.FIELDS` (whole read in `throw_ref-handler-catch`) |
 
   `context` fields together hit a translator limit: in 3.0 `Module_ok`, the premise `C' = {.., GLOBALS gt_I*, .., REFS x*}`
-  lists the other fields as `[]`, and a record pattern is supported only if every stored field in it binds a variable.
+  lists the other fields as `[]`, and a record pattern is supported only if every stored field in it binds a variable
+  (or, for a map field, is matched by a non-variable pattern).
 
 ### Numeric builtins and profile
 
@@ -887,11 +905,9 @@ These cases follow the IL meaning directly; none names a Wasm construct.
   `maude_disjoint` hint and disjointness argument (its first clause contains shape constructions, whose case premises
   prevent stating its complement).
 - `maude_subsort "instr"` on `val` is exact in 1.0 (values are `CONST`) and 3.0 (`instr` includes the
-  administrative instructions), but in 2.0 `val` contains `REF.FUNC_ADDR` and `REF.HOST_ADDR`, which are
-  `admininstr` but not `instr`. So `val < instr` makes a Maude variable of sort `instr` also match these two
-  values. Explicit `typecheck(_, instr)` still rejects them. This is an assumption, not a proof: the two values arise only
-  during execution, in `admininstr*` positions, while the positions typed `instr*` (block bodies, `LABEL_`
-  continuations, the instructions after a `BR` or `RETURN`) hold instructions of the module.
+  administrative instructions). In 2.0 `val` contains `REF.FUNC_ADDR` and `REF.HOST_ADDR`, which are
+  `admininstr` but not `instr`, so `val` is `maude_subsort "admininstr"`, and the values it shares with
+  `instr` have the intersection sort `instr&val`.
 - Two pattern bindings do not recheck the type of the bound variable: `(e!C).0` as a pattern binds `e` to
   `Ĉ(u)` without the case premise of `e`'s type (IL `MATCH-guess` needs `Ok_subst`), and an otherwise rule after a
   rule with a case premise inside a premise requires those case premises on its own inputs, which can only stop it

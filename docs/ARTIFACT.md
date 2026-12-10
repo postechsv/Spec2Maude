@@ -201,6 +201,22 @@ dune exec bin/wasm2maude.exe --
 The second command prints its command summary and exits nonzero because no
 subcommand was selected.
 
+### Hint analysis
+
+`spec2maude analyze` reads SpecTec files and writes a copy with the Maude hints
+that the spec itself determines, then prints each added hint with its reason
+([HINT_ANALYSIS.md](HINT_ANALYSIS.md)). Translate the copy as usual:
+
+```sh
+dune exec bin/spec2maude.exe -- analyze -o /tmp/wasm-3.0-hints spectec/wasm-3.0
+dune exec bin/spec2maude.exe -- -o /tmp/out/output.maude \
+  --builtins translator/builtins/core.maude translator/builtins/vector.maude \
+  translator/builtins/wasm-3.0.maude /tmp/wasm-3.0-hints/*.spectec
+```
+
+A hint marked `ASSUMED` rests on a fact the analysis could not prove; `--strict`
+leaves such hints out.
+
 ### Reusable Wasm calls in a composed model
 
 `module` encodes a `.wat`/`.wasm` module (`--term-only` emits just the term).

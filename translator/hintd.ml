@@ -393,6 +393,10 @@ let common_sort = function
 let list_sort sort =
   String.capitalize_ascii sort ^ "List"
 
+(* The name of the intersection sort of marked sorts (see add_meets). *)
+let meet_name components = String.concat "&" (List.sort_uniq String.compare components)
+let components sort = String.split_on_char '&' sort
+
 let constructor_result_sort metadata constructor =
   let owners =
     metadata.owners
@@ -416,11 +420,32 @@ let constructor_result_sort metadata constructor =
            (fun owner -> is_subsort metadata.edges [] candidate owner)
            owners)
   in
+  let minimal =
+    List.filter
+      (fun candidate ->
+        not (List.exists
+               (fun owner -> owner <> candidate && is_subsort metadata.edges [] owner candidate)
+               owners))
+      owners
+  in
   match most_specific with
   | [owner] -> owner
   | [] when owners = [] -> "SpectecTerminal"
+  | [] when List.mem (meet_name minimal) metadata.annotated -> meet_name minimal
   | [] -> fail "constructor has incomparable annotated owners"
   | _ -> fail "constructor has ambiguous annotated owners"
+
+(* The sort of a type whose cases have these sorts: their common sort, or
+ * the greatest of them if it lies above all the others (a case sort below an
+ * intersection, such as val&instr below val). *)
+let common_sort_of metadata sorts =
+  match
+    List.filter
+      (fun sort -> List.for_all (fun other -> is_subsort metadata.edges [] other sort) sorts)
+      (List.sort_uniq String.compare sorts)
+  with
+  | [sort] -> sort
+  | _ -> common_sort sorts
 
 let rec sort_of_typ_seen metadata seen typ =
   match typ.it with
@@ -437,7 +462,7 @@ let rec sort_of_typ_seen metadata seen typ =
       | Some insts ->
           insts
           |> List.map (sort_of_inst metadata (id.it :: seen))
-          |> common_sort
+          |> common_sort_of metadata
       end
   | VarT _ -> "SpectecTerminal"
   | _ -> primitive_sort typ
@@ -456,21 +481,132 @@ and sort_of_inst metadata seen inst =
              | TupT [(_, payload)] -> sort_of_typ_seen metadata seen payload
              | _ -> "SpectecTerminal"
            else constructor_result_sort metadata mixop)
-      |> common_sort
+      |> common_sort_of metadata
 
-(* Shared list constructors require a chain: incomparable lists would give
- * their common empty constructor two incomparable least sorts. *)
+(* The cases (payload type and premises) of [constructor] in type [name],
+ * through hole-only cases and aliases, as in constructors_of_name. *)
+let rec constructor_cases definitions seen name constructor =
+  if List.mem name seen then []
+  else
+    List.assoc_opt name definitions
+    |> Option.value ~default:[]
+    |> List.concat_map (fun inst ->
+         match inst.it with
+         | InstD (_, _, {it = AliasT typ; _}) ->
+             transparent_cases definitions (name :: seen) typ constructor
+         | InstD (_, _, {it = StructT _; _}) -> []
+         | InstD (_, _, {it = VariantT cases; _}) ->
+             List.concat_map
+               (fun (mixop, (typ, _, prems), _) ->
+                 if Mixop.is_hole_only mixop then
+                   transparent_cases definitions (name :: seen) typ constructor
+                 else if Il.Eq.eq_mixop mixop constructor then [typ, prems]
+                 else [])
+               cases)
+
+and transparent_cases definitions seen typ constructor =
+  match typ.it with
+  | VarT (id, _) -> constructor_cases definitions seen id.it constructor
+  | TupT [(_, typ)] | IterT (typ, _) -> transparent_cases definitions seen typ constructor
+  | BoolT | NumT _ | TextT | TupT _ -> []
+
+(* Intersection sorts. Two incomparable marked sorts may share terms: a
+ * constructor of both types, and, for two typed lists, nil and the lists of
+ * shared elements. Such a term has both sorts and no least one, so the
+ * signature is not preregular (Maude manual, "Terms and preregularity").
+ * Their intersection gets its own sort a&b, as the prelude declares NzNat
+ * below Nat and NzInt; it is the result sort of the shared constructors, and
+ * a typed list if all its components are.
+ *
+ * An intersection is named by its components, an antichain of marked sorts.
+ * Needed: the minimal owners of each constructor that has several, and,
+ * closed under union, every set of typed lists. The order over marked sorts
+ * and intersections is inclusion of the marked sorts above: x <= y iff every
+ * marked sort above y is above x. So c < a&b exactly when c < a and c < b, and
+ * a&b&c < a&b. Each intersection gets the edges to and from the sorts next to
+ * it in this order. A constructor whose minimal owners give it different
+ * payload types or premises is not one value of both types: no intersection,
+ * so constructor_result_sort rejects it. *)
+let add_meets definitions owners annotated edges lists =
+  let below a b = is_subsort edges [] a b in
+  let minimal sorts =
+    let sorts = List.sort_uniq String.compare sorts in
+    List.filter (fun a -> not (List.exists (fun b -> b <> a && below b a) sorts)) sorts
+  in
+  let same_case constructor sorts =
+    match List.concat_map (fun sort -> constructor_cases definitions [] sort constructor) sorts with
+    | [] -> false
+    | (typ, prems) :: cases ->
+        List.for_all
+          (fun (typ', prems') ->
+            Il.Eq.eq_typ typ typ' && Il.Eq.eq_list Il.Eq.eq_prem prems prems')
+          cases
+  in
+  let constructor_meets =
+    List.filter_map
+      (fun (constructor, sorts) ->
+        match minimal sorts with
+        | _ :: _ :: _ as meet when same_case constructor meet -> Some meet
+        | _ -> None)
+      owners
+  in
+  let rec close sets =
+    let unions =
+      List.concat_map (fun a -> List.map (fun b -> minimal (a @ b)) sets) sets
+      |> List.filter (fun set -> not (List.mem set sets))
+      |> List.sort_uniq compare
+    in
+    if unions = [] then sets else close (sets @ unions)
+  in
+  let list_meets = close (List.map (fun sort -> [sort]) lists) in
+  let meets =
+    List.sort_uniq compare (constructor_meets @ list_meets)
+    |> List.filter (fun set -> List.length set > 1)
+  in
+  let up components =
+    List.filter (fun sort -> List.exists (fun c -> below c sort) components) annotated
+  in
+  let nodes =
+    List.map (fun sort -> sort, up [sort]) annotated
+    @ List.map (fun set -> meet_name set, up set) meets
+  in
+  let less (x, ux) (y, uy) =
+    x <> y && List.for_all (fun u -> List.mem u ux) uy && not (List.for_all (fun u -> List.mem u uy) ux)
+  in
+  let covers x y =
+    less x y && not (List.exists (fun z -> less x z && less z y) nodes)
+  in
+  let meet_edges =
+    List.concat_map
+      (fun x ->
+        List.filter_map
+          (fun y ->
+            if (String.contains (fst x) '&' || String.contains (fst y) '&') && covers x y
+            then Some (fst x, fst y) else None)
+          nodes)
+      nodes
+  in
+  annotated @ List.map meet_name meets,
+  meet_edges @ edges,
+  lists @ List.map meet_name (List.filter (List.for_all (fun c -> List.mem c lists)) meets)
+
+(* Shared list constructors need a least sort: two incomparable lists need
+ * their intersection list (add_meets). *)
 let validate_list_families hints lists edges =
   let below source target = is_subsort edges [] source target in
+  let meet a b =
+    List.exists (fun m -> below m a && below m b
+      && List.for_all (fun c -> not (below c a && below c b) || below c m) lists) lists
+  in
   List.iter
     (fun source ->
       List.iter
         (fun target ->
-          if not (below source target || below target source) then
+          if not (below source target || below target source || meet source target) then
             let hint = List.hd (hint_values "maude_sort" (List.assoc source hints)) in
             Util.Error.error hint.hintid.at "translation"
               ("Unsupported: independent or branching typed lists " ^ source
-               ^ " and " ^ target ^ "; shared list constructors require a chain"))
+               ^ " and " ^ target ^ "; shared list constructors require a greatest common subsort"))
         lists)
     lists
 
@@ -494,8 +630,9 @@ let scan_sorts script =
   validate_edges origins edges;
   let annotated = order_sorts origins edges annotated in
   let lists = typed_list_sorts_of source.list_uses annotated edges in
-  validate_list_families hints lists edges;
   let owners = constructor_owners_of definitions annotated in
+  let annotated, edges, lists = add_meets definitions owners annotated edges lists in
+  validate_list_families hints lists edges;
   let type_env = Il.Env.env_of_script script in
   { type_env
   ; type_definitions = definitions
@@ -535,6 +672,9 @@ let typed_parent metadata sort =
   match immediate with
   | [] -> None
   | [parent] -> Some parent
+  (* An intersection lies below several lists; it is never a root, and the
+     roots are reached from any of them. *)
+  | parent :: _ when String.contains sort '&' -> Some parent
   | _ -> unsupported_sort (sort_origin metadata.origins sort)
       "typed-list subsort has multiple immediate supersorts"
 

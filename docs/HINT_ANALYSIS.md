@@ -18,11 +18,11 @@ Hints already in the source are kept and not added again. Hints the user chooses
 
 ## Output
 
-The output directory holds a copy of every input file. A field hint
-(`maude_map`, `maude_array`) is written after the field's type, since SpecTec has no
-standalone declaration for one. The other hints are standalone declarations
-(`syntax t hint(..)`, `relation R hint(..)`, `def $f hint(..)`) in
-`zz-analysis-hints.spectec`, which sorts after the source files.
+The output directory holds a copy of every input file (the inputs are not changed),
+with each added hint written in its declaration, as a person would write it: a field
+hint (`maude_map`, `maude_array`) after the field's type, a syntax hint before its
+`=`, a relation or definition hint at the end of its header. A target declared
+several times gets its hints at its first declaration.
 
 ## Criteria
 
@@ -33,10 +33,9 @@ standalone declaration for one. The other hints are standalone declarations
   the types the source already marks `maude_sort`.
 - `maude_subsort "u"` on `t`: the least other sorted type `u` with `t <: u` in the
   IL subtype relation (`Il.Eval.sub_typ`), so every value of `t` is a value of `u`.
-- Typed lists must form one subsort chain (the shared empty list needs a least
-  sort). For two incomparable sorted types, the edge `t < u` that leaves out the
-  fewest constructors of `t` is added as `ASSUMED`, naming those constructors.
-  `--strict` does not sort `t` instead.
+- Two incomparable sorted types may share values (in Wasm 2.0, `CONST` is both a
+  `val` and an `instr`). The translator gives them their intersection sort
+  (`instr&val`, [TRANSLATION.md](TRANSLATION.md)), so no edge is assumed.
 
 ### `maude_check`, `maude_compute` (`analyzer/relations.ml`)
 
@@ -63,8 +62,11 @@ standalone declaration for one. The other hints are standalone declarations
   `maude_map`, and its calls must be such uses); for an array also `e.F[i : n]` and
   `e.F ++ 0^n` stored into a field.
 - A premise `e = {.., F x*, ..}` states `x* = e.F`, so later uses of `x*` count as
-  uses of `e.F`. A record pattern that binds a stored field outside `m = {F x*}` is
+  uses of `e.F`. A record pattern `{.., F p, ..}` whose `p` is not a variable (1.0
+  `$growtable`: `REFS ?(a)*`) is matched against the stored sequence, which a map
+  gives. Any other record pattern that binds a stored field outside `m = {F x*}` is
   not given (the translation would drop that definition's body).
-- A map is the general representation. A field is an array only when a use needs
-  one (a slice read, which a map does not give) and its element is a number type
-  whose premises hold at 0 (an unstored cell is 0).
+- A map is the general representation. A field is an array when its element is a
+  number type whose premises hold at 0 (an unstored cell is 0) and either the spec
+  fills it with zeros (stores `0^n` or `s 0^n` into it) or a use needs an array (a
+  slice read, which a map does not give).

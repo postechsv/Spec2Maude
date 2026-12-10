@@ -225,6 +225,7 @@ fmod SPECTEC-MAP is
   op map-write-range : SpectecTerminal Nat Nat SpectecTerminals ~> SpectecTerminal . --- e[.f[I : C] = TS], |TS| = C
   op map-append : SpectecTerminal SpectecTerminals ~> SpectecTerminal .        --- e.f TS
   op map-concat : SpectecTerminal SpectecTerminal ~> SpectecTerminal .         --- a field of record ++
+  op map-list : SpectecTerminal ~> SpectecTerminals .                          --- e.f as its sequence, for a pattern
 
   vars S S' I C : Nat .
   vars M M' : TerminalMap .
@@ -242,6 +243,8 @@ fmod SPECTEC-MAP is
     = map-write-range(map-write(sized-map(S, M), I, T), s I, C, TS) .
   eq map-append(sized-map(S, M), nil) = sized-map(S, M) .
   eq map-append(sized-map(S, M), T TS) = map-append(sized-map(s S, (M, S |=> T)), TS) .
+  eq map-list(sized-map(0, empty)) = nil .
+  eq map-list(sized-map(s S, (S |=> T, M))) = map-list(sized-map(S, M)) T .
   eq map-concat(sized-map(S, M), sized-map(S', empty)) = sized-map(S + S', M) .
   eq map-concat(sized-map(S, M), sized-map(S', (I |=> T, M')))
     = map-concat(sized-map(S, (M, S + I |=> T)), sized-map(S', M')) .

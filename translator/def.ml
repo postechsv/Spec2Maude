@@ -1231,7 +1231,8 @@ let check_stored_patterns index script =
         | StrE (fields, _) ->
             List.iter
               (fun (atom, value) ->
-                if Prescan.stored_field index exp.note atom <> None then
+                if Prescan.stored_field index exp.note atom <> None
+                   && not (Prem.listed_map_field index exp.note atom value) then
                   let free = Il.Free.(free_exp value).varid in
                   found := Il.Free.Set.elements (Il.Free.Set.diff free bound) @ !found)
               fields

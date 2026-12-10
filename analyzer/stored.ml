@@ -2,9 +2,11 @@
 
    Candidates: the sequence fields F t* of the record types reachable from
    the types of the execution relations (the execution state). A map is the
-   general representation. A field is an array only when a use needs one (a
-   slice read e.F[i : n], which a map does not give) and t is a number type
-   whose premises admit 0 (an unstored cell is 0).
+   general representation. An array keeps only the cells that are not 0, so
+   a field is an array when t is a number type whose premises admit 0 and
+   either the source fills the field with zeros (stores 0^n or s 0^n into
+   it) or a use needs an array (a slice read e.F[i : n], which a map does
+   not give).
 
    A field gets its hint when every use in the source is one that the
    representation gives directly (docs/SUPPORT_AND_HINTS.md):
@@ -12,12 +14,14 @@
      whole value, e[.F[i : n] = s] in an update, and copying e.F into a
      field of the same kind;
    - array: e.F[i : n], growing e.F ++ 0^n into a field;
-   - map: e[.F[i] ...] paths, e[.F =++ s], e.F ++ s into a field, and a
-     definition whose clauses all return e.F (it gets maude_map too, and
-     its calls must be uses of the same kinds).
+   - map: e[.F[i] ...] paths, e[.F =++ s], e.F ++ s into a field, a record
+     pattern {F p} whose p is not a variable (matched against the stored
+     sequence), and a definition whose clauses all return e.F (it gets
+     maude_map too, and its calls must be uses of the same kinds).
    Any other use reads the whole sequence, which neither representation
-   keeps. A record pattern that binds a field outside m = {F x*} is not
-   given either (the translation would drop that clause's definition). *)
+   keeps. A record pattern that binds a field to a variable outside
+   m = {F x*} is not given either (the translation would drop that
+   clause's definition). *)
 
 open Util.Source
 open Il.Ast
@@ -121,6 +125,8 @@ type context =
   | Path_update                   (* e[.F = s] *)
   | Path_extend                   (* e[.F =++ s] *)
   | Pattern                       (* bound by a record pattern outside m = {F x*} *)
+  | Filled                        (* 0^n or s 0^n stored into F *)
+  | Listed                        (* matched by a record pattern that is not a variable *)
   | Composed                      (* in a record r ++ r' *)
 
 type subject = Field of (string * string) | Def of string
@@ -222,7 +228,9 @@ let collect source keys accessors =
   and stored target (value : exp) =
     match value.it with
     | CatE (left, right) ->
+        if is_zeros right then add (Field target) Filled value.at;
         exp (Appended (target, is_zeros right)) left; exp Plain right
+    | _ when is_zeros value -> add (Field target) Filled value.at
     | _ -> exp (Stored target) value
   and arg a = match a.it with ExpA e -> exp Plain e | TypA _ | DefA _ | GramA _ -> ()
   and path role (p : path) =
@@ -255,9 +263,16 @@ let collect source keys accessors =
         | StrE (fields, _) ->
             List.iter
               (fun (atom, value) ->
+                let variable =
+                  match value.it with
+                  | VarE _ -> true
+                  | IterE ({it = VarE y; _}, (_, [(y', {it = VarE _; _})])) -> y.it = y'.it
+                  | _ -> false
+                in
+                let binds = not (Names.subset Il.Free.(free_exp value).varid bound) in
                 match key e.note atom with
-                | Some key when not (Names.subset Il.Free.(free_exp value).varid bound) ->
-                    add (Field key) Pattern value.at
+                | Some key when binds && not variable -> add (Field key) Listed value.at
+                | Some key when binds -> add (Field key) Pattern value.at
                 | _ -> ())
               fields
         | _ -> ()
@@ -358,16 +373,16 @@ let accessor_candidates source keys =
 let supported keys accessors kind context =
   let same target kind' = List.assoc_opt target keys = Some kind' in
   match kind, context with
-  | _, (Length | Indexed | Path_update | Path_slice_update) -> true
+  | _, (Length | Indexed | Path_update | Path_slice_update | Filled) -> true
   | k, Stored target -> same target k
   | Array, Sliced -> true
   | Array, Appended (target, zeros) -> zeros && same target Array
   | Map, Appended (target, _) -> same target Map
-  | Map, (Path_index | Path_extend) -> true
+  | Map, (Path_index | Path_extend | Listed) -> true
   | Map, Body d -> List.mem_assoc d accessors
   | Array, Composed -> false
   | Map, Composed -> true
-  | _, (Plain | Sliced | Path_index | Path_slice | Path_extend | Pattern | Body _) -> false
+  | _, (Plain | Sliced | Path_index | Path_slice | Path_extend | Pattern | Body _ | Listed) -> false
 
 let describe = function
   | Plain -> "whole read"
@@ -380,6 +395,8 @@ let describe = function
   | Path_update -> "update [.F = s]" | Path_extend -> "extend [.F =++ s]"
   | Pattern -> "record pattern outside m = {F x*}"
   | Composed -> "record composition"
+  | Filled -> "filled with 0^n"
+  | Listed -> "record pattern (matched as a list)"
 
 let analyze source =
   let fields = candidates source in
@@ -389,10 +406,10 @@ let analyze source =
   let initial =
     List.map
       (fun (key, zero) ->
-        let sliced =
-          List.exists (fun use -> use.subject = Field key && use.context = Sliced) uses
+        let needs context =
+          List.exists (fun use -> use.subject = Field key && use.context = context) uses
         in
-        key, if zero && sliced then Array else Map)
+        key, if zero && (needs Filled || needs Sliced) then Array else Map)
       fields
   in
   let failing keys accessors subject kind =

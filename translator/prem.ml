@@ -69,6 +69,18 @@ let pattern_terms patterns =
 let pattern_guards patterns =
   List.concat_map (fun pattern -> pattern.guards) patterns
 
+(* A maude_map field matched by a pattern that is not a variable, such as
+   REFS ?(a)*: the pattern is matched against the sequence the map stores,
+   map-list(..), by bind_pattern. A variable binds the map itself (see
+   Def.stored_script). *)
+let listed_map_field index record_typ atom (value : exp) =
+  Prescan.stored_field index record_typ atom = Some Hintd.Map
+  &&
+  match value.it with
+  | VarE _ -> false
+  | IterE ({it = VarE y; _}, (_, [(y', {it = VarE _; _})])) -> y.it <> y'.it
+  | _ -> true
+
 let rec translate_pattern ?(computed = fun _ -> None) index exp =
   match exp.it with
   | VarE _ | BoolE _ | NumE _ | TextE _ | OptE None ->
@@ -104,6 +116,10 @@ let rec translate_pattern ?(computed = fun _ -> None) index exp =
                App
                  ("_?", [Term.as_sequence_element index inner.note pattern.term])
            })
+
+  | StrE (fields, _)
+    when List.exists (fun (atom, value) -> listed_map_field index exp.note atom value) fields ->
+      None
 
   | StrE (fields, _) ->
       translate_field_patterns ~computed index fields
@@ -439,6 +455,13 @@ and bind_structural_pattern index bound exp subject error =
           fields subjects
         |> Term.record_fields
         |> fun fields -> App ("{_}", [fields])
+      in
+      let subjects =
+        List.map2
+          (fun (atom, value) field ->
+            if listed_map_field index exp.note atom value then App ("map-list", [field])
+            else field)
+          fields subjects
       in
       bind_pattern_parts index bound exps subjects
         [EqCondition (MatchCond (represented, subject))] error

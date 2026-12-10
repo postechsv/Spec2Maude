@@ -1,15 +1,21 @@
 fmod SPEC2MAUDE-SORTS is
   protecting SPECTEC-SORTS .
 
-  sort val .
-
   sort instr .
+
+  sort val .
 
   sort admininstr .
 
+  sort instr&val .
+
+  subsort instr&val < instr .
+
+  subsort instr&val < val .
+
   subsort instr < admininstr .
 
-  subsort val < instr .
+  subsort val < admininstr .
 
   subsort admininstr < SpectecTerminal .
 endfm
@@ -21,21 +27,21 @@ fmod SPEC2MAUDE-TYPES is
 
   subsort NeAdmininstrList < SpectecNeTerminals .
 
+  subsort NeInstr&valList < NeInstrList .
+
+  subsort Instr&valList < InstrList .
+
+  subsort NeInstr&valList < NeValList .
+
+  subsort Instr&valList < ValList .
+
   subsort NeInstrList < NeAdmininstrList .
 
   subsort InstrList < AdmininstrList .
 
-  subsort NeValList < NeInstrList .
+  subsort NeValList < NeAdmininstrList .
 
-  subsort ValList < InstrList .
-
-  sort NeValList .
-
-  sort ValList .
-
-  subsort val < NeValList .
-
-  subsort NeValList < ValList .
+  subsort ValList < AdmininstrList .
 
   sort NeInstrList .
 
@@ -45,6 +51,14 @@ fmod SPEC2MAUDE-TYPES is
 
   subsort NeInstrList < InstrList .
 
+  sort NeValList .
+
+  sort ValList .
+
+  subsort val < NeValList .
+
+  subsort NeValList < ValList .
+
   sort NeAdmininstrList .
 
   sort AdmininstrList .
@@ -53,13 +67,13 @@ fmod SPEC2MAUDE-TYPES is
 
   subsort NeAdmininstrList < AdmininstrList .
 
-  op nil : -> ValList [ctor] .
+  sort NeInstr&valList .
 
-  op __ : ValList ValList -> ValList [ctor ditto] .
+  sort Instr&valList .
 
-  op __ : NeValList ValList -> NeValList [ctor ditto] .
+  subsort instr&val < NeInstr&valList .
 
-  op __ : ValList NeValList -> NeValList [ctor ditto] .
+  subsort NeInstr&valList < Instr&valList .
 
   op nil : -> InstrList [ctor] .
 
@@ -69,6 +83,14 @@ fmod SPEC2MAUDE-TYPES is
 
   op __ : InstrList NeInstrList -> NeInstrList [ctor ditto] .
 
+  op nil : -> ValList [ctor] .
+
+  op __ : ValList ValList -> ValList [ctor ditto] .
+
+  op __ : NeValList ValList -> NeValList [ctor ditto] .
+
+  op __ : ValList NeValList -> NeValList [ctor ditto] .
+
   op nil : -> AdmininstrList [ctor] .
 
   op __ : AdmininstrList AdmininstrList -> AdmininstrList [ctor ditto] .
@@ -77,29 +99,45 @@ fmod SPEC2MAUDE-TYPES is
 
   op __ : AdmininstrList NeAdmininstrList -> NeAdmininstrList [ctor ditto] .
 
-  op valRepeat : Nat val -> ValList .
+  op nil : -> Instr&valList [ctor] .
+
+  op __ : Instr&valList Instr&valList -> Instr&valList [ctor ditto] .
+
+  op __ : NeInstr&valList Instr&valList -> NeInstr&valList [ctor ditto] .
+
+  op __ : Instr&valList NeInstr&valList -> NeInstr&valList [ctor ditto] .
 
   op instrRepeat : Nat instr -> InstrList .
 
+  op valRepeat : Nat val -> ValList .
+
   op admininstrRepeat : Nat admininstr -> AdmininstrList .
 
-  var REPEAT-ELEMENT : val .
+  op instr&valRepeat : Nat instr&val -> Instr&valList .
+
+  var REPEAT-ELEMENT : instr .
 
   var REPEAT-COUNT : Nat .
 
-  var REPEAT-ELEMENT-2 : instr .
+  var REPEAT-ELEMENT-2 : val .
 
   var REPEAT-ELEMENT-3 : admininstr .
 
-  eq valRepeat(0, REPEAT-ELEMENT) = nil .
+  var REPEAT-ELEMENT-4 : instr&val .
 
-  eq valRepeat(s(REPEAT-COUNT), REPEAT-ELEMENT) = REPEAT-ELEMENT valRepeat(REPEAT-COUNT, REPEAT-ELEMENT) .
+  eq instrRepeat(0, REPEAT-ELEMENT) = nil .
 
-  eq instrRepeat(0, REPEAT-ELEMENT-2) = nil .
+  eq instrRepeat(s(REPEAT-COUNT), REPEAT-ELEMENT) = REPEAT-ELEMENT instrRepeat(REPEAT-COUNT, REPEAT-ELEMENT) .
 
-  eq instrRepeat(s(REPEAT-COUNT), REPEAT-ELEMENT-2) = REPEAT-ELEMENT-2 instrRepeat(REPEAT-COUNT, REPEAT-ELEMENT-2) .
+  eq valRepeat(0, REPEAT-ELEMENT-2) = nil .
+
+  eq valRepeat(s(REPEAT-COUNT), REPEAT-ELEMENT-2) = REPEAT-ELEMENT-2 valRepeat(REPEAT-COUNT, REPEAT-ELEMENT-2) .
 
   eq admininstrRepeat(0, REPEAT-ELEMENT-3) = nil .
 
   eq admininstrRepeat(s(REPEAT-COUNT), REPEAT-ELEMENT-3) = REPEAT-ELEMENT-3 admininstrRepeat(REPEAT-COUNT, REPEAT-ELEMENT-3) .
+
+  eq instr&valRepeat(0, REPEAT-ELEMENT-4) = nil .
+
+  eq instr&valRepeat(s(REPEAT-COUNT), REPEAT-ELEMENT-4) = REPEAT-ELEMENT-4 instr&valRepeat(REPEAT-COUNT, REPEAT-ELEMENT-4) .
 endfm

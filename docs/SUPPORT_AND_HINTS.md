@@ -92,8 +92,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | hole이 실행 premise의 입력이 아니거나 결론 입력에 없음 | Unsupported | [실행] |
 | hole이 든 sequence가 configuration 생성자의 직접 인자가 아님 | Unsupported | [코드] |
 | 함수에서 앞 clause가 membership choice(`-- if x <- xs`)이거나 `maude_rule` 함수를 호출하는데, 뒤 clause가 그것과 겹침 | Unsupported (`maude_disjoint`로 해결 가능) | [실행] |
-| `maude_array`/`maude_map` 필드를 `m = {F x*}`, `{F x*} = m` premise 밖에서 레코드 패턴으로 꺼냄 | 함수면 경고 후 본문 생략, 규칙이면 Unsupported | [실행] |
-| `maude_sort` 타입 둘을 list로 쓰는데 서로 subsort 관계가 아님 | Unsupported | [코드] |
+| `maude_array`/`maude_map` 필드를 `m = {F x*}`, `{F x*} = m` premise 밖에서 레코드 패턴의 변수로 꺼냄 (`maude_map` 필드를 변수가 아닌 패턴으로 맞추는 것은 지원: 저장된 순서대로 list로 바꿔 맞춘다) | 함수면 경고 후 본문 생략, 규칙이면 Unsupported | [실행] |
 | `maude_compute` relation에 `:`/`~~` 표기가 없거나 둘 이상 | Unsupported | [코드] |
 | grammar를 인자로 받는 호출 | Unsupported | [코드] |
 

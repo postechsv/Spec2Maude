@@ -97,7 +97,44 @@ let write_file path contents =
     ~finally:(fun () -> close_out_noerr channel)
     (fun () -> output_string channel contents)
 
+(* spec2maude analyze [--strict] -o DIR [SPECTEC ...]: copy the SpecTec files
+   to DIR with the Maude hints that the spec determines (analyzer/), and
+   report each with its reason. *)
+let analyze arguments =
+  let output = ref "" and strict = ref false and files = ref [] in
+  let options =
+    [ "-o", Arg.Set_string output, "DIR write the SpecTec files with hints to DIR"
+    ; "--strict", Arg.Set strict, " add only proven hints"
+    ]
+  in
+  let usage = "usage: spec2maude analyze [--strict] -o DIR [SPECTEC ...]" in
+  try
+    Arg.parse_argv ~current:(ref 0) arguments options (fun file -> files := file :: !files) usage;
+    if !output = "" then die "analyze needs -o DIR";
+    let files =
+      match List.rev !files with
+      | [] -> sorted_spectec_files default_source_dir
+      | [dir] when Sys.is_directory dir -> sorted_spectec_files dir
+      | files -> files
+    in
+    let open Spec2maude_analyze in
+    let results, notes = Annotate.analyze ~strict:!strict (Source.load files) in
+    let added = Annotate.annotate files !output results in
+    Annotate.report added notes;
+    Printf.eprintf "[spec2maude] analyze: %d hints added to %d SpecTec files in %s\n"
+      (List.length added) (List.length files) !output
+  with
+  | Arg.Bad message | Arg.Help message -> prerr_string message; exit 2
+  | Util.Error.Error (region, message) ->
+      Util.Error.print_error region message;
+      exit 1
+  | Sys_error message -> die message
+
 let () =
+  if Array.length Sys.argv > 1 && Sys.argv.(1) = "analyze" then begin
+    analyze (Array.sub Sys.argv 1 (Array.length Sys.argv - 1));
+    exit 0
+  end;
   let output = ref default_output in
   let files = ref [] in
   let builtins = ref [] in

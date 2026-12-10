@@ -59,11 +59,13 @@ mod SPEC2MAUDE-GENERATED is
 
   subsort SpectecTerminals < SpectecTerminals-Iteration .
 
-  op valLift : SpectecTerminals ~> ValList .
-
   op instrLift : SpectecTerminals ~> InstrList .
 
+  op valLift : SpectecTerminals ~> ValList .
+
   op admininstrLift : SpectecTerminals ~> AdmininstrList .
+
+  op instr&valLift : SpectecTerminals ~> Instr&valList .
 
   op MUT : -> SpectecType .
 
@@ -575,7 +577,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op RETURN : -> instr [ctor] .
 
-  op CONST : SpectecTerminal SpectecTerminal -> val [ctor] .
+  op CONST : SpectecTerminal SpectecTerminal -> instr&val [ctor] .
 
   op UNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
 
@@ -587,7 +589,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
 
-  op VCONST : SpectecTerminal Nat -> val [ctor] .
+  op VCONST : SpectecTerminal Nat -> instr&val [ctor] .
 
   op VVUNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
 
@@ -627,7 +629,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op VCVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
 
-  op REF.NULL : SpectecTerminal -> val [ctor] .
+  op REF.NULL : SpectecTerminal -> instr&val [ctor] .
 
   op REF.FUNC : Nat -> instr [ctor] .
 
@@ -1455,11 +1457,13 @@ mod SPEC2MAUDE-GENERATED is
 
   op all-instantiate : Nat Nat ~> Bool .
 
-  vars LIFT-ELEMENT VALUE-17 V R REF VAL VAL_1 VAL_2 VAL-2-3 REF-2-3 : val .
+  vars LIFT-ELEMENT IN INSTR : instr .
 
-  vars LIFT-ELEMENT-2 IN INSTR : instr .
+  vars LIFT-ELEMENT-2 VALUE-17 V R REF VAL VAL_1 VAL_2 VAL-2-3 REF-2-3 : val .
 
   var LIFT-ELEMENT-3 : admininstr .
+
+  var LIFT-ELEMENT-4 : instr&val .
 
   vars VALUE I J N-3 N-2 M-3 U32 DIM M-2 M_1 M_2 VALUE-5 SZ LABELIDX TABLEIDX TYPEIDX VALUE2-2 LANEIDX-2 TABLEIDX-2 ELEMIDX MEMIDX X-4 IN-3 N' I_1 I_2 IN_1 IN_2 C-2 V128-2 V128_1 V128_2 V128_3 C_1-3 C_2 LANE-3 FA GA TA MA I' INPUT-FIELD L L' C_3 CI-2 N_1 N_2 A Y K CASE-PART1 EA DA N_FUNC N_GLOBAL N_TABLE N_MEM N_ELEM N_DATA N_F N_E N_D LANE_1-2 LANE_2-2 CJ_1-2 CJ_2-2 CI_1-2 CI_2-2 C'-3 ITER-COUNT I_FUNC I_GLOBAL I_TABLE I_MEM I_ELEM I_DATA X-1-2 I-22463 J-5 LANE_3-2 J-1-2 J-3-2 SZ-303-2 : Nat .
 
@@ -1483,17 +1487,21 @@ mod SPEC2MAUDE-GENERATED is
 
   vars ADMININSTR+ ADMININSTR_1+ : NeAdmininstrList .
 
-  eq valLift(nil) = nil .
-
-  eq valLift(LIFT-ELEMENT ?) = LIFT-ELEMENT .
-
   eq instrLift(nil) = nil .
 
-  eq instrLift(LIFT-ELEMENT-2 ?) = LIFT-ELEMENT-2 .
+  eq instrLift(LIFT-ELEMENT ?) = LIFT-ELEMENT .
+
+  eq valLift(nil) = nil .
+
+  eq valLift(LIFT-ELEMENT-2 ?) = LIFT-ELEMENT-2 .
 
   eq admininstrLift(nil) = nil .
 
   eq admininstrLift(LIFT-ELEMENT-3 ?) = LIFT-ELEMENT-3 .
+
+  eq instr&valLift(nil) = nil .
+
+  eq instr&valLift(LIFT-ELEMENT-4 ?) = LIFT-ELEMENT-4 .
 
   eq typecheck(spectec-MUT, MUT) = true .
 
@@ -3616,6 +3624,8 @@ mod SPEC2MAUDE-GENERATED is
   ceq typecheck({ field('BYTES, VALUE-4) }, datainst) = true
     if typecheck(VALUE-4, byte) .
 
+  eq recordConcat(LEFT, RIGHT, datainst) = { field('BYTES, map-concat(LEFT . 'BYTES, RIGHT . 'BYTES)) } .
+
   ceq typecheck({ (((((field('FUNCS, VALUE-4) ; field('GLOBALS, VALUE-8)) ; field('TABLES, VALUE-9)) ; field('MEMS, VALUE-10)) ; field('ELEMS, VALUE-11)) ; field('DATAS, VALUE-12)) }, store) = true
     if typecheck(VALUE-4, funcinst)
       /\ typecheck(VALUE-8, globalinst)
@@ -3984,7 +3994,7 @@ mod SPEC2MAUDE-GENERATED is
 
   eq with-elem(S-2 ; F, X-4, R*) = (S-2 [. 'ELEMS = map-write(S-2 . 'ELEMS, #rat(((F . 'MODULE) . 'ELEMS) [ X-4 ]), map-read(S-2 . 'ELEMS, #rat(((F . 'MODULE) . 'ELEMS) [ X-4 ])) [. 'REFS = map-of(R*) ]) ]) ; F .
 
-  eq with-data(S-2 ; F, X-4, B*) = (S-2 [. 'DATAS = map-write(S-2 . 'DATAS, #rat(((F . 'MODULE) . 'DATAS) [ X-4 ]), map-read(S-2 . 'DATAS, #rat(((F . 'MODULE) . 'DATAS) [ X-4 ])) [. 'BYTES = array-of(B*) ]) ]) ; F .
+  eq with-data(S-2 ; F, X-4, B*) = (S-2 [. 'DATAS = map-write(S-2 . 'DATAS, #rat(((F . 'MODULE) . 'DATAS) [ X-4 ]), map-read(S-2 . 'DATAS, #rat(((F . 'MODULE) . 'DATAS) [ X-4 ])) [. 'BYTES = map-of(B*) ]) ]) ; F .
 
   ceq growtable(TI, N-3, R) = TI'
     if { (field('TYPE, tuple(([ I .. J? ]) RT)) ; field('REFS, R'*)) } := TI
@@ -4495,19 +4505,19 @@ mod SPEC2MAUDE-GENERATED is
       /\ RESULT := CONST(I32, # (_-_((J + N-3) : nat <:> int, 1) : int <:> nat)) (CONST(I32, # (_-_((I + N-3) : nat <:> int, 1) : int <:> nat)) (LOAD(I32, spectec-_-_(8, U) ?, memarg0) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) (MEMORY.COPY))))))) .
 
   crl Step-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) MEMORY.INIT(X-4))))) => TRAP
-    if _or_((I + N-3) > array-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) .
+    if _or_((I + N-3) > map-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) .
 
   crl Step-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) MEMORY.INIT(X-4))))) => nil
-    if _or_((I + N-3) > array-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+    if _or_((I + N-3) > map-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
       /\ N-3 == 0 .
 
   crl Step-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) MEMORY.INIT(X-4))))) => RESULT
-    if _or_((I + N-3) > array-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+    if _or_((I + N-3) > map-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
       /\ N-3 =/= 0
-      /\ _and_(#rat(array-read(spectec-data(Z, X-4) . 'BYTES, I, 1)) >= 0, #rat(array-read(spectec-data(Z, X-4) . 'BYTES, I, 1)) <= 4294967295)
+      /\ _and_(#rat(map-read(spectec-data(Z, X-4) . 'BYTES, I)) >= 0, #rat(map-read(spectec-data(Z, X-4) . 'BYTES, I)) <= 4294967295)
       /\ INN?-4 := bind-Step-read-memory-fill-succ((# 8) ?)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT := CONST(I32, # J) (CONST(I32, # #rat(array-read(spectec-data(Z, X-4) . 'BYTES, I, 1))) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # iadd-(32, I, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.INIT(X-4)))))) .
+      /\ RESULT := CONST(I32, # J) (CONST(I32, # #rat(map-read(spectec-data(Z, X-4) . 'BYTES, I))) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # iadd-(32, I, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.INIT(X-4)))))) .
 
   crl Step(Z ; (VAL LOCAL.SET(X-4))) => RESULT-2
     if typecheck(VAL, val)
@@ -5275,7 +5285,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ tuple(S_2 seq(EA'*)) := allocelems(S_1, RT'*, REF'**) .
 
   ceq allocdata(S-2, BYTE*) = tuple((S-2 [. 'DATAS = map-append(S-2 . 'DATAS, DI) ]) (# map-size(S-2 . 'DATAS)))
-    if DI := { field('BYTES, array-of(BYTE*)) } .
+    if DI := { field('BYTES, map-of(BYTE*)) } .
 
   eq allocdatas(S-2, nil) = tuple(S-2 seq(nil)) .
 
