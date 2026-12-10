@@ -1,0 +1,6 @@
+; The hint analysis: reads SpecTec and writes SpecTec with the Maude hints
+; that the spec's own structure determines (docs/HINT_ANALYSIS.md).
+
+(library
+ (name spec2maude_analyze)
+ (libraries frontend il el util xl zarith))
