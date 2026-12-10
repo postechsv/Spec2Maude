@@ -443,7 +443,10 @@ let analyze source =
           | Some (k1, k2) ->
               Hashtbl.replace extra (f1.relation, f1.name) (max k1 (get f1));
               Hashtbl.replace extra (f2.relation, f2.name) (max k2 (get f2))
-          | None -> note (f1.relation ^ "/" ^ f1.name ^ " and " ^ f2.name ^ " may give the same focus"))
+          (* Rules with different inputs that overlap (ctxt-label and
+             return_call_ref-label) each get their own focus rule, as the
+             translation contract says; no premise separates them. *)
+          | None -> ())
     (pairs foci_only);
   let final f = Option.value ~default:f.positions (f.extended (get f)) in
   List.iter

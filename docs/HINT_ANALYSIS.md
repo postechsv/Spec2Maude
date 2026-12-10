@@ -116,8 +116,9 @@ first declaration.
   `-- if fi.CODE = _HOSTFUNC hf`, after `$s(s; f) = s` and the same `fi`): call_ref
   `"1 2 3"`. Overlap is decided by unifying the inputs; a sequence with one open part
   is matched from both ends, and a sequence variable holds only its own element type.
-  A pair that no next premises make equal or exclusive is noted (3.0
-  `return_call_ref-label` and `ctxt-label` both give the label as a focus).
+  A pair that no next premises make equal or exclusive is left as it is: each rule
+  gets its own focus rule (3.0 `return_call_ref-label` and `ctxt-label` both give
+  the label as a focus).
 
 ### `maude_disjoint` (`analyzer/disjoint.ml`)
 
