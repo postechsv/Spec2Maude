@@ -25,4 +25,10 @@ mod WASM-BUILTINS is
     if size(BY_BYTES) = _quo_(spectec-size(V128), 8)
        /\ typecheck(BY_BYTES, byte)
        /\ BY_RESULT := inv-ibytes-aux(BY_BYTES, 1, 0) .
+
+  --- Where a partial (~>) builtin has a result: a membership per case.
+  --- Arguments not named here range over their IL types, as for -> operators
+  --- such as i < 2^N for iN(N); a condition is the extra applicability condition.
+  var MB_L : SpectecTerminals .
+  cmb inv-vbytes-(V128, MB_L) : Nat if size(MB_L) == 16 .
 endm

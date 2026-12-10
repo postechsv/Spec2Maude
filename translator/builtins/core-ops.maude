@@ -1,7 +1,8 @@
 --- Operators of the hint(builtin) definitions implemented in core.maude,
 --- shared by Wasm 1.0, 2.0, and 3.0.
 --- They are written by hand, like the equations: an operator is partial (~>)
---- when some input of its IL types has no result. The generated module
+--- when some input of its IL types has no result; its implementation file
+--- then states with mb/cmb the inputs that do have one. The generated module
 --- imports SPEC2MAUDE-BUILTIN-OPS, so the main file loads this file before
 --- the generated output.
 
@@ -32,23 +33,23 @@ fmod WASM-BUILTIN-OPS-CORE is
   op fsqrt- : Nat SpectecTerminal ~> SpectecTerminals .
   op fsub- : Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
   op ftrunc- : Nat SpectecTerminal -> SpectecTerminals .
-  op iand- : Nat Nat Nat ~> Nat .
+  op iand- : Nat Nat Nat -> Nat .
   op ibytes- : Nat Nat ~> SpectecTerminals .
-  op iclz- : Nat Nat ~> Nat .
-  op ictz- : Nat Nat ~> Nat .
-  op inot- : Nat Nat ~> Nat .
+  op iclz- : Nat Nat -> Nat .
+  op ictz- : Nat Nat -> Nat .
+  op inot- : Nat Nat -> Nat .
   op inv-fbytes- : Nat SpectecTerminals ~> SpectecTerminal .
   op inv-ibytes- : Nat SpectecTerminals ~> Nat .
-  op ior- : Nat Nat Nat ~> Nat .
-  op ipopcnt- : Nat Nat ~> Nat .
+  op ior- : Nat Nat Nat -> Nat .
+  op ipopcnt- : Nat Nat -> Nat .
   op irotl- : Nat Nat Nat ~> Nat .
   op irotr- : Nat Nat Nat ~> Nat .
   op ishl- : Nat Nat Nat ~> Nat .
   op ishr- : Nat SpectecTerminal Nat Nat ~> Nat .
-  op ixor- : Nat Nat Nat ~> Nat .
+  op ixor- : Nat Nat Nat -> Nat .
   op promote-- : Nat Nat SpectecTerminal ~> SpectecTerminals .
   op trunc-- : Nat Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
   op truncz : SpectecTerminal -> Int .
-  op wrap-- : Nat Nat Nat ~> Nat .
+  op wrap-- : Nat Nat Nat -> Nat .
   op reinterpret-- : SpectecTerminal SpectecTerminal SpectecTerminal ~> SpectecTerminal .
 endfm

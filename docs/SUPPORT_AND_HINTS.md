@@ -59,7 +59,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 
 | hint | 하는 일 | 확인 |
 |---|---|---|
-| `builtin` | 선언도 본문도 번역하지 않는다. 사람이 op 선언(`->`/`~>` 포함)을 `translator/builtins/*-ops.maude`(모듈 `SPEC2MAUDE-BUILTIN-OPS`)에, 등식을 같은 이름의 구현 파일에 쓴다. 생성 모듈은 `SPEC2MAUDE-BUILTIN-OPS`를 import한다. builtin에 `maude_kind`를 붙이면 번역 오류다. | [실행] |
+| `builtin` | 선언도 본문도 번역하지 않는다. 사람이 op 선언(`->`/`~>` 포함)을 `translator/builtins/*-ops.maude`(모듈 `SPEC2MAUDE-BUILTIN-OPS`)에, 등식을 같은 이름의 구현 파일에 쓴다. 생성 모듈은 `SPEC2MAUDE-BUILTIN-OPS`를 including한다. `~>` op은 구현 파일에 공식 정의역 중 결과가 있는 입력에만 membership(`mb`/`cmb`)을 둔다. builtin에 `maude_kind`를 붙이면 번역 오류다. | [실행] |
 | `maude_kind` | 결과가 없을 수 있는 함수로 선언한다 (부분 함수). | [코드] |
 | `maude_rule` | clause를 등식이 아니라 rewrite rule로 번역한다. 실행 relation을 premise로 쓰거나 결과가 여러 개일 수 있는 함수에 쓴다. clause 순서는 지킨다: 뒤 clause는 앞 clause가 안 맞을 때만 적용된다. | [실행] |
 | `maude_disjoint` | clause에 "앞 clause가 안 맞을 때"라는 조건을 붙이지 않는다. 3절의 가정이 필요하다. `otherwise` clause가 있으면 거부한다. 그 조건을 만들 수 없는 함수(`$vcvtop__`)에는 필요하고, 만들 수 있는 함수(`$signed_`)에는 중복 조건을 없앤다. | [실행] |

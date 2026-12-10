@@ -25,8 +25,9 @@ without them is analyzed, and a written hint that differs from the result is
 reported (`the source has hint(X), the analysis gives hint(Y)`) and kept; the
 result is not added beside it. Builtins (`hint(builtin)`) and definitions without
 clauses (`$utf8`) are written by hand in `translator/builtins/`: their operators
-are declared there, and a `maude_kind` the source gives a clause-less definition
-is the user's.
+are declared there, with memberships where a partial one has a result, which the
+analysis reads from the builtin files given to it; a `maude_kind` the source gives
+a clause-less definition is the user's.
 
 ## Output
 
@@ -66,25 +67,66 @@ relations, each marked `ASSUMED` with the fact it assumes:
   iteration), or that calls a `maude_rule` definition or a definition that chooses
   its result by membership (last premise `x <- e` binding the result); to a fixpoint.
 
-### `maude_kind` (`analyzer/kind.ml`)
+### `maude_kind` (`analyzer/kind.ml`, `arith.ml`, `membership.ml`)
 
 - A definition is partial when some input of its declared IL types may have no
-  result: the heads of its clauses whose premises cannot fail do not cover every
-  input, or a result may have no value (an index, slice, or update path, `e!`, an
-  uncase of a type with several cases, a narrowing conversion, a division by a value
-  that may be 0, a subtraction on nat, an iteration of a given length or over
-  several lists, a call of a partial definition); to a fixpoint. A premise cannot
-  fail when it binds fresh variables to a value.
+  result; to a fixpoint. The inputs are the values of the parameter types with
+  their premises (`iN(N)`: `i <= 2^N - 1`); an argument outside them is treated as
+  for a `->` operator.
+- The clauses with one head are walked in order, with the facts known of the
+  inputs that reach each clause: bounds from the parameter types and from case
+  premises in the head (`sz` is 8, 16, 32 or 64; `EXTEND sz` of `unop_(Inn)` has
+  `sz < $sizenn(Inn)`), and what earlier clauses leave. An ordering condition whose
+  operands have values splits the inputs: those where it holds take the clause, the
+  others go on with its negation (`$sat_u_`: `i < 0`, then `i > 2^N - 1`, then
+  `otherwise` with `0 <= i <= 2^N - 1`). A condition that may have no value takes
+  some inputs, and all go on. An `otherwise` clause takes every input left, as
+  Maude `[owise]` does, also one whose earlier condition has no value (`$sat_s_` at
+  `N = 0`). The head is covered when a clause takes every input left or the facts
+  left are contradictory. An earlier clause without premises whose head has a
+  literal where this head has a variable leaves the other values (`$idiv_`:
+  `i_2 =/= 0`).
+- A result may have no value at an index outside `[0, |xs|)`, a slice or update
+  path, `e!`, an uncase of a type with several cases, a conversion to nat of a value
+  that may be negative, a division by a value that may be 0, a nat subtraction of
+  more than the minuend, a power of an integer with an exponent that may be
+  negative, an iteration (or iterated premise) of a given length or over several
+  lists, or a call that may have no result. The operands of an ordering that held have values
+  (`$sat_s_`: `2^(N-1)` in the result after `i > 2^(N-1) - 1`); in Maude `==` and
+  `or` may hold of a term without a value, so they do not count.
+- Bounds are linear over atoms (variables, projections, lengths, powers `2^e`),
+  and a value keeps several lower and upper bounds, symbolic and constant, so both
+  `i_1 > i_2` (`$imin_`) and `2^(N'-1) <= 2^30` for `N' < 32` hold. A head that
+  fails as it is is retried for each value of its finite-valued variables (`Inn`:
+  `I32`, `I64`; `sx`: `U`, `S`; at most 64 combinations).
+- A call of a definition that may have no result is instantiated: the callee's
+  clause heads are matched against the arguments (a subtype pattern only against
+  an argument of that subtype), its other variables get fresh names, and the
+  clauses are walked under the caller's facts (`$relop_` calls `$ilt_($sizenn(Inn), ..)`; with `Inn = I32`, `$signed_(32,
+  i)` has a result for `i < 2^32`). The range of a call is the bounds that the
+  results of its clauses share (`$signed_(N', x)` lies in `[-2^(N'-1), 2^(N'-1))`).
+- Builtins: the analysis reads the builtin files given to it. An operator declared
+  with `->` always has a result; one declared with `~>` has a result at a call when
+  one of its memberships applies: each pattern matches the argument (variable,
+  number, `s _`, constructor, `A X B`) and each condition (`+ * ^ rem`, `size`,
+  comparisons) holds by the facts at the call (`cmb extend--(MB_M, MB_N, U, MB_I) :
+  Nat if MB_I < 2 ^ MB_N`). The sorts of membership variables are not checked:
+  they are taken to be those of the IL parameter types. A builtin that no file
+  declares is partial.
 - Coverage (Maranget) takes the inputs that exist: a parameter whose type is a family
   of earlier parameters has the values of each instance (`$testop_` has no `F32`
-  input), a call with a constructor or subtype argument passes only those values
-  (`$size(V128)`), and two clauses with the same head and opposite conditions cover it
-  (`$imin_`: `i_1 <= i_2`, `i_1 > i_2`).
+  input); one whose type applies a family to a call of an earlier parameter
+  (`lit_($cunpack(storagetype))`) exists only where the call has a clause; a call
+  with a constructor or subtype argument passes only those values (`$size(V128)`).
 - A value built by a case with premises (`iN`: `i < 2^N`) is not counted: the
   translator checks the premises and declares the definition with `~>` itself.
-- The analysis has no arithmetic: a definition total only by ranges (`$isub_` with
-  `i_2 < 2^N`) gets the hint too. A definition with `def` parameters is noted instead
-  (the translator takes no `maude_kind` there).
+- Limits: a definition total only by a nonlinear fact gets the hint. In `$idiv_`
+  and `$irem_` with `U`, `$truncz(i_1 / i_2)` is a nat because both operands are,
+  and `i_1 - i_2 * $truncz(i_1 / i_2)` lies in `[0, i_2)` by the division
+  identity; linear bounds give neither, so `$binop_`, which calls them, gets the
+  hint.
+  A definition with `def` parameters is noted instead (the translator takes no
+  `maude_kind` there).
 
 ### `maude_sort`, `maude_subsort` (`analyzer/sorts.ml`)
 

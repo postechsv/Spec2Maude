@@ -144,10 +144,8 @@ mod WASM-BUILTINS-CORE is
   vars FR_N FR_I FR_E FR_FRAC : Nat .
   vars FR_SHIFT FR_SCALE FR_Q FR_REM FR_HALF FR_SIG : Nat .
   vars FD_N FD_Q : Nat .
-  var FP_M : Nat .
   vars SQ_N SQ_LO SQ_HI SQ_MID SQ_Q : Nat .
   var FI_E : Int .
-  var FP_E : Int .
   vars FD_E FD_EMIN FD_EMAX : Int .
   vars SQ_E SQ_EMIN SQ_EMAX : Int .
   vars FC_R1 FC_R2 : Rat .
@@ -212,11 +210,6 @@ mod WASM-BUILTINS-CORE is
   op float-max : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
   op float-pmin : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
   op float-pmax : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
-  op promote-f32-normal-frac : Nat -> Nat .
-  op promote-f32-subnorm-frac : Nat -> Nat .
-  op promote-f32-subnorm-exp : Nat -> Int .
-  op promote-f32 : SpectecTerminal -> SpectecTerminals .
-  op demote-f64 : SpectecTerminal -> SpectecTerminals .
   ceq scale-rat(FI_R, FI_E) = _*_(FI_R, _^_(2, abs(FI_E)))
     if _>=_(FI_E, 0) .
   ceq scale-rat(FI_R, FI_E) = FI_R / _^_(2, abs(FI_E))
@@ -573,52 +566,6 @@ mod WASM-BUILTINS-CORE is
        /\ _>_(SQ_E, SQ_EMAX) .
   ceq sqrt-fmag(SQ_N, FI_MAG) = sqrt-rat-to-fmag(SQ_N, fmag-rat(SQ_N, FI_MAG))
     if (float-finite(SQ_N, POS(FI_MAG))) = true .
-  eq promote-f32-normal-frac(FP_M) =
-      _*_(FP_M, _^_(2, _-_(signif(64), signif(32)))) .
-  ceq promote-f32-subnorm-frac(FP_M) =
-      _-_(_*_(FP_M, _^_(2, _-_(signif(64), floor-log2(FP_M)))), _^_(2, signif(64)))
-    if _>_(FP_M, 0) .
-  ceq promote-f32-subnorm-exp(FP_M) =
-      _+_(floor-log2(FP_M), _+_(_+_(2, - _^_(2, _-_(expon(32), 1))), - signif(32)))
-    if _>_(FP_M, 0) .
-  ceq promote-f32(POS(NORM(FP_M, FP_E))) =
-      POS(NORM(promote-f32-normal-frac(FP_M), FP_E))
-    if (fnmag-valid(32, NORM(FP_M, FP_E))) = true .
-  ceq promote-f32(NEG(NORM(FP_M, FP_E))) =
-      NEG(NORM(promote-f32-normal-frac(FP_M), FP_E))
-    if (fnmag-valid(32, NORM(FP_M, FP_E))) = true .
-  eq promote-f32(POS(SUBNORM(0))) = POS(SUBNORM(0)) .
-  eq promote-f32(NEG(SUBNORM(0))) = NEG(SUBNORM(0)) .
-  ceq promote-f32(POS(SUBNORM(FP_M))) =
-      POS(NORM(promote-f32-subnorm-frac(FP_M), promote-f32-subnorm-exp(FP_M)))
-    if _>_(FP_M, 0)
-       /\ (fnmag-valid(32, SUBNORM(FP_M))) = true .
-  ceq promote-f32(NEG(SUBNORM(FP_M))) =
-      NEG(NORM(promote-f32-subnorm-frac(FP_M), promote-f32-subnorm-exp(FP_M)))
-    if _>_(FP_M, 0)
-       /\ (fnmag-valid(32, SUBNORM(FP_M))) = true .
-  eq promote-f32(POS(INF)) = POS(INF) .
-  eq promote-f32(NEG(INF)) = NEG(INF) .
-  ceq promote-f32(POS(NAN(FP_M))) =
-      float-default-nan(64)
-    if (fnmag-valid(32, NAN(FP_M))) = true .
-  ceq promote-f32(NEG(NAN(FP_M))) =
-      float-default-nan(64)
-    if (fnmag-valid(32, NAN(FP_M))) = true .
-  ceq demote-f64(POS(FI_MAG)) =
-      POS(round-rat-to-fmag(32, fmag-rat(64, FI_MAG)))
-    if (float-finite(64, POS(FI_MAG))) = true .
-  ceq demote-f64(NEG(FI_MAG)) =
-      NEG(round-rat-to-fmag(32, fmag-rat(64, FI_MAG)))
-    if (float-finite(64, NEG(FI_MAG))) = true .
-  eq demote-f64(POS(INF)) = POS(INF) .
-  eq demote-f64(NEG(INF)) = NEG(INF) .
-  ceq demote-f64(POS(NAN(FP_M))) =
-      float-default-nan(32)
-    if (fnmag-valid(64, NAN(FP_M))) = true .
-  ceq demote-f64(NEG(NAN(FP_M))) =
-      float-default-nan(32)
-    if (fnmag-valid(64, NAN(FP_M))) = true .
   eq nat-fmag-exact(FR_N, 0) = true .
   ceq nat-fmag-exact(FR_N, FR_I) = true
     if _>_(FR_I, 0)
@@ -704,6 +651,22 @@ mod WASM-BUILTINS-CORE is
        /\ FR_SIG := round-nat-significand(FR_N, FR_I)
        /\ FR_SIG = _^_(2, _+_(signif(FR_N), 1))
        /\ (fnmag-valid(FR_N, NORM(0, _+_(FR_E, 1)))) = true .
+  --- A value rounding to or beyond the limit 2^(emax+1) is +infinity (Rounding):
+  --- the exponent exceeds emax, the complement of fnmag-valid above.
+  ceq rounded-nat-to-fmag(FR_N, FR_I) = INF
+    if _>_(FR_I, 0)
+       /\ FR_E := floor-log2(FR_I)
+       /\ _>_(FR_E, signif(FR_N))
+       /\ FR_SIG := round-nat-significand(FR_N, FR_I)
+       /\ _<_(FR_SIG, _^_(2, _+_(signif(FR_N), 1)))
+       /\ _>_(FR_E, _-_(_^_(2, _-_(expon(FR_N), 1)), 1)) .
+  ceq rounded-nat-to-fmag(FR_N, FR_I) = INF
+    if _>_(FR_I, 0)
+       /\ FR_E := floor-log2(FR_I)
+       /\ _>_(FR_E, signif(FR_N))
+       /\ FR_SIG := round-nat-significand(FR_N, FR_I)
+       /\ FR_SIG = _^_(2, _+_(signif(FR_N), 1))
+       /\ _>_(_+_(FR_E, 1), _-_(_^_(2, _-_(expon(FR_N), 1)), 1)) .
   ceq int-to-float-like(FR_N, FR_X, FR_SOURCE) = POS(nat-to-fmag(FR_N, abs(FR_X)))
     if _>_(FR_X, 0)
        /\ nat-fmag-exact(FR_N, abs(FR_X)) = true .
@@ -746,9 +709,9 @@ mod WASM-BUILTINS-CORE is
   op float-exp-field : Nat Nat -> Nat .
   op float-frac-field : Nat Nat -> Nat .
   op float-sign-field : Nat Nat -> Nat .
-  op float-mag-from-bits : Nat Nat -> SpectecTerminal .
-  op float-from-bits : Nat Nat -> SpectecTerminal .
-  op float-mag-to-bits : Nat SpectecTerminal -> Nat .
+  op float-mag-from-bits : Nat Nat ~> SpectecTerminal .
+  op float-from-bits : Nat Nat ~> SpectecTerminal .
+  op float-mag-to-bits : Nat SpectecTerminal ~> Nat .
   op float-to-bits : Nat SpectecTerminal ~> Nat .
   eq float-bias(FB_N) = _-_(_^_(2, _-_(expon(FB_N), 1)), 1) .
   eq float-max-exp-field(FB_N) = _-_(_^_(2, expon(FB_N)), 1) .
@@ -853,51 +816,57 @@ mod WASM-BUILTINS-CORE is
        /\ FB_RAW := inv-ibytes-aux(FB_BYTES, 1, 0) .
 
   ceq wrap--(BW_M, BW_N, (BW_I)) = (_rem_(BW_I, _^_(2, BW_N)))
-    if _>_(BW_N, 0)
-       /\ _<_(BW_N, BW_M)
-       /\ _<_(BW_I, _^_(2, BW_M)) .
+    if _<_(BW_I, _^_(2, BW_M)) .
 
   ceq extend--(BE_M, BE_N, U, (BE_I)) = (BE_I)
-    if _<_(BE_M, BE_N)
+    if _<_(BE_I, _^_(2, BE_M))
+       /\ _<_(BE_I, _^_(2, BE_N)) .
+  ceq extend--(BE_M, BE_M, S, (BE_I)) = (BE_I)
+    if _>_(BE_M, 0)
        /\ _<_(BE_I, _^_(2, BE_M)) .
   ceq extend--(BE_M, BE_N, S, (BE_I)) = (sign-extend-nat(BE_M, BE_N, BE_I))
     if _>_(BE_M, 0)
        /\ _<_(BE_M, BE_N)
        /\ _<_(BE_I, _^_(2, BE_M)) .
+  --- M > N: signed_N^-1(signed_M(i)) exists when signed_M(i) fits in N bits.
+  ceq extend--(BE_M, BE_N, S, (BE_I)) = (BE_I)
+    if _>_(BE_N, 0)
+       /\ _>_(BE_M, BE_N)
+       /\ _<_(BE_I, _^_(2, sd(1, BE_N))) .
+  ceq extend--(BE_M, BE_N, S, (BE_I)) = (sd(_+_(BE_I, _^_(2, BE_N)), _^_(2, BE_M)))
+    if _>_(BE_N, 0)
+       /\ _>_(BE_M, BE_N)
+       /\ _<_(BE_I, _^_(2, BE_M))
+       /\ _>=_(_+_(BE_I, _^_(2, sd(1, BE_N))), _^_(2, BE_M)) .
 
-  ceq iclz-(BC_N, 0) = BC_N if BC_N > 0 .
+  eq iclz-(BC_N, 0) = BC_N .
   ceq iclz-(BC_N, BC_I) = size(BC_PREFIX)
     if BC_N > 0 /\ BC_I < 2 ^ BC_N
        /\ BC_PREFIX (# 1) BC_SUFFIX := ibits-aux(BC_N, BC_I)
        /\ BC_PREFIX == repeatSeq(size(BC_PREFIX), # 0) .
 
-  ceq ictz-(BC_N, 0) = BC_N if BC_N > 0 .
+  eq ictz-(BC_N, 0) = BC_N .
   ceq ictz-(BC_N, BC_I) = size(BC_SUFFIX)
     if BC_N > 0 /\ BC_I < 2 ^ BC_N
        /\ BC_PREFIX (# 1) BC_SUFFIX := ibits-aux(BC_N, BC_I)
        /\ BC_SUFFIX == repeatSeq(size(BC_SUFFIX), # 0) .
 
   ceq ipopcnt-(BC_N, (BC_I)) = (ipopcnt-bits(ibits-aux(BC_N, BC_I)))
-    if _>_(BC_N, 0)
-       /\ _<_(BC_I, _^_(2, BC_N)) .
+    if _<_(BC_I, _^_(2, BC_N)) .
 
   ceq inot-(BT_N, (BT_I)) = (_-_(_-_(2 ^ BT_N, 1), BT_I))
-    if _>_(BT_N, 0)
-       /\ _<_(BT_I, _^_(2, BT_N)) .
+    if _<_(BT_I, _^_(2, BT_N)) .
 
   ceq iand-(BT_N, (BT_I), (BT_J)) = (_&_(BT_I, BT_J))
-    if _>_(BT_N, 0)
-       /\ _<_(BT_I, _^_(2, BT_N))
+    if _<_(BT_I, _^_(2, BT_N))
        /\ _<_(BT_J, _^_(2, BT_N)) .
 
   ceq ior-(BT_N, (BT_I), (BT_J)) = (_|_(BT_I, BT_J))
-    if _>_(BT_N, 0)
-       /\ _<_(BT_I, _^_(2, BT_N))
+    if _<_(BT_I, _^_(2, BT_N))
        /\ _<_(BT_J, _^_(2, BT_N)) .
 
   ceq ixor-(BT_N, (BT_I), (BT_J)) = (BT_I xor BT_J)
-    if _>_(BT_N, 0)
-       /\ _<_(BT_I, _^_(2, BT_N))
+    if _<_(BT_I, _^_(2, BT_N))
        /\ _<_(BT_J, _^_(2, BT_N)) .
 
   ceq ishl-(SH_N, (SH_I), (SH_J)) =
@@ -1138,8 +1107,7 @@ mod WASM-BUILTINS-CORE is
             bit-not(float-lt-bit(FC_N, FC_F1, FC_F2))))) .
 
   ceq trunc--(FI_M, FI_N, U, FI_F) = (# int-to-iN(FI_N, FI_X)) ?
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
+    if (float-finite(FI_M, FI_F)) = true
        /\ FI_R := float-rat(FI_M, FI_F)
        /\ FI_X := trunc-rat-int(FI_R)
        /\ _>=_(FI_X, 0)
@@ -1164,14 +1132,12 @@ mod WASM-BUILTINS-CORE is
   ceq trunc--(FI_M, FI_N, S, NEG(NAN(FI_FRAC))) = nil
     if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
   ceq trunc--(FI_M, FI_N, U, FI_F) = nil
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
+    if (float-finite(FI_M, FI_F)) = true
        /\ FI_R := float-rat(FI_M, FI_F)
        /\ FI_X := trunc-rat-int(FI_R)
        /\ _<_(FI_X, 0) .
   ceq trunc--(FI_M, FI_N, U, FI_F) = nil
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
+    if (float-finite(FI_M, FI_F)) = true
        /\ FI_R := float-rat(FI_M, FI_F)
        /\ FI_X := trunc-rat-int(FI_R)
        /\ _>=_(FI_X, _^_(2, FI_N)) .
@@ -1190,8 +1156,7 @@ mod WASM-BUILTINS-CORE is
 
   ceq convert--(FI_M, FI_N, U, (FI_RESULT)) =
       POS(rounded-nat-to-fmag(FI_N, FI_RESULT))
-    if _>_(FI_M, 0)
-       /\ _>_(FI_N, 0)
+    if _>_(FI_N, 0)
        /\ _<_(FI_RESULT, _^_(2, FI_M))
        /\ (fnmag-valid(FI_N, rounded-nat-to-fmag(FI_N, FI_RESULT))) = true .
   ceq convert--(FI_M, FI_N, S, (FI_RESULT)) =
@@ -1208,15 +1173,35 @@ mod WASM-BUILTINS-CORE is
        /\ _<_(FI_RESULT, _^_(2, FI_M))
        /\ (fnmag-valid(FI_N, rounded-nat-to-fmag(FI_N, _-_(_^_(2, FI_M), FI_RESULT)))) = true .
 
-  ceq demote--(64, 32, POS(FI_MAG)) = demote-f64(POS(FI_MAG))
-    if (fnmag-valid(64, FI_MAG)) = true .
-  ceq demote--(64, 32, NEG(FI_MAG)) = demote-f64(NEG(FI_MAG))
-    if (fnmag-valid(64, FI_MAG)) = true .
-
-  ceq promote--(32, 64, POS(FI_MAG)) = promote-f32(POS(FI_MAG))
-    if (fnmag-valid(32, FI_MAG)) = true .
-  ceq promote--(32, 64, NEG(FI_MAG)) = promote-f32(NEG(FI_MAG))
-    if (fnmag-valid(32, FI_MAG)) = true .
+  --- promote_M,N(z) = z and demote_M,N(z) = ieee_N(z) for N in {32, 64}:
+  --- a finite value rounds to N; promote has a result only when that is exact.
+  --- A NaN gives the NaNs of size N (float-default-nan); infinities stay.
+  vars PD_M PD_N PD_I : Nat .
+  var PD_R : SpectecTerminal .
+  ceq demote--(PD_M, PD_N, POS(FI_MAG)) = POS(round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG)))
+    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, POS(FI_MAG))) = true .
+  ceq demote--(PD_M, PD_N, NEG(FI_MAG)) = NEG(round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG)))
+    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, NEG(FI_MAG))) = true .
+  ceq promote--(PD_M, PD_N, POS(FI_MAG)) = POS(PD_R)
+    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, POS(FI_MAG))) = true
+       /\ PD_R := round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG))
+       /\ fmag-rat(PD_N, PD_R) == fmag-rat(PD_M, FI_MAG) .
+  ceq promote--(PD_M, PD_N, NEG(FI_MAG)) = NEG(PD_R)
+    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, NEG(FI_MAG))) = true
+       /\ PD_R := round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG))
+       /\ fmag-rat(PD_N, PD_R) == fmag-rat(PD_M, FI_MAG) .
+  ceq demote--(PD_M, PD_N, POS(NAN(PD_I))) = float-default-nan(PD_N)
+    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
+  ceq demote--(PD_M, PD_N, NEG(NAN(PD_I))) = float-default-nan(PD_N)
+    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
+  ceq promote--(PD_M, PD_N, POS(NAN(PD_I))) = float-default-nan(PD_N)
+    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
+  ceq promote--(PD_M, PD_N, NEG(NAN(PD_I))) = float-default-nan(PD_N)
+    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
+  eq demote--(PD_M, PD_N, POS(INF)) = POS(INF) .
+  eq demote--(PD_M, PD_N, NEG(INF)) = NEG(INF) .
+  eq promote--(PD_M, PD_N, POS(INF)) = POS(INF) .
+  eq promote--(PD_M, PD_N, NEG(INF)) = NEG(INF) .
 
   ceq fabs-(FS_N, POS(FS_MAG)) = POS(FS_MAG)
     if (fnmag-valid(FS_N, FS_MAG)) = true .
@@ -1272,4 +1257,64 @@ mod WASM-BUILTINS-CORE is
     if _>=_(UTF_C, 65536) /\ _<_(UTF_C, 1114112)
        /\ UTF_TAIL := utf8(UTF_REST) .
 
+
+  --- Where a partial (~>) builtin has a result: a membership per case.
+  --- Arguments not named here range over their IL types, as for -> operators
+  --- such as i < 2^N for iN(N); a condition is the extra applicability condition.
+  vars MB_M MB_N MB_I MB_J : Nat .
+  vars MB_X MB_Y MB_SX : SpectecTerminal .
+  var MB_L : SpectecTerminals .
+  mb convert--(MB_M, 32, U, MB_I) : SpectecTerminal .
+  mb convert--(MB_M, 64, U, MB_I) : SpectecTerminal .
+  mb convert--(s MB_M, 32, S, MB_I) : SpectecTerminal .
+  mb convert--(s MB_M, 64, S, MB_I) : SpectecTerminal .
+  mb demote--(32, 32, MB_X) : SpectecTerminals .
+  mb demote--(32, 64, MB_X) : SpectecTerminals .
+  mb demote--(64, 32, MB_X) : SpectecTerminals .
+  mb demote--(64, 64, MB_X) : SpectecTerminals .
+  mb demote--(MB_M, MB_N, POS(INF)) : SpectecTerminals .
+  mb demote--(MB_M, MB_N, NEG(INF)) : SpectecTerminals .
+  mb promote--(32, 32, MB_X) : SpectecTerminals .
+  mb promote--(32, 64, MB_X) : SpectecTerminals .
+  mb promote--(64, 64, MB_X) : SpectecTerminals .
+  mb promote--(64, 32, POS(NAN(MB_I))) : SpectecTerminals .
+  mb promote--(64, 32, NEG(NAN(MB_I))) : SpectecTerminals .
+  cmb promote--(64, 32, POS(MB_X)) : SpectecTerminals
+    if float-finite(64, POS(MB_X)) /\ fmag-rat(32, round-rat-to-fmag(32, fmag-rat(64, MB_X))) == fmag-rat(64, MB_X) .
+  cmb promote--(64, 32, NEG(MB_X)) : SpectecTerminals
+    if float-finite(64, NEG(MB_X)) /\ fmag-rat(32, round-rat-to-fmag(32, fmag-rat(64, MB_X))) == fmag-rat(64, MB_X) .
+  mb promote--(MB_M, MB_N, POS(INF)) : SpectecTerminals .
+  mb promote--(MB_M, MB_N, NEG(INF)) : SpectecTerminals .
+  cmb extend--(MB_M, MB_N, U, MB_I) : Nat if MB_I < 2 ^ MB_N .
+  cmb extend--(s MB_M, MB_N, S, MB_I) : Nat if s MB_M <= MB_N .
+  cmb extend--(MB_M, s MB_N, S, MB_I) : Nat if MB_M > s MB_N /\ MB_I < 2 ^ MB_N .
+  cmb extend--(MB_M, s MB_N, S, MB_I) : Nat if MB_M > s MB_N /\ MB_I + 2 ^ MB_N >= 2 ^ MB_M .
+  mb fadd-(32, MB_X, MB_Y) : SpectecTerminals .
+  mb fadd-(64, MB_X, MB_Y) : SpectecTerminals .
+  mb fsub-(32, MB_X, MB_Y) : SpectecTerminals .
+  mb fsub-(64, MB_X, MB_Y) : SpectecTerminals .
+  --- Other widths: fN(N) holds only the infinities.
+  mb fadd-(MB_N, MB_X, MB_X) : SpectecTerminals .
+  cmb fsub-(MB_N, MB_X, MB_Y) : SpectecTerminals if MB_X =/= MB_Y .
+  mb fsqrt-(MB_N, POS(INF)) : SpectecTerminals .
+  mb fdiv-(32, MB_X, MB_Y) : SpectecTerminals .
+  mb fdiv-(64, MB_X, MB_Y) : SpectecTerminals .
+  mb fsqrt-(32, MB_X) : SpectecTerminals .
+  mb fsqrt-(64, MB_X) : SpectecTerminals .
+  mb fbytes-(32, MB_X) : SpectecTerminals .
+  mb fbytes-(64, MB_X) : SpectecTerminals .
+  cmb ibytes-(MB_N, MB_I) : SpectecTerminals if MB_N rem 8 == 0 .
+  cmb inv-fbytes-(32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-fbytes-(64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  cmb inv-ibytes-(MB_N, MB_L) : Nat if MB_N rem 8 == 0 /\ size(MB_L) * 8 == MB_N .
+  mb ishl-(s MB_N, MB_I, MB_J) : Nat .
+  mb ishr-(s MB_N, MB_SX, MB_I, MB_J) : Nat .
+  mb irotl-(s MB_N, MB_I, MB_J) : Nat .
+  mb irotr-(s MB_N, MB_I, MB_J) : Nat .
+  mb trunc--(MB_M, MB_N, U, MB_X) : SpectecTerminals .
+  mb trunc--(MB_M, s MB_N, S, MB_X) : SpectecTerminals .
+  mb trunc--(MB_M, 0, S, POS(INF)) : SpectecTerminals .
+  mb trunc--(MB_M, 0, S, NEG(INF)) : SpectecTerminals .
+  mb trunc--(MB_M, 0, S, POS(NAN(MB_I))) : SpectecTerminals .
+  mb trunc--(MB_M, 0, S, NEG(NAN(MB_I))) : SpectecTerminals .
 endm

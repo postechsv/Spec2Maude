@@ -1,6 +1,7 @@
 --- Operators of the hint(builtin) definitions implemented in wasm-3.0.maude.
 --- They are written by hand, like the equations: an operator is partial (~>)
---- when some input of its IL types has no result. The generated module
+--- when some input of its IL types has no result; its implementation file
+--- then states with mb/cmb the inputs that do have one. The generated module
 --- imports SPEC2MAUDE-BUILTIN-OPS, so the main file loads this file before
 --- the generated output.
 
@@ -18,7 +19,7 @@ fmod SPEC2MAUDE-BUILTIN-OPS is
   op inv-cbytes- : SpectecTerminal SpectecTerminals ~> SpectecTerminal .
   op inv-concatn- : SpectecType Nat SpectecTerminals ~> SpectecTerminals .
   op inv-zbytes- : SpectecTerminal SpectecTerminals ~> SpectecTerminal .
-  op irelaxed-laneselect- : Nat Nat Nat Nat ~> SpectecTerminals .
+  op irelaxed-laneselect- : Nat Nat Nat Nat -> SpectecTerminals .
   op irelaxed-q15mulr- : Nat SpectecTerminal Nat Nat ~> SpectecTerminals .
   op relaxed-trunc-- : Nat Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
   op zbytes- : SpectecTerminal SpectecTerminal -> SpectecTerminals .

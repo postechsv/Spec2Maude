@@ -27,8 +27,30 @@ mod WASM-BUILTINS is
   eq inv-bytes-(F32, NB_BYTES) = inv-nbytes-float(32, NB_BYTES) .
   eq inv-bytes-(F64, NB_BYTES) = inv-nbytes-float(64, NB_BYTES) .
 
+  eq reinterpret--(I32, I32, NB_PAYLOAD) = NB_PAYLOAD .
+  eq reinterpret--(I64, I64, NB_PAYLOAD) = NB_PAYLOAD .
+  eq reinterpret--(F32, F32, NB_PAYLOAD) = NB_PAYLOAD .
+  eq reinterpret--(F64, F64, NB_PAYLOAD) = NB_PAYLOAD .
   eq reinterpret--(I32, F32, NB_PAYLOAD) = inv-bytes-(F32, bytes-(I32, NB_PAYLOAD)) .
   eq reinterpret--(F32, I32, NB_PAYLOAD) = inv-bytes-(I32, bytes-(F32, NB_PAYLOAD)) .
   eq reinterpret--(I64, F64, NB_PAYLOAD) = inv-bytes-(F64, bytes-(I64, NB_PAYLOAD)) .
   eq reinterpret--(F64, I64, NB_PAYLOAD) = inv-bytes-(I64, bytes-(F64, NB_PAYLOAD)) .
+
+  --- Where a partial (~>) builtin has a result: a membership per case.
+  --- Arguments not named here range over their IL types, as for -> operators
+  --- such as i < 2^N for iN(N); a condition is the extra applicability condition.
+  var MB_X : SpectecTerminal .
+  var MB_L : SpectecTerminals .
+  cmb inv-bytes-(I32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-bytes-(I64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  cmb inv-bytes-(F32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-bytes-(F64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  mb reinterpret--(I32, I32, MB_X) : SpectecTerminal .
+  mb reinterpret--(I64, I64, MB_X) : SpectecTerminal .
+  mb reinterpret--(F32, F32, MB_X) : SpectecTerminal .
+  mb reinterpret--(F64, F64, MB_X) : SpectecTerminal .
+  mb reinterpret--(I32, F32, MB_X) : SpectecTerminal .
+  mb reinterpret--(F32, I32, MB_X) : SpectecTerminal .
+  mb reinterpret--(I64, F64, MB_X) : SpectecTerminal .
+  mb reinterpret--(F64, I64, MB_X) : SpectecTerminal .
 endm

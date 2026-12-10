@@ -97,4 +97,35 @@ mod WASM-BUILTINS is
   eq frelaxed-madd-(BDR_N, BDR_F1, BDR_F2, BDR_F3) = fadd-(BDR_N, fmul-(BDR_N, BDR_F1, BDR_F2), BDR_F3) .
   eq frelaxed-nmadd-(BDR_N, BDR_F1, BDR_F2, BDR_F3) = fadd-(BDR_N, fmul-(BDR_N, fneg-(BDR_N, BDR_F1), BDR_F2), BDR_F3) .
   eq relaxed-trunc--(BDR_M, BDR_N, BDR_SX, BDR_F1) = trunc-sat--(BDR_M, BDR_N, BDR_SX, BDR_F1) .
+
+  --- Where a partial (~>) builtin has a result: a membership per case.
+  --- Arguments not named here range over their IL types, as for -> operators
+  --- such as i < 2^N for iN(N); a condition is the extra applicability condition.
+  vars MB_M MB_N MB_I MB_J : Nat .
+  vars MB_X MB_Y MB_Z : SpectecTerminal .
+  var MB_L : SpectecTerminals .
+  var MB_T : SpectecType .
+  cmb inv-vbytes-(V128, MB_L) : Nat if size(MB_L) == 16 .
+  mb frelaxed-madd-(32, MB_X, MB_Y, MB_Z) : SpectecTerminals .
+  mb frelaxed-madd-(64, MB_X, MB_Y, MB_Z) : SpectecTerminals .
+  mb frelaxed-nmadd-(32, MB_X, MB_Y, MB_Z) : SpectecTerminals .
+  mb frelaxed-nmadd-(64, MB_X, MB_Y, MB_Z) : SpectecTerminals .
+  mb irelaxed-q15mulr-(16, S, MB_I, MB_J) : SpectecTerminals .
+  mb relaxed-trunc--(MB_M, MB_N, U, MB_X) : SpectecTerminals .
+  mb relaxed-trunc--(MB_M, s MB_N, S, MB_X) : SpectecTerminals .
+  mb relaxed-trunc--(MB_M, 0, S, POS(NAN(MB_I))) : SpectecTerminals .
+  mb relaxed-trunc--(MB_M, 0, S, NEG(NAN(MB_I))) : SpectecTerminals .
+  cmb inv-cbytes-(I32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-cbytes-(I64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  cmb inv-cbytes-(F32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-cbytes-(F64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  cmb inv-cbytes-(V128, MB_L) : SpectecTerminal if size(MB_L) == 16 .
+  cmb inv-zbytes-(I8, MB_L) : SpectecTerminal if size(MB_L) == 1 .
+  cmb inv-zbytes-(I16, MB_L) : SpectecTerminal if size(MB_L) == 2 .
+  cmb inv-zbytes-(I32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-zbytes-(I64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  cmb inv-zbytes-(F32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-zbytes-(F64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  cmb inv-zbytes-(V128, MB_L) : SpectecTerminal if size(MB_L) == 16 .
+  cmb inv-concatn-(MB_T, s MB_N, MB_L) : SpectecTerminals if size(MB_L) rem s MB_N == 0 .
 endm

@@ -21,10 +21,12 @@ let load_script files =
   |> Frontend.Elab.elab
   |> fst
 
-(* The names declared by op and ops in a builtin Maude file: the words
-   from op or ops to the next ":", possibly over several lines. Comments
-   (--- or *** to the end of a line) are skipped; nothing else is parsed. *)
-let operator_names file =
+(* The operators declared by op and ops in a builtin Maude file, with
+   whether they are partial: the words from op or ops to the next ":",
+   possibly over several lines, and the first arrow after it (~> partial).
+   Comments (--- or *** to the end of a line) are skipped; nothing else is
+   parsed. *)
+let operators file =
   let uncomment line =
     let cut marker line =
       match Str.search_forward (Str.regexp_string marker) line 0 with
@@ -48,11 +50,14 @@ let operator_names file =
           | [] -> [], []
         in
         let declared, rest = declared rest in
-        declared @ names rest
+        let partial = List.find_opt (fun word -> word = "->" || word = "~>") rest = Some "~>" in
+        List.map (fun name -> name, partial) declared @ names rest
     | _ :: rest -> names rest
     | [] -> []
   in
   names words
+
+let operator_names file = List.map fst (operators file)
 
 let module_name name = Maude_il.ModuleName name
 
@@ -72,7 +77,8 @@ let emit_script builtin_names script =
       ; kind = System
       ; imports =
           Maude_il.Protecting (module_name "SPECTEC-SEMANTICS")
-          :: if translation.builtins then [Maude_il.Protecting (module_name "SPEC2MAUDE-BUILTIN-OPS")] else []
+          (* including: the builtin files add equations and memberships to these operators *)
+          :: if translation.builtins then [Maude_il.Including (module_name "SPEC2MAUDE-BUILTIN-OPS")] else []
       ; statements = translation.generated_statements
       }
   in
@@ -102,15 +108,22 @@ let write_file path contents =
    to DIR with the Maude hints that the spec determines (analyzer/), and
    report each with its reason. *)
 let analyze arguments =
-  let output = ref "" and strict = ref false and files = ref [] in
+  let output = ref "" and strict = ref false and files = ref [] and builtins = ref [] in
   let options =
     [ "-o", Arg.Set_string output, "DIR write the SpecTec files with hints to DIR"
     ; "--strict", Arg.Set strict, " add only proven hints"
     ]
   in
-  let usage = "usage: spec2maude analyze [--strict] -o DIR [SPECTEC ...]" in
+  let usage = "usage: spec2maude analyze [--strict] -o DIR [BUILTIN.maude ...] [SPECTEC ...]" in
+  (* The builtin files tell which builtins are partial (declared with ~>)
+     and where those have results (their memberships); a builtin that no
+     file declares is taken as partial. *)
+  let argument file =
+    if Filename.check_suffix file ".maude" then builtins := file :: !builtins
+    else files := file :: !files
+  in
   try
-    Arg.parse_argv ~current:(ref 0) arguments options (fun file -> files := file :: !files) usage;
+    Arg.parse_argv ~current:(ref 0) arguments options argument usage;
     if !output = "" then die "analyze needs -o DIR";
     let files =
       match List.rev !files with
@@ -119,7 +132,12 @@ let analyze arguments =
       | files -> files
     in
     let open Spec2maude_analyze in
-    let results, notes = Annotate.analyze ~strict:!strict (Source.load files) in
+    let builtins_files = List.rev !builtins in
+    let memberships =
+      List.concat_map (fun file -> Membership.parse (In_channel.with_open_bin file In_channel.input_all)) builtins_files
+    in
+    let builtins = List.concat_map operators builtins_files in
+    let results, notes = Annotate.analyze ~strict:!strict ~builtins ~memberships (Source.load files) in
     let added = Annotate.annotate files !output results in
     Annotate.report added notes;
     Printf.eprintf "[spec2maude] analyze: %d hints added to %d SpecTec files in %s\n"

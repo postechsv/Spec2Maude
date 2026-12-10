@@ -270,6 +270,8 @@ let emit_module_expr = function
 let emit_import = function
   | Protecting module_expr ->
       "protecting " ^ emit_module_expr module_expr ^ " ."
+  | Including module_expr ->
+      "including " ^ emit_module_expr module_expr ^ " ."
 
 
 (* Statement lists *)

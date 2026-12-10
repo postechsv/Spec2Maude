@@ -10,7 +10,7 @@ mod WASM-BUILTINS-VECTOR is
   vars BI_N BI_I BI_ACC BI_BIT BI_RESULT : Nat .
   var BI_BITS : SpectecTerminals .
   vars BT_N BT_I BT_J BT_K : Nat .
-  var NW_N : NzNat .
+  var NW_N : Nat .
   vars NW_M NW_I : Nat .
   vars AV_N AV_I AV_J : Nat .
   vars Q15_N Q15_I Q15_J : Nat .
@@ -84,6 +84,10 @@ mod WASM-BUILTINS-VECTOR is
   eq inv-nbytes-(F32, NB_BYTES) = inv-nbytes-float(32, NB_BYTES) .
   eq inv-nbytes-(F64, NB_BYTES) = inv-nbytes-float(64, NB_BYTES) .
 
+  eq reinterpret--(I32, I32, NB_PAYLOAD) = NB_PAYLOAD .
+  eq reinterpret--(I64, I64, NB_PAYLOAD) = NB_PAYLOAD .
+  eq reinterpret--(F32, F32, NB_PAYLOAD) = NB_PAYLOAD .
+  eq reinterpret--(F64, F64, NB_PAYLOAD) = NB_PAYLOAD .
   eq reinterpret--(I32, F32, NB_PAYLOAD) =
       inv-nbytes-(F32, nbytes-(I32, NB_PAYLOAD)) .
   eq reinterpret--(F32, I32, NB_PAYLOAD) =
@@ -106,52 +110,53 @@ mod WASM-BUILTINS-VECTOR is
        /\ size(LN_LANES) = LN_COUNT .
 
   ceq irev-(BT_N, (BT_I)) = (inv-ibits-aux(irev-bits(ibits-aux(BT_N, BT_I)), 0))
-    if _>_(BT_N, 0)
-       /\ _<_(BT_I, _^_(2, BT_N)) .
+    if _<_(BT_I, _^_(2, BT_N)) .
 
   ceq iandnot-(BT_N, (BT_I), (BT_J)) = (_&_(BT_I, _-_( _-_(2 ^ BT_N, 1), BT_J)))
-    if _>_(BT_N, 0)
-       /\ _<_(BT_I, _^_(2, BT_N))
+    if _<_(BT_I, _^_(2, BT_N))
        /\ _<_(BT_J, _^_(2, BT_N)) .
 
   ceq ibitselect-(BT_N, (BT_I), (BT_J), (BT_K)) =
       _|_(_&_(BT_I, BT_K), _&_(BT_J, _-_( _-_(2 ^ BT_N, 1), BT_K)))
-    if _>_(BT_N, 0)
-       /\ _<_(BT_I, _^_(2, BT_N))
+    if _<_(BT_I, _^_(2, BT_N))
        /\ _<_(BT_J, _^_(2, BT_N))
        /\ _<_(BT_K, _^_(2, BT_N)) .
 
+  --- narrow_M,N(i) = sat_N(signed_M(i)), signed again for S (inv_signed_N):
+  --- below 2^(M-1) the signed value is i, from it on i - 2^M.
   ceq narrow--(NW_M, NW_N, U, (NW_I)) = (NW_I)
-    if _>_(NW_M, NW_N)
+    if _>_(NW_M, 0)
+       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
        /\ _<_(NW_I, _^_(2, NW_N)) .
   ceq narrow--(NW_M, NW_N, U, (NW_I)) = (sd(1, _^_(2, NW_N)))
-    if _>_(NW_M, NW_N)
-       /\ _>=_(NW_I, _^_(2, NW_N))
-       /\ _<_(NW_I, _^_(2, sd(1, NW_M))) .
+    if _>_(NW_M, 0)
+       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
+       /\ _>=_(NW_I, _^_(2, NW_N)) .
   ceq narrow--(NW_M, NW_N, U, (NW_I)) = (0)
-    if _>_(NW_M, NW_N)
+    if _>_(NW_M, 0)
        /\ _>=_(NW_I, _^_(2, sd(1, NW_M)))
        /\ _<_(NW_I, _^_(2, NW_M)) .
   ceq narrow--(NW_M, NW_N, S, (NW_I)) = (NW_I)
-    if _>_(NW_M, NW_N)
+    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
+       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
        /\ _<_(NW_I, _^_(2, sd(1, NW_N))) .
   ceq narrow--(NW_M, NW_N, S, (NW_I)) = (sd(1, _^_(2, sd(1, NW_N))))
-    if _>_(NW_M, NW_N)
-       /\ _>=_(NW_I, _^_(2, sd(1, NW_N)))
-       /\ _<_(NW_I, _^_(2, sd(1, NW_M))) .
+    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
+       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
+       /\ _>=_(NW_I, _^_(2, sd(1, NW_N))) .
   ceq narrow--(NW_M, NW_N, S, (NW_I)) = (_^_(2, sd(1, NW_N)))
-    if _>_(NW_M, NW_N)
+    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
        /\ _>=_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _<_(NW_I, sd(_^_(2, sd(1, NW_N)), _^_(2, NW_M))) .
-  ceq narrow--(NW_M, NW_N, S, (NW_I)) = (_+_(_-_(NW_I, _^_(2, NW_M)), _^_(2, NW_N)))
-    if _>_(NW_M, NW_N)
-       /\ _>=_(NW_I, sd(_^_(2, sd(1, NW_N)), _^_(2, NW_M)))
+       /\ _<_(_+_(NW_I, _^_(2, sd(1, NW_N))), _^_(2, NW_M)) .
+  ceq narrow--(NW_M, NW_N, S, (NW_I)) = (sd(_+_(NW_I, _^_(2, NW_N)), _^_(2, NW_M)))
+    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
+       /\ _>=_(NW_I, _^_(2, sd(1, NW_M)))
+       /\ _>=_(_+_(NW_I, _^_(2, sd(1, NW_N))), _^_(2, NW_M))
        /\ _<_(NW_I, _^_(2, NW_M)) .
 
   ceq iavgr-(AV_N, U, (AV_I), (AV_J)) =
       (_quo_(_+_(_+_(AV_I, AV_J), 1), 2))
-    if _>_(AV_N, 0)
-       /\ _<_(AV_I, _^_(2, AV_N))
+    if _<_(AV_I, _^_(2, AV_N))
        /\ _<_(AV_J, _^_(2, AV_N)) .
 
   ceq iq15mulr-sat-(Q15_N, S, (Q15_I), (Q15_J)) =
@@ -169,8 +174,7 @@ mod WASM-BUILTINS-VECTOR is
       float-pmax(FC_N, FC_F1, FC_F2) .
 
   ceq trunc-sat--(FI_M, FI_N, U, FI_F) = (# saturate-u-int(FI_N, FI_X)) ?
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
+    if (float-finite(FI_M, FI_F)) = true
        /\ FI_R := float-rat(FI_M, FI_F)
        /\ FI_X := trunc-rat-int(FI_R) .
   ceq trunc-sat--(FI_M, FI_N, S, FI_F) = (# saturate-s-int(FI_N, FI_X)) ?
@@ -247,4 +251,39 @@ mod WASM-BUILTINS-VECTOR is
   ceq fixed-chunks(BDI_N, BDI_XS BDI_REST) =
       seq(BDI_XS) fixed-chunks(BDI_N, BDI_REST)
     if size(BDI_XS) == BDI_N .
+
+  --- Where a partial (~>) builtin has a result: a membership per case.
+  --- Arguments not named here range over their IL types, as for -> operators
+  --- such as i < 2^N for iN(N); a condition is the extra applicability condition.
+  vars MB_M MB_N MB_I MB_J : Nat .
+  var MB_X : SpectecTerminal .
+  var MB_L : SpectecTerminals .
+  var MB_T : SpectecType .
+  mb fbits-(32, MB_X) : SpectecTerminals .
+  mb fbits-(64, MB_X) : SpectecTerminals .
+  cmb inv-fbits-(32, MB_L) : SpectecTerminal if size(MB_L) == 32 .
+  cmb inv-fbits-(64, MB_L) : SpectecTerminal if size(MB_L) == 64 .
+  cmb inv-ibits-(MB_N, MB_L) : Nat if size(MB_L) == MB_N .
+  cmb inv-nbytes-(I32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-nbytes-(I64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  cmb inv-nbytes-(F32, MB_L) : SpectecTerminal if size(MB_L) == 4 .
+  cmb inv-nbytes-(F64, MB_L) : SpectecTerminal if size(MB_L) == 8 .
+  mb reinterpret--(I32, I32, MB_X) : SpectecTerminal .
+  mb reinterpret--(I64, I64, MB_X) : SpectecTerminal .
+  mb reinterpret--(F32, F32, MB_X) : SpectecTerminal .
+  mb reinterpret--(F64, F64, MB_X) : SpectecTerminal .
+  mb reinterpret--(I32, F32, MB_X) : SpectecTerminal .
+  mb reinterpret--(F32, I32, MB_X) : SpectecTerminal .
+  mb reinterpret--(I64, F64, MB_X) : SpectecTerminal .
+  mb reinterpret--(F64, I64, MB_X) : SpectecTerminal .
+  cmb inv-lanes-(MB_X X MB_N, MB_L) : Nat if size(MB_L) == MB_N .
+  cmb inv-concat-(MB_T, MB_L) : SpectecTerminals if size(MB_L) rem 2 == 0 .
+  mb narrow--(s MB_M, MB_N, U, MB_I) : Nat .
+  mb narrow--(s MB_M, s MB_N, S, MB_I) : Nat .
+  mb iavgr-(MB_N, U, MB_I, MB_J) : Nat .
+  mb iq15mulr-sat-(16, S, MB_I, MB_J) : Nat .
+  mb trunc-sat--(MB_M, MB_N, U, MB_X) : SpectecTerminals .
+  mb trunc-sat--(MB_M, s MB_N, S, MB_X) : SpectecTerminals .
+  mb trunc-sat--(MB_M, 0, S, POS(NAN(MB_I))) : SpectecTerminals .
+  mb trunc-sat--(MB_M, 0, S, NEG(NAN(MB_I))) : SpectecTerminals .
 endm

@@ -358,6 +358,7 @@ type module_expr =
 
 type import =
   | Protecting of module_expr
+  | Including of module_expr
 
 type module_kind =
   | Functional

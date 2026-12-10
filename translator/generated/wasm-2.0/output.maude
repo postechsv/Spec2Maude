@@ -1,6 +1,6 @@
 mod SPEC2MAUDE-GENERATED is
   protecting SPECTEC-SEMANTICS .
-  protecting SPEC2MAUDE-BUILTIN-OPS .
+  including SPEC2MAUDE-BUILTIN-OPS .
 
   sort spectec-vcvtop---Request .
 
@@ -820,7 +820,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op spectec-relop- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> Nat .
 
-  op spectec-cvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op spectec-cvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal ~> SpectecTerminals .
 
   op inez- : Nat Nat ~> Nat .
 

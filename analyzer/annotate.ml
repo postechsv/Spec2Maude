@@ -71,7 +71,7 @@ let fixed_hints source =
 (* Hints that later analyses read are added to the source first: the fixed
    maude_assume and maude_trans decide which relations the translation
    reaches, k_heatcool decides the sequence contexts of identifyFocus. *)
-let analyse ~strict source =
+let analyse ~strict ~builtins ~memberships source =
   let fixed = if strict then [] else fixed_hints source in
   let source = with_results source fixed in
   let sorts = Sorts.analyze source in
@@ -80,7 +80,7 @@ let analyse ~strict source =
   let heatcool, heatcool_notes = if strict then [], [] else Rewrites.heatcool source in
   let rule = Rewrites.rule_definitions source in
   let focus, focus_notes = Focus.analyze (with_results source heatcool) in
-  let kind, kind_notes = Kind.analyze (with_results source rule) in
+  let kind, kind_notes = Kind.analyze ~builtins ~memberships (with_results source rule) in
   let disjoint = Disjoint.analyze source in
   fixed @ sorts @ relations @ stored @ heatcool @ rule @ kind @ focus @ disjoint,
   relation_notes @ stored_notes @ heatcool_notes @ kind_notes @ focus_notes
@@ -168,8 +168,8 @@ let written ~strict source =
 (* The analysis of the source without its decided hints. A decided hint
    written in the source that the analysis does not give is reported, and a
    hint of the same name on the same declaration is not added. *)
-let analyze ~strict source =
-  let results, notes = analyse ~strict (without_decided ~strict source) in
+let analyze ~strict ?(builtins = []) ?(memberships = []) source =
+  let results, notes = analyse ~strict ~builtins ~memberships (without_decided ~strict source) in
   let written = written ~strict source in
   (* Hints that exclude each other are of one kind. *)
   let name result =
