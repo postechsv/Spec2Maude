@@ -58,6 +58,6 @@ check() {
   echo "spectec_to_maude: wasm-$version PASS ($file_count files)"
 }
 
-check 3.0 21 generated main.maude core.maude vector.maude wasm-3.0.maude
-check 2.0 9 generated/wasm-2.0 main-wasm-2.0.maude core.maude vector.maude wasm-2.0.maude
-check 1.0 9 generated/wasm-1.0 main-wasm-1.0.maude core.maude wasm-1.0.maude
+check 3.0 21 generated main.maude core-ops.maude vector-ops.maude wasm-3.0-ops.maude core.maude vector.maude wasm-3.0.maude
+check 2.0 9 generated/wasm-2.0 main-wasm-2.0.maude core-ops.maude vector-ops.maude wasm-2.0-ops.maude core.maude vector.maude wasm-2.0.maude
+check 1.0 9 generated/wasm-1.0 main-wasm-1.0.maude core-ops.maude wasm-1.0-ops.maude core.maude wasm-1.0.maude

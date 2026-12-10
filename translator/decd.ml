@@ -521,12 +521,17 @@ let translate index id params result_typ clauses =
   let rule = has_hint index id "maude_rule" in
   if not builtin && choice && rule then
     raise (Unsupported "membership choice conflicts with hint(maude_rule)");
+  (* A builtin is implemented by hand: the builtin files declare its
+     operator, with its arrow, and give its equations. *)
+  if builtin && has_hint index id "maude_kind" then
+    raise (Unsupported "hint(maude_kind) on a hint(builtin) definition; its builtin file declares the arrow");
+  if builtin then []
+  else
   let header =
-    if builtin then [translate_decl index id params result_typ]
-    else if choice || rule then translate_request_header index id params result_typ
+    if choice || rule then translate_request_header index id params result_typ
     else [translate_decl index id params result_typ]
   in
-  if builtin || not (Prescan.definition_body_supported index id) then
+  if not (Prescan.definition_body_supported index id) then
     header
   else
     let clauses = prepare_clauses index id params clauses in

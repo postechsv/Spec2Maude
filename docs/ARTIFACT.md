@@ -142,7 +142,7 @@ spectec_to_maude: wasm-1.0 PASS (9 files)
 ### 3. Regenerate the versioned semantics manually
 
 ```sh
-dune exec bin/spec2maude.exe -- --builtins translator/builtins/core.maude translator/builtins/vector.maude translator/builtins/wasm-3.0.maude
+dune exec bin/spec2maude.exe -- --builtins translator/builtins/core-ops.maude translator/builtins/vector-ops.maude translator/builtins/wasm-3.0-ops.maude translator/builtins/core.maude translator/builtins/vector.maude translator/builtins/wasm-3.0.maude
 ```
 
 This reads `spectec/wasm-3.0/*.spectec` in lexical order and writes
@@ -150,10 +150,12 @@ This reads `spectec/wasm-3.0/*.spectec` in lexical order and writes
 For Wasm 1.0 or 2.0, pass the files and an output path:
 
 ```sh
-dune exec bin/spec2maude.exe -- -o translator/generated/wasm-2.0/output.maude --builtins translator/builtins/core.maude translator/builtins/vector.maude translator/builtins/wasm-2.0.maude spectec/wasm-2.0/*.spectec
+dune exec bin/spec2maude.exe -- -o translator/generated/wasm-2.0/output.maude --builtins translator/builtins/core-ops.maude translator/builtins/vector-ops.maude translator/builtins/wasm-2.0-ops.maude translator/builtins/core.maude translator/builtins/vector.maude translator/builtins/wasm-2.0.maude spectec/wasm-2.0/*.spectec
 ```
 `--builtins` names the builtin Maude files that the version loads (Wasm 1.0:
-`core.maude wasm-1.0.maude`); generated names avoid their `op`/`ops` names.
+`core-ops.maude wasm-1.0-ops.maude core.maude wasm-1.0.maude`); generated names
+avoid their `op`/`ops` names, and every `hint(builtin)` definition needs its
+operator there.
 With `-o FILE`, the type declarations are written to `types.maude` beside
 `FILE`; that name is reserved for the type declarations. The preceding test
 uses a temporary directory and does not modify the repository.
@@ -172,8 +174,11 @@ uses a temporary directory and does not modify the repository.
    instance's fields and table references, as a size and a prelude `MAP`; wasm2maude
    reads the same hints from `spectec/wasm-VERSION/` and builds its records to
    match, so run it from the repository root);
-3. generated semantics;
-4. primitive builtin semantics, `translator/builtins/wasm-VERSION.maude`
+3. the operators of the builtins, `translator/builtins/wasm-VERSION-ops.maude`
+   (module `SPEC2MAUDE-BUILTIN-OPS`, imported by the generated semantics), on
+   the shared `core-ops.maude` and `vector-ops.maude`;
+4. generated semantics;
+5. primitive builtin semantics, `translator/builtins/wasm-VERSION.maude`
    (module `WASM-BUILTINS`), on the shared `core.maude` and `vector.maude`.
 
 Load it from the repository root:
@@ -210,8 +215,10 @@ that the spec itself determines, then prints each added hint with its reason
 ```sh
 dune exec bin/spec2maude.exe -- analyze -o /tmp/wasm-3.0-hints spectec/wasm-3.0
 dune exec bin/spec2maude.exe -- -o /tmp/out/output.maude \
-  --builtins translator/builtins/core.maude translator/builtins/vector.maude \
-  translator/builtins/wasm-3.0.maude /tmp/wasm-3.0-hints/*.spectec
+  --builtins translator/builtins/core-ops.maude translator/builtins/vector-ops.maude \
+  translator/builtins/wasm-3.0-ops.maude translator/builtins/core.maude \
+  translator/builtins/vector.maude translator/builtins/wasm-3.0.maude \
+  /tmp/wasm-3.0-hints/*.spectec
 ```
 
 A hint marked `ASSUMED` rests on a fact the analysis could not prove; `--strict`

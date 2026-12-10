@@ -1,5 +1,6 @@
 load spectec-sorts.maude
 load ../generated/types.maude
 load spectec-semantics.maude
+load ../builtins/wasm-3.0-ops.maude
 load ../generated/output.maude
 load ../builtins/wasm-3.0.maude

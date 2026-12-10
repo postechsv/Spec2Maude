@@ -10,22 +10,22 @@ def $s33_to_u32(s33) : u32  hint(show %) hint(maude_kind)
 ;; Representation
 
 def $ibits_(N, iN(N)) : bit*                         hint(show $bits_($IN(%),%)) hint(inverse $inv_ibits_)
-def $fbits_(N, fN(N)) : bit*                         hint(show $bits_($FN(%),%)) hint(inverse $inv_fbits_) hint(maude_kind)
-def $ibytes_(N, iN(N)) : byte*                       hint(show $bytes_($IN(%),%)) hint(inverse $inv_ibytes_) hint(maude_kind)
-def $fbytes_(N, fN(N)) : byte*                       hint(show $bytes_($FN(%),%)) hint(inverse $inv_fbytes_) hint(maude_kind)
+def $fbits_(N, fN(N)) : bit*                         hint(show $bits_($FN(%),%)) hint(inverse $inv_fbits_)
+def $ibytes_(N, iN(N)) : byte*                       hint(show $bytes_($IN(%),%)) hint(inverse $inv_ibytes_)
+def $fbytes_(N, fN(N)) : byte*                       hint(show $bytes_($FN(%),%)) hint(inverse $inv_fbytes_)
 def $nbytes_(numtype, num_(numtype)) : byte*         hint(show $bytes_(%,%)) hint(inverse $inv_nbytes_)
 def $vbytes_(vectype, vec_(vectype)) : byte*         hint(show $bytes_(%,%)) hint(inverse $inv_vbytes_)
 def $zbytes_(storagetype, lit_(storagetype)) : byte* hint(show $bytes_(%,%)) hint(inverse $inv_zbytes_)
 def $cbytes_(Cnn, lit_(Cnn)) : byte*                 hint(show $bytes_(%,%)) hint(inverse $inv_cbytes_)
 
-def $inv_ibits_(N, bit*) : iN(N)                     hint(show $bits_($IN(%))^$(-1)#((%))) hint(maude_kind)
-def $inv_fbits_(N, bit*) : fN(N)                     hint(show $bits_($FN(%))^$(-1)#((%))) hint(maude_kind)
-def $inv_ibytes_(N, byte*) : iN(N)                   hint(show $bytes_($IN(%))^$(-1)#((%))) hint(maude_kind)
-def $inv_fbytes_(N, byte*) : fN(N)                   hint(show $bytes_($FN(%))^$(-1)#((%))) hint(maude_kind)
-def $inv_nbytes_(numtype, byte*) : num_(numtype)     hint(show $bytes_(%)^$(-1)#((%))) hint(maude_kind)
-def $inv_vbytes_(vectype, byte*) : vec_(vectype)     hint(show $bytes_(%)^$(-1)#((%))) hint(maude_kind)
-def $inv_zbytes_(storagetype, byte*) : lit_(storagetype)  hint(show $bytes_(%)^$(-1)#((%))) hint(maude_kind)
-def $inv_cbytes_(Cnn, byte*) : lit_(Cnn)             hint(show $bytes_(%)^$(-1)#((%))) hint(maude_kind)
+def $inv_ibits_(N, bit*) : iN(N)                     hint(show $bits_($IN(%))^$(-1)#((%)))
+def $inv_fbits_(N, bit*) : fN(N)                     hint(show $bits_($FN(%))^$(-1)#((%)))
+def $inv_ibytes_(N, byte*) : iN(N)                   hint(show $bytes_($IN(%))^$(-1)#((%)))
+def $inv_fbytes_(N, byte*) : fN(N)                   hint(show $bytes_($FN(%))^$(-1)#((%)))
+def $inv_nbytes_(numtype, byte*) : num_(numtype)     hint(show $bytes_(%)^$(-1)#((%)))
+def $inv_vbytes_(vectype, byte*) : vec_(vectype)     hint(show $bytes_(%)^$(-1)#((%)))
+def $inv_zbytes_(storagetype, byte*) : lit_(storagetype)  hint(show $bytes_(%)^$(-1)#((%)))
+def $inv_cbytes_(Cnn, byte*) : lit_(Cnn)             hint(show $bytes_(%)^$(-1)#((%)))
 
 ;; TODO(3, rossberg): implement numerics internally
 def $ibits_  hint(builtin)
@@ -99,9 +99,9 @@ def $sat_s_(N, i) = i               -- otherwise
 
 def $ineg_(N, iN(N)) : iN(N)
 def $iabs_(N, iN(N)) : iN(N)
-def $iclz_(N, iN(N)) : iN(N) hint(maude_kind)
-def $ictz_(N, iN(N)) : iN(N) hint(maude_kind)
-def $ipopcnt_(N, iN(N)) : iN(N) hint(maude_kind)
+def $iclz_(N, iN(N)) : iN(N)
+def $ictz_(N, iN(N)) : iN(N)
+def $ipopcnt_(N, iN(N)) : iN(N)
 def $iextend_(N, K, sx, iN(N)) : iN(N)          hint(show $iextend_((%,%))^(%)#((%)))
 
 def $iadd_(N, iN(N), iN(N)) : iN(N)
@@ -113,23 +113,23 @@ def $imin_(N, sx, iN(N), iN(N)) : iN(N)         hint(show $imin__#%2#$_(%1,%3,%4
 def $imax_(N, sx, iN(N), iN(N)) : iN(N)         hint(show $imax__#%2#$_(%1,%3,%4))
 def $iadd_sat_(N, sx, iN(N), iN(N)) : iN(N)     hint(show $iadd__sat__#%2#$_(%1,%3,%4))
 def $isub_sat_(N, sx, iN(N), iN(N)) : iN(N)     hint(show $isub__sat__#%2#$_(%1,%3,%4))
-def $iq15mulr_sat_(N, sx, iN(N), iN(N)) : iN(N) hint(show $iq15mulr__sat__#%2#$_(%1,%3,%4)) hint(maude_kind)
-def $irelaxed_q15mulr_(N, sx, iN(N), iN(N)) : iN(N)* hint(show $relaxed__iq15mulr__#%2#$_(%1,%3,%4)) hint(maude_kind)
-def $iavgr_(N, sx, iN(N), iN(N)) : iN(N)        hint(show $iavgr__#%2#$_(%1,%3,%4)) hint(maude_kind)
+def $iq15mulr_sat_(N, sx, iN(N), iN(N)) : iN(N) hint(show $iq15mulr__sat__#%2#$_(%1,%3,%4))
+def $irelaxed_q15mulr_(N, sx, iN(N), iN(N)) : iN(N)* hint(show $relaxed__iq15mulr__#%2#$_(%1,%3,%4))
+def $iavgr_(N, sx, iN(N), iN(N)) : iN(N)        hint(show $iavgr__#%2#$_(%1,%3,%4))
 
-def $inot_(N, iN(N)) : iN(N) hint(maude_kind)
-def $irev_(N, iN(N)) : iN(N) hint(maude_kind)
-def $iand_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $iandnot_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ior_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ixor_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ishl_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ishr_(N, sx, iN(N), iN(N)) : iN(N)    hint(show $ishr__#%2#$_(%1,%3,%4)) hint(maude_kind)
-def $irotl_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $irotr_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $inot_(N, iN(N)) : iN(N)
+def $irev_(N, iN(N)) : iN(N)
+def $iand_(N, iN(N), iN(N)) : iN(N)
+def $iandnot_(N, iN(N), iN(N)) : iN(N)
+def $ior_(N, iN(N), iN(N)) : iN(N)
+def $ixor_(N, iN(N), iN(N)) : iN(N)
+def $ishl_(N, iN(N), iN(N)) : iN(N)
+def $ishr_(N, sx, iN(N), iN(N)) : iN(N)    hint(show $ishr__#%2#$_(%1,%3,%4))
+def $irotl_(N, iN(N), iN(N)) : iN(N)
+def $irotr_(N, iN(N), iN(N)) : iN(N)
 
-def $ibitselect_(N, iN(N), iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $irelaxed_laneselect_(N, iN(N), iN(N), iN(N)) : iN(N)* hint(maude_kind)
+def $ibitselect_(N, iN(N), iN(N), iN(N)) : iN(N)
+def $irelaxed_laneselect_(N, iN(N), iN(N), iN(N)) : iN(N)*
 
 def $ieqz_(N, iN(N)) : u32
 def $inez_(N, iN(N)) : u32
@@ -241,16 +241,16 @@ def $ige_(N, S, i_1, i_2) = $bool($signed_(N, i_1) >= $signed_(N, i_2))
 
 def $fabs_(N, fN(N)) : fN(N)*
 def $fneg_(N, fN(N)) : fN(N)*
-def $fsqrt_(N, fN(N)) : fN(N)* hint(maude_kind)
+def $fsqrt_(N, fN(N)) : fN(N)*
 def $fceil_(N, fN(N)) : fN(N)*
 def $ffloor_(N, fN(N)) : fN(N)*
 def $ftrunc_(N, fN(N)) : fN(N)*
 def $fnearest_(N, fN(N)) : fN(N)*
 
-def $fadd_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
-def $fsub_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
+def $fadd_(N, fN(N), fN(N)) : fN(N)*
+def $fsub_(N, fN(N), fN(N)) : fN(N)*
 def $fmul_(N, fN(N), fN(N)) : fN(N)*
-def $fdiv_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
+def $fdiv_(N, fN(N), fN(N)) : fN(N)*
 def $fmin_(N, fN(N), fN(N)) : fN(N)*
 def $fmax_(N, fN(N), fN(N)) : fN(N)*
 def $fpmin_(N, fN(N), fN(N)) : fN(N)*
@@ -266,8 +266,8 @@ def $fgt_(N, fN(N), fN(N)) : u32
 def $fle_(N, fN(N), fN(N)) : u32
 def $fge_(N, fN(N), fN(N)) : u32
 
-def $frelaxed_madd_(N, fN(N), fN(N), fN(N)) : fN(N)*    hint(show $frelaxed__madd_(%,%,%)) hint(maude_kind)
-def $frelaxed_nmadd_(N, fN(N), fN(N), fN(N)) : fN(N)*   hint(show $frelaxed__nmadd_(%,%,%)) hint(maude_kind)
+def $frelaxed_madd_(N, fN(N), fN(N), fN(N)) : fN(N)*    hint(show $frelaxed__madd_(%,%,%))
+def $frelaxed_nmadd_(N, fN(N), fN(N), fN(N)) : fN(N)*   hint(show $frelaxed__nmadd_(%,%,%))
 
 
 ;; TODO(3, rossberg): implement numerics internally
@@ -305,17 +305,17 @@ def $frelaxed_nmadd_ hint(builtin)
 
 ;; Conversions
 
-def $wrap__(N, N', iN(N)) : iN(N') hint(maude_kind)
-def $extend__(N, N', sx, iN(N)) : iN(N')               hint(show $extend_((%,%))^(%)#((%))) hint(maude_kind)
-def $trunc__(N, N', sx, fN(N)) : iN(N')?               hint(show $trunc_((%,%))^(%)#((%))) hint(maude_kind)
-def $trunc_sat__(N, N', sx, fN(N)) : iN(N')?           hint(show $trunc__sat_((%,%))^(%)#((%))) hint(maude_kind)
-def $relaxed_trunc__(N, N', sx, fN(N)) : iN(N')?       hint(show $relaxed__trunc_((%,%))^(%)#((%))) hint(maude_kind)
-def $demote__(N, N', fN(N)) : fN(N')* hint(maude_kind)
-def $promote__(N, N', fN(N)) : fN(N')* hint(maude_kind)
-def $convert__(N, N', sx, iN(N)) : fN(N')              hint(show $convert_((%,%))^(%)#((%))) hint(maude_kind)
-def $narrow__(N, N', sx, iN(N)) : iN(N')               hint(show $narrow_((%,%))^(%)#(%)) hint(maude_kind)
+def $wrap__(N, N', iN(N)) : iN(N')
+def $extend__(N, N', sx, iN(N)) : iN(N')               hint(show $extend_((%,%))^(%)#((%)))
+def $trunc__(N, N', sx, fN(N)) : iN(N')?               hint(show $trunc_((%,%))^(%)#((%)))
+def $trunc_sat__(N, N', sx, fN(N)) : iN(N')?           hint(show $trunc__sat_((%,%))^(%)#((%)))
+def $relaxed_trunc__(N, N', sx, fN(N)) : iN(N')?       hint(show $relaxed__trunc_((%,%))^(%)#((%)))
+def $demote__(N, N', fN(N)) : fN(N')*
+def $promote__(N, N', fN(N)) : fN(N')*
+def $convert__(N, N', sx, iN(N)) : fN(N')              hint(show $convert_((%,%))^(%)#((%)))
+def $narrow__(N, N', sx, iN(N)) : iN(N')               hint(show $narrow_((%,%))^(%)#(%))
 
-def $reinterpret__(numtype_1, numtype_2, num_(numtype_1)) : num_(numtype_2) hint(maude_kind)
+def $reinterpret__(numtype_1, numtype_2, num_(numtype_1)) : num_(numtype_2)
 
 
 ;; TODO(3, rossberg): implement numerics internally

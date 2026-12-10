@@ -1,0 +1,33 @@
+--- Operators of the hint(builtin) definitions implemented in vector.maude,
+--- shared by Wasm 2.0 and 3.0.
+--- They are written by hand, like the equations: an operator is partial (~>)
+--- when some input of its IL types has no result. The generated module
+--- imports SPEC2MAUDE-BUILTIN-OPS, so the main file loads this file before
+--- the generated output.
+
+load core-ops.maude
+
+fmod WASM-BUILTIN-OPS-VECTOR is
+  protecting WASM-BUILTIN-OPS-CORE .
+
+  op fbits- : Nat SpectecTerminal ~> SpectecTerminals .
+  op fpmax- : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op fpmin- : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op iandnot- : Nat Nat Nat ~> Nat .
+  op iavgr- : Nat SpectecTerminal Nat Nat ~> Nat .
+  op ibits- : Nat Nat -> SpectecTerminals .
+  op ibitselect- : Nat Nat Nat Nat ~> Nat .
+  op inv-concat- : SpectecType SpectecTerminals ~> SpectecTerminals .
+  op inv-fbits- : Nat SpectecTerminals ~> SpectecTerminal .
+  op inv-ibits- : Nat SpectecTerminals ~> Nat .
+  op inv-lanes- : SpectecTerminal SpectecTerminals ~> Nat .
+  op inv-nbytes- : SpectecTerminal SpectecTerminals ~> SpectecTerminal .
+  op iq15mulr-sat- : Nat SpectecTerminal Nat Nat ~> Nat .
+  op irev- : Nat Nat ~> Nat .
+  op lanes- : SpectecTerminal Nat -> SpectecTerminals .
+  op narrow-- : Nat Nat SpectecTerminal Nat ~> Nat .
+  op nbytes- : SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op trunc-sat-- : Nat Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
+  op vbytes- : SpectecTerminal Nat -> SpectecTerminals .
+  op inv-vbytes- : SpectecTerminal SpectecTerminals ~> Nat .
+endfm

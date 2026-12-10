@@ -435,7 +435,7 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `maude_kind` | Declares the result of a function with the partial arrow `~>`. A general function without this hint is declared with `->`. A function that contains a case premise check is also `~>` ([value construction and type constraints](#value-construction-and-type-constraints)). |
 | `maude_rule` | Translates a function that needs a rewrite premise to a request/rule. It keeps the source result and the possible branches. |
 | `inverse $g` | Obtains a missing argument with the declared inverse function g and rechecks the pattern and the forward result. The argument order and signature are checked. |
-| `builtin` | Generates the function declaration and connects it to the handwritten implementation in `translator/builtins/` (`wasm-VERSION.maude` on the shared `core.maude` and, for 2.0 and 3.0, `vector.maude`). |
+| `builtin` | Generates nothing. The handwritten files declare the operator with its arrow (`translator/builtins/wasm-VERSION-ops.maude`, module `SPEC2MAUDE-BUILTIN-OPS`, on `core-ops.maude` and, for 2.0 and 3.0, `vector-ops.maude`) and implement it (`wasm-VERSION.maude` on `core.maude` and `vector.maude`). The generated module imports `SPEC2MAUDE-BUILTIN-OPS`. A builtin without an operator in the `--builtins` files, or with `maude_kind`, is rejected. |
 | `maude_compute` | Translates the relation to a partial operation that computes the output after one plain `~~` or `:`. |
 | `maude_check` | Translates the relation to a partial Bool check that takes all components. It is `true` if the relation holds, and has no result otherwise. |
 | `maude_subsume` (rule) | This rule of a `maude_compute` relation is in check form. It becomes a separate Bool operation named after the rule (`Ref_ok/sub` → `Ref-ok-sub`), and a call whose output is also known calls this operation. Only a call whose output is unknown calls the compute operation. |
@@ -874,7 +874,7 @@ Translation and Maude load check:
 
 ```sh
 dune build
-dune exec bin/spec2maude.exe -- --builtins translator/builtins/core.maude translator/builtins/vector.maude translator/builtins/wasm-3.0.maude
+dune exec bin/spec2maude.exe -- --builtins translator/builtins/core-ops.maude translator/builtins/vector-ops.maude translator/builtins/wasm-3.0-ops.maude translator/builtins/core.maude translator/builtins/vector.maude translator/builtins/wasm-3.0.maude
 test/spectec_to_maude.sh
 ```
 

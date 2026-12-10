@@ -43,6 +43,7 @@ type script_translation =
   { sort_statements : statement list
   ; list_statements : statement list
   ; generated_statements : statement list
+  ; builtins : bool  (* the generated module needs SPEC2MAUDE-BUILTIN-OPS *)
   }
 
 let normalize_variables source_declarations statements =
@@ -1406,6 +1407,25 @@ let translate_script ?(builtin_names = []) script =
        Printf.eprintf
          "[spec2maude] warning: definitions not translated (a clause uses a relation not translated): %s\n"
          (String.concat ", " names));
+  (* A hint(builtin) definition is called by its operator in the builtin
+     files (SPEC2MAUDE-BUILTIN-OPS); a missing one would leave its calls
+     unparsed. *)
+  let builtins =
+    List.filter_map
+      (fun def ->
+        match def.it with
+        | DecD (id, _, _, _) when Prescan.has_dec_hint index id "builtin" -> Some (id, def.at)
+        | _ -> None)
+      (List.concat_map Prescan.flatten script)
+  in
+  List.iter
+    (fun ((id : id), at) ->
+      if not (List.mem (Prescan.def_name index id) builtin_names) then
+        Maude_il.located at ("DecD " ^ id.it) (fun () ->
+          raise (Maude_il.Unsupported
+                   ("hint(builtin) definition without an operator " ^ Prescan.def_name index id
+                    ^ " in the builtin files (--builtins)"))))
+    builtins;
   let sort_metadata = Prescan.sort_metadata index in
   let translated_definitions =
     List.concat_map (translate index) script
@@ -1429,4 +1449,5 @@ let translate_script ?(builtin_names = []) script =
   { sort_statements = sort_metadata_declarations sort_metadata
   ; list_statements
   ; generated_statements
+  ; builtins = builtins <> []
   }

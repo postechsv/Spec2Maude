@@ -52,15 +52,15 @@ def $relop_(numtype, relop_(numtype), num_(numtype), num_(numtype)) : num_(I32)
 def $cvtop__(numtype_1, numtype_2, cvtop__(numtype_1, numtype_2), num_(numtype_1)) : num_(numtype_2)*
     hint(show %3#$__(%1,%2)#((%4)))
 
-def $wrap__(N, N', iN(N)) : iN(N') hint(maude_kind)
-def $extend__(N, N', sx, iN(N)) : iN(N')               hint(show $extend__(%,%)^(%)#((%))) hint(maude_kind)
-def $trunc__(N, N', sx, fN(N)) : iN(N')?               hint(show $trunc__(%,%)^(%)#((%))) hint(maude_kind)
-def $trunc_sat__(N, N', sx, fN(N)) : iN(N')?           hint(show $trunc__sat__(%,%)^(%)#((%))) hint(maude_kind)
-def $demote__(N, N', fN(N)) : fN(N')* hint(maude_kind)
-def $promote__(N, N', fN(N)) : fN(N')* hint(maude_kind)
-def $convert__(N, N', sx, iN(N)) : fN(N')              hint(show $convert__(%,%)^(%)#((%))) hint(maude_kind)
-def $narrow__(N, N', sx, iN(N)) : iN(N')               hint(show $narrow__(%,%)^(%)#(%)) hint(maude_kind)
-def $reinterpret__(numtype_1, numtype_2, num_(numtype_1)) : num_(numtype_2) hint(maude_kind)
+def $wrap__(N, N', iN(N)) : iN(N')
+def $extend__(N, N', sx, iN(N)) : iN(N')               hint(show $extend__(%,%)^(%)#((%)))
+def $trunc__(N, N', sx, fN(N)) : iN(N')?               hint(show $trunc__(%,%)^(%)#((%)))
+def $trunc_sat__(N, N', sx, fN(N)) : iN(N')?           hint(show $trunc__sat__(%,%)^(%)#((%)))
+def $demote__(N, N', fN(N)) : fN(N')*
+def $promote__(N, N', fN(N)) : fN(N')*
+def $convert__(N, N', sx, iN(N)) : fN(N')              hint(show $convert__(%,%)^(%)#((%)))
+def $narrow__(N, N', sx, iN(N)) : iN(N')               hint(show $narrow__(%,%)^(%)#(%))
+def $reinterpret__(numtype_1, numtype_2, num_(numtype_1)) : num_(numtype_2)
 
 ;; TODO(3, rossberg): implement all numerics internally
 def $wrap__        hint(builtin)
@@ -74,18 +74,18 @@ def $narrow__      hint(builtin)
 def $reinterpret__ hint(builtin)
 
 def $ibits_(N, iN(N)) : bit*                      hint(show $bits_(I#%,%))  hint(inverse $inv_ibits_)
-def $fbits_(N, fN(N)) : bit*                      hint(show $bits_(F#%,%))  hint(inverse $inv_fbits_) hint(maude_kind)
-def $ibytes_(N, iN(N)) : byte*                    hint(show $bytes_(I#%,%)) hint(inverse $inv_ibytes_) hint(maude_kind)
-def $fbytes_(N, fN(N)) : byte*                    hint(show $bytes_(F#%,%)) hint(inverse $inv_fbytes_) hint(maude_kind)
+def $fbits_(N, fN(N)) : bit*                      hint(show $bits_(F#%,%))  hint(inverse $inv_fbits_)
+def $ibytes_(N, iN(N)) : byte*                    hint(show $bytes_(I#%,%)) hint(inverse $inv_ibytes_)
+def $fbytes_(N, fN(N)) : byte*                    hint(show $bytes_(F#%,%)) hint(inverse $inv_fbytes_)
 def $nbytes_(numtype, num_(numtype)) : byte*      hint(show $bytes_(%,%))   hint(inverse $inv_nbytes_)
 def $vbytes_(vectype, vec_(vectype)) : byte*      hint(show $bytes_(%,%))   hint(inverse $inv_vbytes_)
 
-def $inv_ibits_(N, bit*) : iN(N)                  hint(show $bits_(I#%)^$(-1)#((%))) hint(maude_kind)
-def $inv_fbits_(N, bit*) : fN(N)                  hint(show $bits_(F#%)^$(-1)#((%))) hint(maude_kind)
-def $inv_ibytes_(N, byte*) : iN(N)                hint(show $bytes_(I#%)^$(-1)#((%))) hint(maude_kind)
-def $inv_fbytes_(N, byte*) : fN(N)                hint(show $bytes_(F#%)^$(-1)#((%))) hint(maude_kind)
-def $inv_nbytes_(numtype, byte*) : num_(numtype)  hint(show $bytes_(%)^$(-1)#((%))) hint(maude_kind)
-def $inv_vbytes_(vectype, byte*) : vec_(vectype)  hint(show $bytes_(%)^$(-1)#((%))) hint(maude_kind)
+def $inv_ibits_(N, bit*) : iN(N)                  hint(show $bits_(I#%)^$(-1)#((%)))
+def $inv_fbits_(N, bit*) : fN(N)                  hint(show $bits_(F#%)^$(-1)#((%)))
+def $inv_ibytes_(N, byte*) : iN(N)                hint(show $bytes_(I#%)^$(-1)#((%)))
+def $inv_fbytes_(N, byte*) : fN(N)                hint(show $bytes_(F#%)^$(-1)#((%)))
+def $inv_nbytes_(numtype, byte*) : num_(numtype)  hint(show $bytes_(%)^$(-1)#((%)))
+def $inv_vbytes_(vectype, byte*) : vec_(vectype)  hint(show $bytes_(%)^$(-1)#((%)))
 
 def $ibits_  hint(builtin)
 def $fbits_  hint(builtin)
@@ -107,19 +107,19 @@ def $isub_(N, iN(N), iN(N)) : iN(N)
 def $imul_(N, iN(N), iN(N)) : iN(N)
 def $idiv_(N, sx, iN(N), iN(N)) : iN(N)? hint(show $idiv_(%)^(%)#((%,%)))
 def $irem_(N, sx, iN(N), iN(N)) : iN(N)? hint(show $irem_(%)^(%)#((%,%)))
-def $inot_(N, iN(N)) : iN(N) hint(maude_kind)
-def $irev_(N, iN(N)) : iN(N) hint(maude_kind)
-def $iand_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $iandnot_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ior_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ixor_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ishl_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $ishr_(N, sx, iN(N), iN(N)) : iN(N)    hint(show $ishr_(%)^(%)#((%,%))) hint(maude_kind)
-def $irotl_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $irotr_(N, iN(N), iN(N)) : iN(N) hint(maude_kind)
-def $iclz_(N, iN(N)) : iN(N) hint(maude_kind)
-def $ictz_(N, iN(N)) : iN(N) hint(maude_kind)
-def $ipopcnt_(N, iN(N)) : iN(N) hint(maude_kind)
+def $inot_(N, iN(N)) : iN(N)
+def $irev_(N, iN(N)) : iN(N)
+def $iand_(N, iN(N), iN(N)) : iN(N)
+def $iandnot_(N, iN(N), iN(N)) : iN(N)
+def $ior_(N, iN(N), iN(N)) : iN(N)
+def $ixor_(N, iN(N), iN(N)) : iN(N)
+def $ishl_(N, iN(N), iN(N)) : iN(N)
+def $ishr_(N, sx, iN(N), iN(N)) : iN(N)    hint(show $ishr_(%)^(%)#((%,%)))
+def $irotl_(N, iN(N), iN(N)) : iN(N)
+def $irotr_(N, iN(N), iN(N)) : iN(N)
+def $iclz_(N, iN(N)) : iN(N)
+def $ictz_(N, iN(N)) : iN(N)
+def $ipopcnt_(N, iN(N)) : iN(N)
 def $ieqz_(N, iN(N)) : u32
 def $inez_(N, iN(N)) : u32
 def $ieq_(N, iN(N), iN(N)) : u32
@@ -128,15 +128,15 @@ def $ilt_(N, sx, iN(N), iN(N)) : u32     hint(show $ilt_(%)^(%)#((%,%)))
 def $igt_(N, sx, iN(N), iN(N)) : u32     hint(show $igt_(%)^(%)#((%,%)))
 def $ile_(N, sx, iN(N), iN(N)) : u32     hint(show $ile_(%)^(%)#((%,%)))
 def $ige_(N, sx, iN(N), iN(N)) : u32     hint(show $ige_(%)^(%)#((%,%)))
-def $ibitselect_(N, iN(N), iN(N), iN(N)) : iN(N) hint(maude_kind)
+def $ibitselect_(N, iN(N), iN(N), iN(N)) : iN(N)
 def $iabs_(N, iN(N)) : iN(N)
 def $ineg_(N, iN(N)) : iN(N)
 def $imin_(N, sx, iN(N), iN(N)) : iN(N)         hint(show $imin_(%)^(%)%((%,%)))
 def $imax_(N, sx, iN(N), iN(N)) : iN(N)         hint(show $imax_(%)^(%)%((%,%)))
 def $iadd_sat_(N, sx, iN(N), iN(N)) : iN(N)     hint(show $iadd__sat_(%)^(%)#((%,%)))
 def $isub_sat_(N, sx, iN(N), iN(N)) : iN(N)     hint(show $isub__sat_(%)^(%)#((%,%)))
-def $iavgr_(N, sx, iN(N), iN(N)) : iN(N)        hint(show $iavgr_(%)^(%)#((%,%))) hint(maude_kind)
-def $iq15mulr_sat_(N, sx, iN(N), iN(N)) : iN(N) hint(show $iq15mulr__sat_(%)^(%)#((%,%))) hint(maude_kind)
+def $iavgr_(N, sx, iN(N), iN(N)) : iN(N)        hint(show $iavgr_(%)^(%)#((%,%)))
+def $iq15mulr_sat_(N, sx, iN(N), iN(N)) : iN(N) hint(show $iq15mulr__sat_(%)^(%)#((%,%)))
 
 def $iadd_(N, i_1, i_2) = $((i_1 + i_2) \ 2^N)
 def $isub_(N, i_1, i_2) = $((2^N + i_1 - i_2) \ 2^N)
@@ -212,10 +212,10 @@ def $isub_sat_(N, S, i_1, i_2) = $inv_signed_(N, $sat_s_(N, $($signed_(N, i_1) -
 def $iavgr_ hint(builtin)
 def $iq15mulr_sat_ hint(builtin)
 
-def $fadd_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
-def $fsub_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
+def $fadd_(N, fN(N), fN(N)) : fN(N)*
+def $fsub_(N, fN(N), fN(N)) : fN(N)*
 def $fmul_(N, fN(N), fN(N)) : fN(N)*
-def $fdiv_(N, fN(N), fN(N)) : fN(N)* hint(maude_kind)
+def $fdiv_(N, fN(N), fN(N)) : fN(N)*
 def $fmin_(N, fN(N), fN(N)) : fN(N)*
 def $fmax_(N, fN(N), fN(N)) : fN(N)*
 def $fpmin_(N, fN(N), fN(N)) : fN(N)*
@@ -223,7 +223,7 @@ def $fpmax_(N, fN(N), fN(N)) : fN(N)*
 def $fcopysign_(N, fN(N), fN(N)) : fN(N)*
 def $fabs_(N, fN(N)) : fN(N)*
 def $fneg_(N, fN(N)) : fN(N)*
-def $fsqrt_(N, fN(N)) : fN(N)* hint(maude_kind)
+def $fsqrt_(N, fN(N)) : fN(N)*
 def $fceil_(N, fN(N)) : fN(N)*
 def $ffloor_(N, fN(N)) : fN(N)*
 def $ftrunc_(N, fN(N)) : fN(N)*
@@ -339,7 +339,7 @@ def $lanes_(shape, vec_(V128)) : lane_($lanetype(shape))* hint(inverse $inv_lane
 def $lanes_ hint(builtin)
 
 def $inv_lanes_(shape, lane_($lanetype(shape))*) : vec_(V128)
-    hint(show $lanes^(-1)#_%#(%,%)) hint(maude_kind)
+    hint(show $lanes^(-1)#_%#(%,%))
 def $inv_lanes_ hint(builtin)
 
 def $zeroop(shape_1, shape_2, vcvtop__(shape_1, shape_2)) : zero?

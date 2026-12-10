@@ -1,0 +1,12 @@
+--- Operators of the hint(builtin) definitions implemented in wasm-2.0.maude.
+--- They are written by hand, like the equations: an operator is partial (~>)
+--- when some input of its IL types has no result. The generated module
+--- imports SPEC2MAUDE-BUILTIN-OPS, so the main file loads this file before
+--- the generated output.
+
+load vector-ops.maude
+
+fmod SPEC2MAUDE-BUILTIN-OPS is
+  protecting WASM-BUILTIN-OPS-VECTOR .
+
+endfm

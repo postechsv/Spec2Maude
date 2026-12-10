@@ -1,5 +1,6 @@
 mod SPEC2MAUDE-GENERATED is
   protecting SPECTEC-SEMANTICS .
+  protecting SPEC2MAUDE-BUILTIN-OPS .
 
   sort Step-pure-Request .
 
@@ -455,89 +456,27 @@ mod SPEC2MAUDE-GENERATED is
 
   op spectec-bool : SpectecTerminal -> Nat .
 
-  op truncz : SpectecTerminal -> Int .
-
   op signed- : Nat Nat ~> Int .
 
   op inv-signed- : Nat Int ~> Nat .
 
-  op fabs- : Nat SpectecTerminal -> SpectecTerminals .
-
-  op fceil- : Nat SpectecTerminal -> SpectecTerminals .
-
-  op ffloor- : Nat SpectecTerminal -> SpectecTerminals .
-
-  op fnearest- : Nat SpectecTerminal -> SpectecTerminals .
-
-  op fneg- : Nat SpectecTerminal -> SpectecTerminals .
-
-  op fsqrt- : Nat SpectecTerminal ~> SpectecTerminals .
-
-  op ftrunc- : Nat SpectecTerminal -> SpectecTerminals .
-
-  op iclz- : Nat Nat ~> Nat .
-
-  op ictz- : Nat Nat ~> Nat .
-
-  op ipopcnt- : Nat Nat ~> Nat .
-
   op spectec-unop- : SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
-  op fadd- : Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
-
-  op fcopysign- : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
-
-  op fdiv- : Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
-
-  op fmax- : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
-
-  op fmin- : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
-
-  op fmul- : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
-
-  op fsub- : Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
-
   op iadd- : Nat Nat Nat ~> Nat .
-
-  op iand- : Nat Nat Nat ~> Nat .
 
   op idiv- : Nat SpectecTerminal Nat Nat ~> SpectecTerminals .
 
   op imul- : Nat Nat Nat ~> Nat .
 
-  op ior- : Nat Nat Nat ~> Nat .
-
   op irem- : Nat SpectecTerminal Nat Nat ~> SpectecTerminals .
 
-  op irotl- : Nat Nat Nat ~> Nat .
-
-  op irotr- : Nat Nat Nat ~> Nat .
-
-  op ishl- : Nat Nat Nat ~> Nat .
-
-  op ishr- : Nat SpectecTerminal Nat Nat ~> Nat .
-
   op isub- : Nat Nat Nat ~> Nat .
-
-  op ixor- : Nat Nat Nat ~> Nat .
 
   op spectec-binop- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
 
   op ieqz- : Nat Nat ~> Nat .
 
   op spectec-testop- : SpectecTerminal SpectecTerminal SpectecTerminal -> Nat .
-
-  op feq- : Nat SpectecTerminal SpectecTerminal -> Nat .
-
-  op fge- : Nat SpectecTerminal SpectecTerminal -> Nat .
-
-  op fgt- : Nat SpectecTerminal SpectecTerminal -> Nat .
-
-  op fle- : Nat SpectecTerminal SpectecTerminal -> Nat .
-
-  op flt- : Nat SpectecTerminal SpectecTerminal -> Nat .
-
-  op fne- : Nat SpectecTerminal SpectecTerminal -> Nat .
 
   op ieq- : Nat Nat Nat ~> Nat .
 
@@ -553,35 +492,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op spectec-relop- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> Nat .
 
-  op convert-- : Nat Nat SpectecTerminal Nat ~> SpectecTerminal .
-
-  op demote-- : Nat Nat SpectecTerminal ~> SpectecTerminals .
-
-  op extend-- : Nat Nat SpectecTerminal Nat ~> Nat .
-
-  op promote-- : Nat Nat SpectecTerminal ~> SpectecTerminals .
-
-  op reinterpret-- : SpectecTerminal SpectecTerminal SpectecTerminal ~> SpectecTerminal .
-
-  op trunc-- : Nat Nat SpectecTerminal SpectecTerminal ~> SpectecTerminals .
-
-  op wrap-- : Nat Nat Nat ~> Nat .
-
   op spectec-cvtop-- : SpectecTerminal SpectecTerminal SpectecTerminal SpectecTerminal -> SpectecTerminals .
-
-  op ibytes- : Nat Nat ~> SpectecTerminals .
-
-  op fbytes- : Nat SpectecTerminal ~> SpectecTerminals .
-
-  op bytes- : SpectecTerminal SpectecTerminal -> SpectecTerminals .
-
-  op inv-ibytes- : Nat SpectecTerminals ~> Nat .
-
-  op inv-fbytes- : Nat SpectecTerminals ~> SpectecTerminal .
-
-  op inv-bytes- : SpectecTerminal SpectecTerminals ~> SpectecTerminal .
-
-  op inot- : Nat Nat ~> Nat .
 
   op inez- : Nat Nat ~> Nat .
 

@@ -1,0 +1,14 @@
+--- Operators of the hint(builtin) definitions implemented in wasm-1.0.maude.
+--- They are written by hand, like the equations: an operator is partial (~>)
+--- when some input of its IL types has no result. The generated module
+--- imports SPEC2MAUDE-BUILTIN-OPS, so the main file loads this file before
+--- the generated output.
+
+load core-ops.maude
+
+fmod SPEC2MAUDE-BUILTIN-OPS is
+  protecting WASM-BUILTIN-OPS-CORE .
+
+  op bytes- : SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  op inv-bytes- : SpectecTerminal SpectecTerminals ~> SpectecTerminal .
+endfm

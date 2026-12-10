@@ -27,8 +27,8 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 ```
 
 - `OUT/types.maude`와 `OUT/output.maude`가 생긴다.
-- `--builtins`에는 `hint(builtin)` 함수를 구현한 Maude 파일을 넘긴다. 번역기는 그 파일의 `op`/`ops` 선언 이름만 읽어서, 생성하는 이름이 겹치지 않게 한다 (겹치면 `spectec-` 접두사를 붙인다). 이 옵션을 빼면 이름 충돌을 피하지 못한다. **[실행]**
-- Maude에서는 `translator/backend/spectec-sorts.maude`, `types.maude`, `translator/backend/spectec-semantics.maude`, `output.maude`, builtin 파일 순서로 load한다.
+- `--builtins`에는 `hint(builtin)` 함수의 op 선언 파일(`*-ops.maude`)과 구현 파일을 넘긴다. 번역기는 그 파일의 `op`/`ops` 선언 이름만 읽어서, 생성하는 이름이 겹치지 않게 한다 (겹치면 `spectec-` 접두사를 붙인다). `hint(builtin)` 함수의 op가 그 파일에 없으면 번역 오류다. **[실행]**
+- Maude에서는 `translator/backend/spectec-sorts.maude`, `types.maude`, `translator/backend/spectec-semantics.maude`, builtin op 선언 파일, `output.maude`, builtin 구현 파일 순서로 load한다.
 
 ## 3. 사용자가 보장해야 하는 가정
 
@@ -59,7 +59,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 
 | hint | 하는 일 | 확인 |
 |---|---|---|
-| `builtin` | 본문을 번역하지 않는다. 구현은 `--builtins`로 넘긴 Maude 파일에 같은 이름으로 있어야 한다. | [실행] |
+| `builtin` | 선언도 본문도 번역하지 않는다. 사람이 op 선언(`->`/`~>` 포함)을 `translator/builtins/*-ops.maude`(모듈 `SPEC2MAUDE-BUILTIN-OPS`)에, 등식을 같은 이름의 구현 파일에 쓴다. 생성 모듈은 `SPEC2MAUDE-BUILTIN-OPS`를 import한다. builtin에 `maude_kind`를 붙이면 번역 오류다. | [실행] |
 | `maude_kind` | 결과가 없을 수 있는 함수로 선언한다 (부분 함수). | [코드] |
 | `maude_rule` | clause를 등식이 아니라 rewrite rule로 번역한다. 실행 relation을 premise로 쓰거나 결과가 여러 개일 수 있는 함수에 쓴다. clause 순서는 지킨다: 뒤 clause는 앞 clause가 안 맞을 때만 적용된다. | [실행] |
 | `maude_disjoint` | clause에 "앞 clause가 안 맞을 때"라는 조건을 붙이지 않는다. 3절의 가정이 필요하다. `otherwise` clause가 있으면 거부한다. 그 조건을 만들 수 없는 함수(`$vcvtop__`)에는 필요하고, 만들 수 있는 함수(`$signed_`)에는 중복 조건을 없앤다. | [실행] |

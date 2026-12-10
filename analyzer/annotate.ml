@@ -80,28 +80,39 @@ let analyse ~strict source =
   let heatcool, heatcool_notes = if strict then [], [] else Rewrites.heatcool source in
   let rule = Rewrites.rule_definitions source in
   let focus, focus_notes = Focus.analyze (with_results source heatcool) in
+  let kind, kind_notes = Kind.analyze (with_results source rule) in
   let disjoint = Disjoint.analyze source in
-  fixed @ sorts @ relations @ stored @ heatcool @ rule @ focus @ disjoint,
-  relation_notes @ stored_notes @ heatcool_notes @ focus_notes
+  fixed @ sorts @ relations @ stored @ heatcool @ rule @ kind @ focus @ disjoint,
+  relation_notes @ stored_notes @ heatcool_notes @ kind_notes @ focus_notes
 
 (* The hints that the analysis decides. maude_assume and maude_trans are
-   fixed, maude_kind and the hints of builtins are the user's; with --strict
-   k_heatcool is the user's too. *)
+   fixed; with --strict they and k_heatcool are the user's. *)
 let decided ~strict =
   [ "maude_sort"; "maude_subsort"; "maude_check"; "maude_compute"; "maude_subsume";
-    "maude_map"; "maude_array"; "maude_disjoint"; "identifyFocus"; "maude_rule" ]
+    "maude_map"; "maude_array"; "maude_disjoint"; "identifyFocus"; "maude_rule"; "maude_kind" ]
   @ if strict then [] else ["k_heatcool"]
+
+(* A builtin, or a definition without clauses, is implemented by hand
+   (translator/builtins/): a builtin's arrow is declared there, a clause-less
+   definition's maude_kind is the user's. The analysis leaves them alone. *)
+let builtin source name =
+  has "builtin" (definition_hints source name)
+  || List.exists (fun (id, _, clauses) -> id.it = name && clauses = []) (definitions source)
 
 let without_decided ~strict source =
   let decided = decided ~strict in
   let keep = List.filter (fun (hint : Il.Ast.hint) -> not (List.mem hint.hintid.it decided)) in
+  let keep_def name =
+    List.filter (fun (hint : Il.Ast.hint) ->
+        not (List.mem hint.hintid.it decided) || (hint.hintid.it = "maude_kind" && builtin source name))
+  in
   let strip (hintdef : Il.Ast.hintdef) =
     { hintdef with
       it =
         (match hintdef.it with
          | TypH (id, hints) -> Il.Ast.TypH (id, keep hints)
          | RelH (id, hints) -> RelH (id, keep hints)
-         | DecH (id, hints) -> DecH (id, keep hints)
+         | DecH (id, hints) -> DecH (id, keep_def id.it hints)
          | GramH (id, hints) -> GramH (id, hints)
          | RuleH (relation, rule, hints) -> RuleH (relation, rule, keep hints)) }
   in
@@ -125,7 +136,11 @@ let written ~strict source =
         match hintdef.it with
         | TypH (id, hints) -> List.filter_map (result (Syntax id.it)) hints
         | RelH (id, hints) -> List.filter_map (result (Relation id.it)) hints
-        | DecH (id, hints) -> List.filter_map (result (Definition id.it)) hints
+        | DecH (id, hints) ->
+            List.filter_map (result (Definition id.it))
+              (if builtin source id.it
+               then List.filter (fun (h : Il.Ast.hint) -> h.hintid.it <> "maude_kind") hints
+               else hints)
         | RuleH (relation, rule, hints) -> List.filter_map (result (Rule (relation.it, rule.it))) hints
         | GramH _ -> [])
       source.hints

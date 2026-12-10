@@ -71,7 +71,8 @@ let emit_script builtin_names script =
       { name = "SPEC2MAUDE-GENERATED"
       ; kind = System
       ; imports =
-          [Maude_il.Protecting (module_name "SPECTEC-SEMANTICS")]
+          Maude_il.Protecting (module_name "SPECTEC-SEMANTICS")
+          :: if translation.builtins then [Maude_il.Protecting (module_name "SPEC2MAUDE-BUILTIN-OPS")] else []
       ; statements = translation.generated_statements
       }
   in

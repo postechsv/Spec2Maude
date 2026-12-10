@@ -8,14 +8,25 @@ spectec --analyze--> spectec + hints --spec2maude--> maude
 
 It decides each hint from the elaborated IL of the spec (types, relations, rules,
 definitions, and the hints already written), not from the translator's code. Each
-added hint is printed with its reason. `proven` means the reason follows from the
-source; `ASSUMED` means the hint is needed for the translation but rests on a fact
-the analysis cannot establish, which the reason names. `--strict` adds only proven
-hints, so its output may not translate where an assumption was needed.
+added hint is printed with its reason:
 
-Hints already in the source are kept and not added again. Hints the user chooses
-(`k_heatcool`, `maude_assume`, `maude_trans`) are inputs, never added; `identifyFocus`
-is added for the sequence contexts that a `k_heatcool` hint chooses.
+- `proven`: the reason follows from the source.
+- `ASSUMED`: the hint is needed for the translation but rests on a fact the
+  analysis does not establish, which the reason names. These are the fixed
+  `maude_assume` and `maude_trans` hints below.
+- `choice`: the hint chooses how to translate, for speed, not what (`k_heatcool`).
+
+`--strict` adds only proven hints. Then `k_heatcool`, `maude_assume`, and
+`maude_trans` are the user's: they are read from the source and not checked, and
+`identifyFocus` follows the sequence contexts the user's `k_heatcool` chooses.
+
+The hints the analysis decides are checked against the source: the source copy
+without them is analyzed, and a written hint that differs from the result is
+reported (`the source has hint(X), the analysis gives hint(Y)`) and kept; the
+result is not added beside it. Builtins (`hint(builtin)`) and definitions without
+clauses (`$utf8`) are written by hand in `translator/builtins/`: their operators
+are declared there, and a `maude_kind` the source gives a clause-less definition
+is the user's.
 
 ## Output
 
@@ -27,6 +38,53 @@ line after the rule's premises. A target declared several times gets its hints a
 first declaration.
 
 ## Criteria
+
+### `maude_assume`, `maude_trans` (`analyzer/annotate.ml`, normal mode only)
+
+A fixed list, added without analysis where its target exists and uses the named
+relations, each marked `ASSUMED` with the fact it assumes:
+
+- `Ref_ok/sub`: `maude_assume "Reftype_ok"` (the reference type is closed and
+  well-formed, a type of a validated module or of a store instance);
+- `Heaptype_sub/trans`: `maude_trans` over the abstract heap types and
+  `maude_assume "Heaptype_ok"` (the intermediate heap type of a chain is one of them);
+- `$instantiate`: `maude_assume "Module_ok" "Externaddr_ok"` (the module is valid and
+  the external addresses match its imports).
+
+### `k_heatcool` (`analyzer/rewrites.ml`, normal mode only)
+
+- Every rule of an execution relation with an execution premise, unless it has an
+  `otherwise` or iterated premise (noted; it stays a conditional rule).
+- With a sequence context: a run of two or more sequence variables in one
+  conclusion input sequence, holding exactly the input sequence of the execution
+  premise (`Step/ctxt-instrs`: `"val* instr* instr_1*"`). The longest run is taken;
+  a relation gets one only when exactly one of its rules has such a run.
+
+### `maude_rule` (`analyzer/rewrites.ml`)
+
+- A definition with a clause that has an execution premise (also inside an
+  iteration), or that calls a `maude_rule` definition or a definition that chooses
+  its result by membership (last premise `x <- e` binding the result); to a fixpoint.
+
+### `maude_kind` (`analyzer/kind.ml`)
+
+- A definition is partial when some input of its declared IL types may have no
+  result: the heads of its clauses whose premises cannot fail do not cover every
+  input, or a result may have no value (an index, slice, or update path, `e!`, an
+  uncase of a type with several cases, a narrowing conversion, a division by a value
+  that may be 0, a subtraction on nat, an iteration of a given length or over
+  several lists, a call of a partial definition); to a fixpoint. A premise cannot
+  fail when it binds fresh variables to a value.
+- Coverage (Maranget) takes the inputs that exist: a parameter whose type is a family
+  of earlier parameters has the values of each instance (`$testop_` has no `F32`
+  input), a call with a constructor or subtype argument passes only those values
+  (`$size(V128)`), and two clauses with the same head and opposite conditions cover it
+  (`$imin_`: `i_1 <= i_2`, `i_1 > i_2`).
+- A value built by a case with premises (`iN`: `i < 2^N`) is not counted: the
+  translator checks the premises and declares the definition with `~>` itself.
+- The analysis has no arithmetic: a definition total only by ranges (`$isub_` with
+  `i_2 < 2^N`) gets the hint too. A definition with `def` parameters is noted instead
+  (the translator takes no `maude_kind` there).
 
 ### `maude_sort`, `maude_subsort` (`analyzer/sorts.ml`)
 
