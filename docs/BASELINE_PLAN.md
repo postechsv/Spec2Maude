@@ -182,6 +182,9 @@ crl [step-ctxt-instrs-heat-2] :
     /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .
 ```
 
+=> CLI 기본 option: 분석기가 기본으로 hint(k_heatcool_proper "instr* instr_1*"), hint(multiple_rule)을 뱉게하자 (CLI가 사용자한테 성능을 위해 달았다고 보고 해야함 / baseline이니까 괜찮음 / 나중에 POR 등을 껐다 키려면 CLI에 옵션을 주게 하면 됨) 
+=> CLI Strict mode: --strict면 hint(k_heatcool) 등은 사용자가 달게끔 하자
+
 ## 2. 안이 다 끝났을 때만 cool
 
 label/handler/frame/instrs hole을 한 번 열면, 안에 할 일이 남아 있는 동안 열어 둔다. 실행 상태는 `T : KCont`(config `~>` hole들)이고, driver는 가장 안쪽 config에 `Step`을 씌워 한 source Step을 간다. driver는 rewrite condition을 유지한다(`OPTIMIZATION_PLAN.md` 5번).
