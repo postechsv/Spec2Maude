@@ -21,9 +21,11 @@
 
    A premise can fail unless it binds fresh variables to an expression that
    has a value. Builtins (hint(builtin)) and definitions without clauses
-   ($utf8) are implemented by hand in the builtin Maude files, with the
-   user's maude_kind; definitions evaluated by
-   rewriting (maude_rule, membership choices) are requests and get none. *)
+   that the builtin Maude files give equations ($utf8) are implemented by
+   hand there, with the user's maude_kind. A definition without clauses
+   and without equations ($s33_to_u32) has no result at all. Definitions
+   evaluated by rewriting (maude_rule, membership choices) are requests and
+   get none. *)
 
 open Util.Source
 open Il.Ast
@@ -745,7 +747,7 @@ let judge_group source calls earlier (group : clause list) =
           ; failure = (if plain.failure = None || List.for_all (fun o -> o.failure = None) outcomes then None else plain.failure) }
 
 let judge source calls (params : param list) (clauses : clause list) =
-  if clauses = [] then Total  (* implemented by hand, like a builtin *)
+  if clauses = [] then Result "it has no clause, and no builtin file gives it equations"
   else
     let gs = groups clauses in
     let earlier group = List.filter (fun c -> List.find_index (( == ) c) clauses < List.find_index (( == ) (List.hd group)) clauses) clauses in
@@ -865,9 +867,14 @@ let operator name =
   String.map (function ('a'..'z' | 'A'..'Z' | '0'..'9' | '-') as c -> c | _ -> '-') name
   |> String.lowercase_ascii
 
+(* Whether the builtin files give a definition's operator equations
+   (implemented: the operators they give equations). *)
+let implemented implemented name =
+  List.mem (operator name) implemented || List.mem ("spectec-" ^ operator name) implemented
+
 (* builtins: the operators of the builtin files, with whether each is
    partial (~>); memberships: where the partial ones have results. *)
-let analyze ~builtins ~memberships source =
+let analyze ~builtins ~memberships ~implemented:equations source =
   let defs = definitions source in
   let hinted name hint = has hint (definition_hints source name) in
   let request name =
@@ -886,7 +893,7 @@ let analyze ~builtins ~memberships source =
     List.find_map (fun (id, _, clauses) -> if id.it = name then Some clauses else None) defs
     |> Option.value ~default:[]
   in
-  let hand name = hinted name "builtin" || clauses_of name = [] in
+  let hand name = hinted name "builtin" || (clauses_of name = [] && implemented equations name) in
   let table = Hashtbl.create 64 in
   let visiting = ref [] in
   let depth = ref 0 in
@@ -1003,6 +1010,6 @@ let analyze ~builtins ~memberships source =
           results, ("$" ^ id.it ^ " may have no result (" ^ why ^ "), but takes def parameters, so it stays ->") :: notes
       | Some (Result why | Uncovered why) ->
           {target = Definition id.it; hint = "maude_kind"; status = Proven;
-           reason = "an input may have no result: " ^ why} :: results, notes
+           reason = "the analysis does not show that every input has a result: " ^ why} :: results, notes
       | Some Total | None -> results, notes)
     judged ([], [])

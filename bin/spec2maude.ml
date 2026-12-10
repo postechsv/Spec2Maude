@@ -21,12 +21,9 @@ let load_script files =
   |> Frontend.Elab.elab
   |> fst
 
-(* The operators declared by op and ops in a builtin Maude file, with
-   whether they are partial: the words from op or ops to the next ":",
-   possibly over several lines, and the first arrow after it (~> partial).
-   Comments (--- or *** to the end of a line) are skipped; nothing else is
-   parsed. *)
-let operators file =
+(* The words of a Maude file, without comments (--- or *** to the end of a
+   line). *)
+let words file =
   let uncomment line =
     let cut marker line =
       match Str.search_forward (Str.regexp_string marker) line 0 with
@@ -35,13 +32,18 @@ let operators file =
     in
     line |> cut "---" |> cut "***"
   in
-  let words =
-    In_channel.with_open_bin file In_channel.input_all
-    |> String.split_on_char '\n'
-    |> List.map uncomment
-    |> String.concat " "
-    |> Str.split (Str.regexp "[ \t\r]+")
-  in
+  In_channel.with_open_bin file In_channel.input_all
+  |> String.split_on_char '\n'
+  |> List.map uncomment
+  |> String.concat " "
+  |> Str.split (Str.regexp "[ \t\r]+")
+
+(* The operators declared by op and ops in a builtin Maude file, with
+   whether they are partial: the words from op or ops to the next ":",
+   possibly over several lines, and the first arrow after it (~> partial).
+   Nothing else is parsed. *)
+let operators file =
+  let words = words file in
   let rec names = function
     | ("op" | "ops") :: rest ->
         let rec declared = function
@@ -58,6 +60,16 @@ let operators file =
   names words
 
 let operator_names file = List.map fst (operators file)
+
+(* The operators that a Maude file gives equations: the word after eq or
+   ceq, up to "(". *)
+let implemented file =
+  let rec heads = function
+    | ("eq" | "ceq") :: word :: rest -> List.hd (String.split_on_char '(' word) :: heads rest
+    | _ :: rest -> heads rest
+    | [] -> []
+  in
+  List.sort_uniq compare (heads (words file))
 
 let module_name name = Maude_il.ModuleName name
 
@@ -115,8 +127,9 @@ let analyze arguments =
     ]
   in
   let usage = "usage: spec2maude analyze [--strict] -o DIR [BUILTIN.maude ...] [SPECTEC ...]" in
-  (* The builtin files tell which builtins are partial (declared with ~>)
-     and where those have results (their memberships); a builtin that no
+  (* The builtin files tell which builtins are partial (declared with ~>),
+     where those have results (their memberships), and which definitions
+     without clauses they implement (their equations); a builtin that no
      file declares is taken as partial. *)
   let argument file =
     if Filename.check_suffix file ".maude" then builtins := file :: !builtins
@@ -137,7 +150,8 @@ let analyze arguments =
       List.concat_map (fun file -> Membership.parse (In_channel.with_open_bin file In_channel.input_all)) builtins_files
     in
     let builtins = List.concat_map operators builtins_files in
-    let results, notes = Annotate.analyze ~strict:!strict ~builtins ~memberships (Source.load files) in
+    let implemented = List.concat_map implemented builtins_files in
+    let results, notes = Annotate.analyze ~strict:!strict ~builtins ~memberships ~implemented (Source.load files) in
     let added = Annotate.annotate files !output results in
     Annotate.report added notes;
     Printf.eprintf "[spec2maude] analyze: %d hints added to %d SpecTec files in %s\n"

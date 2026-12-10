@@ -23,11 +23,12 @@ added hint is printed with its reason:
 The hints the analysis decides are checked against the source: the source copy
 without them is analyzed, and a written hint that differs from the result is
 reported (`the source has hint(X), the analysis gives hint(Y)`) and kept; the
-result is not added beside it. Builtins (`hint(builtin)`) and definitions without
-clauses (`$utf8`) are written by hand in `translator/builtins/`: their operators
-are declared there, with memberships where a partial one has a result, which the
-analysis reads from the builtin files given to it; a `maude_kind` the source gives
-a clause-less definition is the user's.
+result is not added beside it. Builtins (`hint(builtin)`) are written by hand in
+`translator/builtins/`: their operators are declared there, with memberships where
+a partial one has a result, which the analysis reads from the builtin files given
+to it. A definition without clauses that those files give equations (`$utf8`) is
+also written by hand, and its `maude_kind` is the user's; one without equations
+(`$s33_to_u32`) has no result and gets `maude_kind`.
 
 ## Output
 
@@ -69,8 +70,12 @@ relations, each marked `ASSUMED` with the fact it assumes:
 
 ### `maude_kind` (`analyzer/kind.ml`, `arith.ml`, `membership.ml`)
 
-- A definition is partial when some input of its declared IL types may have no
-  result; to a fixpoint. The inputs are the values of the parameter types with
+- A definition gets the hint unless the analysis shows that every input of its
+  declared IL types has a result; to a fixpoint. The hint is the safe side: `~>`
+  gives no sort to a term without a value, so a hint the analysis cannot avoid
+  loses precision, not correctness, and the reason says what was not shown
+  (`the analysis does not show that every input has a result: ...`).
+  A definition without clauses or builtin equations has no result. The inputs are the values of the parameter types with
   their premises (`iN(N)`: `i <= 2^N - 1`); an argument outside them is treated as
   for a `->` operator.
 - The clauses with one head are walked in order, with the facts known of the
@@ -124,7 +129,7 @@ relations, each marked `ASSUMED` with the fact it assumes:
   and `$irem_` with `U`, `$truncz(i_1 / i_2)` is a nat because both operands are,
   and `i_1 - i_2 * $truncz(i_1 / i_2)` lies in `[0, i_2)` by the division
   identity; linear bounds give neither, so `$binop_`, which calls them, gets the
-  hint.
+  hint, where the SpecTec sources leave it `->`.
   A definition with `def` parameters is noted instead (the translator takes no
   `maude_kind` there).
 

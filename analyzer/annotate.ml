@@ -71,7 +71,7 @@ let fixed_hints source =
 (* Hints that later analyses read are added to the source first: the fixed
    maude_assume and maude_trans decide which relations the translation
    reaches, k_heatcool decides the sequence contexts of identifyFocus. *)
-let analyse ~strict ~builtins ~memberships source =
+let analyse ~strict ~builtins ~memberships ~implemented source =
   let fixed = if strict then [] else fixed_hints source in
   let source = with_results source fixed in
   let sorts = Sorts.analyze source in
@@ -80,7 +80,7 @@ let analyse ~strict ~builtins ~memberships source =
   let heatcool, heatcool_notes = if strict then [], [] else Rewrites.heatcool source in
   let rule = Rewrites.rule_definitions source in
   let focus, focus_notes = Focus.analyze (with_results source heatcool) in
-  let kind, kind_notes = Kind.analyze ~builtins ~memberships (with_results source rule) in
+  let kind, kind_notes = Kind.analyze ~builtins ~memberships ~implemented (with_results source rule) in
   let disjoint = Disjoint.analyze source in
   fixed @ sorts @ relations @ stored @ heatcool @ rule @ kind @ focus @ disjoint,
   relation_notes @ stored_notes @ heatcool_notes @ kind_notes @ focus_notes
@@ -92,19 +92,21 @@ let decided ~strict =
     "maude_map"; "maude_array"; "maude_disjoint"; "identifyFocus"; "maude_rule"; "maude_kind" ]
   @ if strict then [] else ["k_heatcool"]
 
-(* A builtin, or a definition without clauses, is implemented by hand
-   (translator/builtins/): a builtin's arrow is declared there, a clause-less
-   definition's maude_kind is the user's. The analysis leaves them alone. *)
-let builtin source name =
+(* A builtin, or a definition without clauses that a builtin file gives
+   equations ($utf8), is implemented by hand (translator/builtins/): a
+   builtin's arrow is declared there, such a definition's maude_kind is the
+   user's. The analysis leaves them alone. *)
+let builtin ~implemented source name =
   has "builtin" (definition_hints source name)
   || List.exists (fun (id, _, clauses) -> id.it = name && clauses = []) (definitions source)
+     && Kind.implemented implemented name
 
-let without_decided ~strict source =
+let without_decided ~strict ~implemented source =
   let decided = decided ~strict in
   let keep = List.filter (fun (hint : Il.Ast.hint) -> not (List.mem hint.hintid.it decided)) in
   let keep_def name =
     List.filter (fun (hint : Il.Ast.hint) ->
-        not (List.mem hint.hintid.it decided) || (hint.hintid.it = "maude_kind" && builtin source name))
+        not (List.mem hint.hintid.it decided) || (hint.hintid.it = "maude_kind" && builtin ~implemented source name))
   in
   let strip (hintdef : Il.Ast.hintdef) =
     { hintdef with
@@ -123,7 +125,7 @@ let hint_text (hint : Il.Ast.hint) =
   name ^ String.concat "" (List.map (Printf.sprintf " %S") (texts name [hint]))
 
 (* The decided hints written in the source, as results. *)
-let written ~strict source =
+let written ~strict ~implemented source =
   let decided = decided ~strict in
   let result target (hint : Il.Ast.hint) =
     if List.mem hint.hintid.it decided then
@@ -138,7 +140,7 @@ let written ~strict source =
         | RelH (id, hints) -> List.filter_map (result (Relation id.it)) hints
         | DecH (id, hints) ->
             List.filter_map (result (Definition id.it))
-              (if builtin source id.it
+              (if builtin ~implemented source id.it
                then List.filter (fun (h : Il.Ast.hint) -> h.hintid.it <> "maude_kind") hints
                else hints)
         | RuleH (relation, rule, hints) -> List.filter_map (result (Rule (relation.it, rule.it))) hints
@@ -168,9 +170,11 @@ let written ~strict source =
 (* The analysis of the source without its decided hints. A decided hint
    written in the source that the analysis does not give is reported, and a
    hint of the same name on the same declaration is not added. *)
-let analyze ~strict ?(builtins = []) ?(memberships = []) source =
-  let results, notes = analyse ~strict ~builtins ~memberships (without_decided ~strict source) in
-  let written = written ~strict source in
+let analyze ~strict ?(builtins = []) ?(memberships = []) ?(implemented = []) source =
+  let results, notes =
+    analyse ~strict ~builtins ~memberships ~implemented (without_decided ~strict ~implemented source)
+  in
+  let written = written ~strict ~implemented source in
   (* Hints that exclude each other are of one kind. *)
   let name result =
     match fst (parse_hint result.hint) with
