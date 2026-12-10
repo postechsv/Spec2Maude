@@ -1159,10 +1159,13 @@ let scan_contexts metadata execution_input_count heated =
          in
          {context with patterns})
   in
-  (* Every hint(identifyFocus) belongs to a rule that identifyFocus finds. *)
+  (* Every hint(identifyFocus) belongs to a rule that identifyFocus finds.
+     Without a hint(k_heatcool "v_1 ... v_k") sequence context there are no
+     identifyFocus rules, and the hints, which only add conditions to those
+     rules, have nothing to apply to: the direct translation ignores them. *)
   metadata.context_hints
   |> List.iter (fun (relation_id, hinted, values, (hintdef : hintdef)) ->
-       if focus_hint values <> []
+       if contexts <> [] && focus_hint values <> []
           && not (List.exists (fun (context : context) ->
                     List.exists (fun (pattern : focus_pattern) ->
                         pattern.source.id.it = relation_id.it

@@ -17,7 +17,7 @@ Spec2Maude를 Wasm이 아닌 SpecTec에 쓰려는 사람을 위한 문서다. �
 예외가 하나 있다. 쓰이지 않는 정의 때문에 전체가 막히지 않도록, 아래 세 경우는 **경고만 내고 넘어간다**. 그 정의를 호출하는 곳이 있으면 그때 `Unsupported`로 멈춘다. **[실행]**
 
 - `maude_compute`/`maude_check` hint가 없는, 실행 relation이 아닌 relation.
-- 그런 relation을 premise로 쓰는 함수 (선언만 나오고 본문이 없다). spec 안에서 아무도 부르지 않고 실행 환경만 부르는 함수는 번역이 멈추지 않으므로 주의한다. 예: Wasm 3.0에서 `$instantiate`의 `maude_assume "Module_ok" "Externaddr_ok"`를 빼면 번역은 경고만 내고 `$instantiate`의 rule이 사라져, 실행 시 `instantiate(..)`가 멈춘다.
+- 그런 relation을 premise로 쓰는 함수 (선언만 나오고 본문이 없다). spec 안에서 아무도 부르지 않고 실행 환경만 부르는 함수는 번역이 멈추지 않으므로 주의한다. 예: Wasm 3.0에서 `$instantiate`의 `maude_assume "Module_ok" "Externaddr_ok"`를 빼면 `$instantiate`의 rule이 사라져 실행 시 `instantiate(..)`가 멈춘다. 번역은 멈추지 않고 경고(`definitions not translated ...: $instantiate (파일:줄)`)로 알린다.
 - `maude_array`/`maude_map` 필드를 지원되지 않는 위치에서 레코드 패턴으로 꺼내는 함수 (5절).
 
 ## 2. 사용 방법
@@ -76,7 +76,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `maude_trans "C" ...` | `maude_check` relation의 이행 규칙 | 가운데 항을 나열한 생성자들에서만 찾는다. | [코드] |
 | `k_heatcool` | 실행 premise(`~>`, `~>*`)가 있는 규칙 | 선택이다. 없으면 실행 premise를 rewrite condition으로 쓰는 `crl` 하나로 번역한다. 붙이면 heating(rule)과 cooling(등식)으로 번역한다. | [실행] |
 | `k_heatcool "v_1 ... v_k"` | 위와 같음 | 추가로 이 규칙을 sequence context로 본다. `v_1 ... v_k`는 결론 입력 sequence에서 하나의 변수로 묶어 매칭할 연속된 변수들(그룹)이고, 그중 정확히 하나(hole)가 실행 premise의 입력 sequence여야 한다. 그룹 밖 부분은 heating 패턴에 그대로 남는다. `-- if x =/= eps` (`/\`, `\/`) premise는 heating rule의 조건으로 남고, hint 없이 `identifyFocus` 앞의 filter equation들도 만든다 (`val* =/= eps \/ instr_1* =/= eps`: `filter(VAL+ INSTR+ INSTR_1*)`, `filter(VAL* INSTR+ INSTR_1+)`). relation에 `identifyFocus` 규칙이 생긴다 (6절). | [실행] |
-| `identifyFocus "i_1 ... i_k"` | sequence context relation의 규칙 (bridge로 패턴이 되는 규칙 포함) | 이 규칙에서 만든 `identifyFocus` 규칙에 source premise `i_1 < ... < i_k`번(1부터)을 조건으로 넣는다. `val^n`의 `n`처럼 focus 길이를 정하는 premise에 쓴다. 실행 premise, `otherwise`, 반복 premise, 없는 번호, `identifyFocus` 규칙이 안 생기는 규칙(예: relation에 `k_heatcool` sequence context가 없음)은 Unsupported. | [실행] |
+| `identifyFocus "i_1 ... i_k"` | sequence context relation의 규칙 (bridge로 패턴이 되는 규칙 포함) | 이 규칙에서 만든 `identifyFocus` 규칙에 source premise `i_1 < ... < i_k`번(1부터)을 조건으로 넣는다. `val^n`의 `n`처럼 focus 길이를 정하는 premise에 쓴다. 실행 premise, `otherwise`, 반복 premise, 없는 번호, sequence context가 있는데 `identifyFocus` 규칙이 안 생기는 규칙은 Unsupported. spec에 `k_heatcool` sequence context가 하나도 없으면 `identifyFocus` 규칙이 없으므로 이 hint는 무시된다(출력이 hint를 지운 spec과 같다). | [실행] |
 
 ## 5. 지원 범위: 거부되는 모양
 

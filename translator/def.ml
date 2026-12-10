@@ -1381,6 +1381,30 @@ let translate_script ?(builtin_names = []) script =
        in
        Printf.eprintf "[spec2maude] warning: relations not translated (%s): %s\n"
          reason (String.concat ", " names));
+  (* A definition with a clause that uses one of them gets no body
+     (Prescan.unsupported_definitions), so a call to it has no result. A
+     definition called only from outside the spec (by a program driver)
+     would otherwise vanish without a diagnostic. *)
+  let omitted =
+    Prescan.unsupported_definitions relations (List.concat_map Prescan.flatten script)
+  in
+  let rec definition_regions defs =
+    List.concat_map
+      (fun def ->
+        match def.it with
+        | DecD (id, _, _, _) when Prescan.StringSet.mem id.it omitted ->
+            [Printf.sprintf "$%s (%s:%d)" id.it
+               (Filename.basename def.at.left.file) def.at.left.line]
+        | RecD defs -> definition_regions defs
+        | TypD _ | DecD _ | RelD _ | GramD _ | HintD _ -> [])
+      defs
+  in
+  (match definition_regions script with
+   | [] -> ()
+   | names ->
+       Printf.eprintf
+         "[spec2maude] warning: definitions not translated (a clause uses a relation not translated): %s\n"
+         (String.concat ", " names));
   let sort_metadata = Prescan.sort_metadata index in
   let translated_definitions =
     List.concat_map (translate index) script
