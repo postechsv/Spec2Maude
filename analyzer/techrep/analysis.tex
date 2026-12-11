@@ -1,0 +1,442 @@
+\section{Inferring the Hints}
+\label{sec:analysis}
+
+The hints of \tr{Hints and Assumptions} select variations of the general
+translation. A variation is correct only under a property of the
+specification: an operator may be declared total only if the function has a
+result for every input, and a relation may be translated to equations only if
+it is a function of its inputs. The \emph{hint analysis} reads the IL of a
+specification and decides each hint from such a property. It analyses the
+specification, not a program of the specified language, by pattern matching
+and by propagation along premises and calls.
+
+For every hint, a mistake has two directions: the hint is \emph{missing} where
+the property holds and the translation needs it, or it is \emph{extra} where
+the property fails. Each direction has one of three effects: the translation is
+the same (only precision or speed differs), the translator rejects the
+specification, or the generated Maude has a behaviour that the specification
+does not have. Only the last is unsafe, and an analysis must establish the
+property exactly in that direction. For each analysis we therefore give a
+judgement, the property it is meant to establish, and a lemma of the form
+\emph{judgement $\Rightarrow$ property}. Where the implementation checks less
+than the judgement, we say so; these gaps were found by small counterexamples
+whose generated Maude loses source behaviour.
+
+This section covers the analyses that propagate bindings along premises:
+\cd|maude_check| and \cd|maude_compute| (Section~\ref{sec:an-mode}),
+\cd|maude_rule| (Section~\ref{sec:an-rule}), and \cd|identifyFocus|
+(Section~\ref{sec:an-focus}).
+
+\subsection{Setting}
+\label{sec:an-setting}
+
+\paragraph{Premises.}
+The analyses are defined on the constructors of the IL as implemented
+(\cd|lib/il/ast.ml|). Their meaning is taken from the formal definition of the
+IL in \SpecTec{} itself (\cd|spectec/doc/semantics/il|, present in the
+\SpecTec{} revision that we translate). The two differ in their premises:
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\cd|ast.ml| & formal IL (\cd|1-syntax.spectec|) \\
+\midrule
+\cd|RulePr (R, args, mixop, e)| & \cd|REL R arg* : e| (the notation is resolved) \\
+\cd|IfPr e| & \cd|IF e| \\
+\cd|LetPr (quants, e1, e2)| & \cd|LET {quant*} e1 = e2| (treated as an equality) \\
+\cd|ElsePr| & \cd|ELSE| \\
+\cd|IterPr (pr, (iter, gens))| & \cd|ITER pr iter exppull* exppush*| \\
+--- & \cd|NOT pr| \\
+\bottomrule
+\end{tabular}
+\end{center}
+An \cd|IterPr| has only generators \cd|x <- e| (the formal \emph{pull}s); the
+formal \emph{push}es, which collect outputs of an iterated premise, and
+\cd|NOT| do not occur in the implemented IL. We write $\mathit{fv}(\cdot)$ for
+the free variables of an expression or premise.
+
+\paragraph{Meaning.}
+In the formal IL, a premise list is reduced in any order (rule
+\cd|Step_prems/ctx|), and a relation premise \cd|REL R a* : e| is reduced by
+choosing a rule of \cd|R| and a substitution for its quantifiers that makes the
+rule's conclusion equal to \cd|e| (rule \cd|Step_prems/REL|, marked
+non-computational in the source: the substitution is guessed). So a relation
+denotes a set of tuples, which we write $\llbracket R\rrbracket$, and nothing in
+the meaning orders the premises or gives a relation a direction.
+
+The translation executes premises from left to right and finds the
+substitution by matching (\tr{Premises}). The analyses below decide
+when this execution is possible and when it finds every substitution that the
+meaning allows. This is the ``computational fragment'' that the formal IL leaves
+as future work: specifications whose quantifiers are all resolved by pattern
+matching.
+
+\paragraph{Modes.}
+A relation $R$ has input positions $\mathit{in}(R)$ and output positions
+$\mathit{out}(R)$: for an execution relation the components before \cd|~>|, for
+a computed relation those before its one \cd|:| or \cd|~~|, and for a checked
+relation all components are inputs. For a premise \cd|R: e| we write
+$e_{\mathit{in}}$ and $e_{\mathit{out}}$ for the components at these
+positions.
+
+\paragraph{Assumptions.}
+The lemmas rely on the correctness of the general translation of the earlier
+sections, which we state once:
+\begin{itemize}
+\item[(A1)] A premise list, translated with the initial bound variables $B$,
+  holds for a substitution $\sigma$ of $B$ exactly when the source premises
+  hold for an extension of $\sigma$; the conditions bind each variable as the
+  source premise does. This is conditional: it holds when every computed
+  relation used in the premises satisfies Lemma~\ref{lem:compute} below (is
+  functional), every \cd|inverse| function returns the only argument, and the
+  premises removed by \cd|maude_assume| hold.
+\item[(A2)] The equations of the translated functions and of the checked and
+  computed relations terminate on the inputs to which they are applied.
+  (A relation with a rule \cd!P: |- v -- P: |- v! is checked by an equation
+  that loops, although \cd!P: |- A! may be derivable by another rule.)
+\end{itemize}
+
+\subsection{Binding: \texttt{maude\_check} and \texttt{maude\_compute}}
+\label{sec:an-mode}
+
+A relation without \cd|~>| is translated as a check (\cd|op R : args ~> Bool|,
+one equation \cd|R(p) = true if c| per rule) or as a computation
+(\cd|op R : in ~> out|, one equation \cd|R(p) = o if c| per rule), see
+\tr{Relations and Rules}. At a premise \cd|R: e|, a checked relation needs every
+variable of $e$ bound, and a computed relation needs the variables of
+$e_{\mathit{in}}$ bound and binds those of $e_{\mathit{out}}$.
+
+\paragraph{Bound variables.}
+For an initial set $B_0$ and premises $\mathit{pr}_1\dots\mathit{pr}_k$, the
+analysis takes the variables bound before $\mathit{pr}_i$ to be
+$B_{i-1}$, where $B_i = B_{i-1}\cup\mathit{fv}(\mathit{pr}_i)$. Inside an
+iterated premise the generator variables whose sources are bound are bound as
+well. A premise \cd|R: e| on a relation that is neither an execution relation
+nor assumed (\cd|maude_assume|) is a \emph{use} of $R$, with unbound outputs
+$U = \mathit{fv}(e_{\mathit{out}})\setminus B_{i-1}$ (only defined when $R$
+has an output marker).
+
+\paragraph{Reachable uses.}
+The set $\mathit{Uses}$ is the least set containing the uses in the rules of
+the execution relations (with $B_0$ the variables of the conclusion inputs)
+and in the clauses of the functions (with $B_0$ the variables of the
+arguments), and the uses in the rules of every relation that has a use in
+$\mathit{Uses}$ (with $B_0$ the variables of its inputs in its mode).
+
+\begin{definition}[Mode]
+$\mathit{mode}(R) = \mathsf{compute}$ if some use of $R$ in $\mathit{Uses}$ has
+$U\neq\emptyset$, and $\mathit{mode}(R) = \mathsf{check}$ otherwise.
+\end{definition}
+
+The bound sets over-approximate those of the translator, which binds only what
+a premise actually binds and may postpone a premise until its variables are
+bound. A wrong judgement of the mode is nevertheless never unsafe for a check:
+
+\begin{lemma}[Checks are safe]\label{lem:check}
+If the translator accepts $R$ as a checked relation without \cd|maude_trans|,
+then, under (A1) and (A2), at every premise
+\cd|R: e| that it translates, under a substitution $\sigma$ of the bound
+variables, the condition \cd|R(|$\sigma e$\cd|) = true| holds iff
+$\sigma e\in\llbracket R\rrbracket$.
+\end{lemma}
+\begin{proof}[Proof sketch]
+The translator enumerates the values of a free index \cd|i| in
+\cd|xs[i]| and rejects a checked premise with any other unbound variable, so
+for each enumerated value $\sigma e$ is ground. All equations of $R$ have the right-hand side
+\cd|true|, so they are confluent whatever their overlaps. By (A1) and
+induction on the height of derivations, using (A2), \cd|R(|$v$\cd|)| reduces to \cd|true| iff
+some rule derives $v$; otherwise it has no value of sort \cd|Bool|, since the
+operator is declared with \cd|~>|. A relation with \cd|maude_trans| is
+translated through its listed witnesses (\tr{Hints and Assumptions}) and is not
+covered by this lemma.
+\end{proof}
+
+A computation is correct only for a function:
+
+\begin{definition}[Functional]
+$R$ is functional if for every $v$ there is at most one $o$ with
+$(v,o)\in\llbracket R\rrbracket$.
+\end{definition}
+
+\begin{lemma}[Computations need functionality]\label{lem:compute}
+Let $R$ be translated as a computed relation without \cd|maude_subsume|, and
+let every use bind its inputs.
+If $R$ is functional, then at every use the condition $o$\cd| := R(|$v$\cd|)| (or
+$o$\cd| = R(|$v$\cd|)| for a bound output) holds iff $(v,o)\in\llbracket R\rrbracket$.
+If $R$ is not functional, there are $v$, $o$ with
+$(v,o)\in\llbracket R\rrbracket$ for which the condition fails.
+\end{lemma}
+\begin{proof}[Proof sketch]
+If $R$ is functional, all rules that apply to $v$ give the same output, so the
+equations agree on every term that several of them match, and by (A1), (A2)
+\cd|R(|$v$\cd|)| reduces to that output. If $(v,o_1)$ and $(v,o_2)$ with
+$o_1\neq o_2$ are derivable, \cd|R(|$v$\cd|)| has at most one normal form, which
+differs from $o_1$ or from $o_2$. With \cd|maude_subsume|, a bound output is
+checked by the subsumption rule, not compared with \cd|R(|$v$\cd|)|, and the
+relation is not functional by design; its obligations are those of the pair
+analyses.
+\end{proof}
+
+\begin{ex}
+The relation with the rules \cd|R/a: n : 1| and \cd|R/b: n : 2| is not
+functional. Translated with \cd|maude_compute|, the rule
+\cd|Step/go: n ~> m -- R: n : m| gives only the successor \cd|1| of
+\cd|Step(0)|, while the source gives \cd|1| and \cd|2|. With \cd|maude_check|
+the premise is rejected, because \cd|m| is not bound. With the outputs given
+(\cd|Step/one: n ~> 7 -- R: n : 1|, \cd|Step/two: n ~> 8 -- R: n : 2|), the
+check gives \cd|7| and \cd|8| and the computation only \cd|7|.
+\end{ex}
+
+So the analysis must prove functionality when it chooses \cd|maude_compute|.
+Functionality fails in two ways: two rules apply to one input, or one rule
+binds an output in several ways. A pattern can match a value in several ways
+only through a sequence with more than one part of open length:
+
+\begin{definition}[Unambiguous pattern]
+A part of a sequence pattern has \emph{fixed length} if it is a single
+element, a list \cd|[e1 ... ek]|, or an iteration \cd|e^n| whose length $n$
+is a literal or bound; otherwise (\cd|x*|, \cd|e^n| with $n$ unbound) its length
+is \emph{open}. A pattern is unambiguous if each of its sequences has at most
+one part of open length, and its subpatterns are unambiguous.
+\end{definition}
+
+\begin{definition}[Functionality judgement]
+$\vdash_{\mathit{fun}} R$ holds if
+\begin{itemize}
+\item[(F1)] every two rules of $R$, other than a \cd|maude_subsume| rule, have
+  inputs that \emph{clash}: different constructors or literals at the same
+  position;
+\item[(F2)] in every rule, the inputs of the conclusion are unambiguous, and
+  every premise binds its new variables deterministically:
+  \begin{itemize}
+  \item \cd|p = e| or \cd|LetPr| with $e$ bound and calling no function that
+    rewrites: $p$ is unambiguous;
+  \item \cd|R': e| with $R'$ computed: $\vdash_{\mathit{fun}} R'$ (the same
+    judgement, for all computed relations together), and $e_{\mathit{out}}$ is
+    unambiguous;
+  \item \cd|R': e| with $R'$ checked or assumed, and conditions: they must bind
+    nothing. A free index \cd|i| in \cd|xs[i]| is bound by enumeration, so such a
+    premise is never deterministic;
+  \item \cd|f(x) = e| with $x$ unbound: by the \cd|inverse| hint, which is
+    assumed to give the only argument (\tr{Hints and Assumptions});
+  \item \cd|x <- e| with $x$ unbound (membership): never deterministic;
+  \item an iterated premise: its body is deterministic and its length is given
+    by its generators.
+  \end{itemize}
+\end{itemize}
+\end{definition}
+
+\begin{lemma}\label{lem:fun}
+If $\vdash_{\mathit{fun}} R$, then $R$ without its \cd|maude_subsume| rule is
+functional.
+\end{lemma}
+\begin{proof}[Proof sketch]
+By induction on the height of the derivations of $(v,o)$ and $(v,o')$. By (F1)
+both derivations end with the same rule. Matching an unambiguous pattern
+against a value fixes every part (at most one part per sequence has open length,
+and its length is what remains), so the inputs give one substitution. Each
+premise then extends it in at most one way: by unambiguity, by the induction
+hypothesis for a computed relation, or because it binds nothing. So the output
+is the same.
+\end{proof}
+
+\paragraph{Implementation.}
+The analysis (\cd|analyzer/relations.ml|) checks (F1) and excludes membership.
+It does not check the rest of (F2): unambiguous patterns (in bindings and in the
+outputs of computed premises), functionality of the computed relations used in
+premises, and free indices in checked premises. Each gap has a counterexample
+judged functional whose translation loses outputs: with
+\cd!R/a: v* : i -- C: |- v*[i]! the equation enumerates the index and
+\cd|Step(A B)| gets only \cd|0| (the source gives \cd|0| and \cd|1|); with
+\cd|R/a: v* : v_1* -- Id: v* : v_1* v_2*| it gets only \cd|nil|. The rule
+\cd|R/prefix: n* : m* -- if n* = m* k*| is then judged functional, and its
+equation \cd|ceq R(N*) = M* if M* K* := N*| gives only the successor
+\cd|nil| of \cd|Step(1 2)| under \cd|Step/go: n* ~> m* -- R: n* : m*|, while
+the source gives \cd|eps|, \cd|1|, and \cd|1 2|. The judgement above closes this
+gap; the implementation must follow it.
+
+\subsection{Rewriting: \texttt{maude\_rule}}
+\label{sec:an-rule}
+
+A function whose value is found by an execution step cannot be defined by
+equations: an equation cannot have a rewrite condition, and a call of a
+function that rewrites is a request that equations do not reduce. Such a
+function is translated by rules with a request sort (\tr{Function Definitions}).
+
+\begin{definition}
+Let $\mathit{Ch}$ be the functions with a clause whose last premise
+\cd|x <- e| chooses the result $x$ from a bound collection $e$, and $H$ the
+functions that already have \cd|maude_rule|. $\mathit{Rw}_H$
+is the least set of functions $f$ such that $f\in H$, or a
+clause of $f$ has a premise on an execution relation (also inside an iterated
+premise), or a clause of $f$ calls a function in $\mathit{Rw}_H\cup\mathit{Ch}$.
+We write $\mathit{Rw}$ for $\mathit{Rw}_\emptyset$, the functions that rewrite
+by the source alone.
+\end{definition}
+
+\begin{lemma}[Exactness]\label{lem:rule}
+Let $f\notin\mathit{Ch}\cup H$. The equational translation of $f$ needs no
+rewrite condition and calls no function translated by rules iff
+$f\notin\mathit{Rw}_H$.
+\end{lemma}
+\begin{proof}[Proof sketch]
+If $f\notin\mathit{Rw}_H$, no clause of $f$ has an execution premise or calls
+a function translated by rules, so every condition of its translation is
+equational. If $f\in\mathit{Rw}_H$ by an execution premise, its translation needs a rewrite
+condition. If $f$ calls $g\in\mathit{Rw}_H\cup\mathit{Ch}$, the call is a frozen
+request whose results are reached only by rewriting, so an equation of $f$
+would not see them. The translator rejects both cases without the hint. (A
+function outside $\mathit{Rw}_H$ may still be rejected for other reasons, such as
+a membership choice that is not its last premise.)
+\end{proof}
+
+\begin{lemma}[An extra hint is safe]\label{lem:rule-extra}
+Let the translator accept a function $f$ with \cd|maude_rule|, and let its
+clauses be disjoint if it has \cd|maude_disjoint|. For every input $v$, the
+terms of the result sort reachable from \cd|f(|$v$\cd|)| are exactly the results
+of $f$ at $v$, where a call is defined by the first clause that applies
+(\tr{Function Definitions}).
+\end{lemma}
+\begin{proof}[Proof sketch]
+The arguments of \cd|f| are frozen, so only a rule for \cd|f| rewrites
+\cd|f(|$v$\cd|)|. Each rule is a clause with the complements of the earlier clauses
+that overlap it, as for equations (\tr{Function Definitions}), so only the first
+clause that applies fires. Its right-hand side has the result sort, and a value
+of the result sort has no further rewrite. By (A1), the results are those of
+that clause, one for a pure clause and every result of its execution premises
+otherwise.
+\end{proof}
+
+The first-applicable-clause reading is the one of the \SpecTec{} paper and of
+the translation of functions in general. Read literally, the formal IL
+reduces a call through \cd|MATCH| with guessed substitutions, and a wrong guess
+for a premise of an earlier clause can make it fail and pass to the next
+clause; we record this as a discrepancy between the formal definition and the
+intended meaning, not as a property of this analysis.
+
+A function with \cd|maude_rule| and an \cd|otherwise| clause is rejected, and
+so is a function that calls a function in $\mathit{Rw}_H$ outside a premise
+\cd|f(e) = p|. These are rejections, not wrong translations. The analysis
+(\cd|analyzer/rewrites.ml|) computes $\mathit{Rw}_H$ as defined and adds the
+hint to $\mathit{Rw}_H\setminus H$.
+
+\subsection{Focus: \texttt{identifyFocus}}
+\label{sec:an-focus}
+
+With a sequence context (\cd|k_heatcool "l* x* r*"|), heating searches the
+sequence for a focus, a part that the inner relation can step, by the rules
+\begin{maude}
+rl identifyFocus(C[L P R]) => {L | C[P] | R} if c(P) /\ pr_i1 /\ ... /\ pr_ij .
+\end{maude}
+one for each \emph{focus rule} $r$ (a rule of the inner relation that is not a
+context rule) with input pattern $P$, the conditions $c(P)$ of its pattern, and
+the premises $S = \{i_1,\dots,i_j\}$ that \cd|hint(identifyFocus "i_1 ... i_j")|
+selects (\tr{Rules with Execution Premises}). The heated request is then stepped by the
+inner relation, which checks all premises of $r$.
+
+\paragraph{Open parts.}
+Matching $P$ inside a sequence fixes the parts of $P$ of fixed length. The
+\emph{anchor} of a focus is the positions and values of these parts, and the
+\emph{anchor variables} are the variables that they bind. The rest of the split
+may still vary: $\mathit{Len}(r)$ are the lengths $n$ of parts \cd|e^n| that the
+anchor does not bind, and $\mathit{Seq}(r)$ are the variables of the other parts
+of open length at the top of the sequence (\cd|x*|, and a variable of a sequence
+type such as \cd|vals|).
+
+\begin{definition}[Deciding premises]
+$\mathit{Dep}(r)$ is the least set of variables that contains
+$\mathit{Len}(r)\cup\mathit{Seq}(r)$ and every variable that a premise binds
+when it mentions a variable of $\mathit{Dep}(r)$. A selectable premise (a
+condition, a binding, or a premise on a relation that is not an execution
+relation) \emph{decides} if it mentions a variable of $\mathit{Dep}(r)$. $D(r)$
+is the least set of premise positions that contains the deciding premises and,
+with each premise, the earlier premises that bind its variables.
+\end{definition}
+
+\begin{lemma}[No focus is lost]\label{lem:focus-safe}
+If $S$ is a set of premises of $r$ whose translation is equational, then
+identifyFocus finds every split at which $r$ applies and whose context parts
+have the types of the context variables. In particular, premises selected
+beyond $D(r)$ never remove a focus.
+\end{lemma}
+\begin{proof}[Proof sketch]
+If $r$ applies at a split, a substitution satisfies its pattern and all its
+premises, hence those in $S$; by (A1), applied to the premises in $S$ alone,
+it satisfies the conditions of the focus rule.
+\end{proof}
+
+\begin{lemma}[Splits are decided]\label{lem:focus-len}
+Let $\mathit{Seq}(r)=\emptyset$, $D(r)\subseteq S$, and let the premises of $r$
+bind deterministically (F2). Then two foci of $r$ found with the same anchor
+are the same split.
+\end{lemma}
+\begin{proof}[Proof sketch]
+Each $n\in\mathit{Len}(r)$ is bound by a premise in $D(r)$ from anchor variables
+and variables that earlier premises of $D(r)$ bind (closure of $D(r)$), each
+deterministically, so $n$ is a function of the anchor. The anchor and the
+lengths fix every position of the split.
+\end{proof}
+
+With parts of open length at the top, several splits at one anchor are
+possible and can be intended: in \cd!z; instr_0* val^n POP -- if n = |instr_0*|!
+both splits of \cd|0 ; ONE TWO POP| that the translation finds are steps of
+the source. What the selection must prevent is a found focus at which $r$
+cannot step:
+
+\begin{corollary}\label{cor:focus}
+If $D(r)\subseteq S$ and the premises of $r$ bind deterministically (F2), then
+every premise of $r$ outside $S$ mentions only anchor variables and variables
+that premises outside $D(r)$ bind, so whether it holds at a found focus depends
+only on the anchor: at one anchor, either every focus of $r$ that
+identifyFocus finds steps, or none does.
+\end{corollary}
+
+\begin{ex}
+In the rule \cd|Step/pop: z; val^n POP ~> z; MARK -- if n = z| with a sequence
+context, $\mathit{Len} = \{n\}$ and $D = \{1\}$. Without the hint, identifyFocus
+finds in \cd|1 ; ONE TWO POP| also the focus \cd|POP| with $n = 0$, directly and
+inside a nested context. The request \cd|Step(1 ; POP)| cannot step, and the
+search finds two final states that the source does not have, besides the
+correct \cd|1 ; ONE MARK|. With \cd|identifyFocus "1"| only the focus with
+$n = 1$ remains. In the rule
+\cd!z; instr_0* TRAP ~> z; MARK -- if k = |instr_0*| -- if k = z!,
+$\mathit{Dep} = \{\mathit{instr\_0}^*, k\}$ and $D = \{1, 2\}$; selecting only the
+first premise leaves the foci \cd|TRAP| of \cd|1 ; ONE TRAP TWO| at which the
+rule cannot step, and the search finds two such stuck states.
+\end{ex}
+
+The corollary is about one focus rule at one anchor. Whether the focus that
+heating commits to can step when another anchor or another rule could is a
+property of the sequence context, part of the contract of \cd|k_heatcool|,
+which we treat with the shape analyses. Extending $S$ by further premises of
+$r$, as the analysis does to remove duplicate foci, is allowed by
+Lemma~\ref{lem:focus-safe}.
+
+\paragraph{Implementation.}
+The analysis (\cd|analyzer/focus.ml|) computes a smaller set than $D(r)$: it
+starts the walk with the variables of $\mathit{Seq}(r)$ bound, counts only parts
+\cd|x*| (not variables of a sequence type) as open, and takes a premise that
+mentions a variable of $\mathit{Seq}(r)$ only if it binds nothing new. For the
+rule \cd!z; vals POP ~> z; MARK -- if |vals| = z! it adds no hint, and the
+search finds stuck states as in the example; for the \cd|TRAP| rule above it
+selects only the first premise. In Wasm, the rules with a part \cd|x*| at the
+top (\cd|Step_pure/trap-instrs|, \cd|Step_read/throw_ref-instrs|) have the one
+premise \cd|-- if val* =/= eps \/ instr* =/= eps|, which both sets select;
+whether the other selections in Wasm contain $D(r)$ is to be checked when the
+implementation is aligned with this definition.
+
+\subsection{Summary}
+
+\begin{center}
+\small
+\begin{tabular}{p{2.3cm}p{4.2cm}p{4.2cm}}
+\toprule
+Hint & Proven by the judgement & Not checked by the implementation \\
+\midrule
+\cd|maude_check| & safe whenever accepted, under (A1), (A2) (Lemma~\ref{lem:check}) & termination of the check equations \\
+\cd|maude_compute| & functional by (F1), (F2) (Lemma~\ref{lem:fun}); subsumption rules excluded & unambiguous patterns and computed outputs; functionality of used computed relations; free indices in checked premises \\
+\cd|maude_rule| & exact (Lemma~\ref{lem:rule}); extra is safe (Lemma~\ref{lem:rule-extra}) & --- \\
+\cd|identifyFocus| & no lost focus; splits decided; no dead focus at one anchor (Lemmas~\ref{lem:focus-safe}, \ref{lem:focus-len}, Corollary~\ref{cor:focus}) & $D(r)$ is computed too small (sequence-typed variables, premises depending on $\mathit{Seq}(r)$); determinism of premises \\
+\bottomrule
+\end{tabular}
+\end{center}

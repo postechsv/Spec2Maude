@@ -1,0 +1,314 @@
+\section{Pairs: \texttt{maude\_disjoint} and \texttt{maude\_subsume}}
+\label{sec:an-pairs}
+
+Two hints are justified by comparing pairs: two clauses of a function
+(\cd|maude_disjoint|), or two steps of a subsumption chain
+(\cd|maude_subsume|, through the transitivity of the subtyping relation).
+
+\subsection{Clash and unification}
+
+The analysis compares patterns by syntactic unification
+(\cd|analyzer/disjoint.ml|, \cd|unify|) on \emph{erased} patterns: injections
+\cd|e <: t| are removed, identity iterations \cd|x*{x <- xs}| and
+\cd|x^n{x <- xs}| are replaced by \cd|xs|, and the types of variables are
+ignored. An erased pattern matches at least the values the pattern matches.
+The variables of the two sides must be renamed apart, to names that occur in
+neither side.
+
+\begin{definition}[Clash]
+Two erased patterns $p$ and $q$ \emph{clash} if unification fails on a
+mismatch: two cases with different constructors, two literals that differ, two
+tuples or list literals of different lengths, or an absent against a present
+option, at the same position (after the substitution of the variables bound so
+far). It \emph{succeeds} with a substitution $\sigma$ when every compared pair
+is syntactically equal or has a variable side; otherwise (a call, an operator,
+an open sequence against a list) the result is \emph{unknown}.
+\end{definition}
+
+\begin{lemma}[Clash is sound]\label{lem:clash}
+If $p$ and $q$ clash, no substitution makes them denote the same value. If
+substitutions $\theta_p$, $\theta_q$ make them denote the same value, then
+unification does not report a clash, and if it succeeds with $\sigma$, the
+combined substitution $\theta_p\cup\theta_q$ is an instance of $\sigma$.
+\end{lemma}
+\begin{proof}[Proof sketch]
+Values with different constructors, different literals, or different lengths
+differ; erasure only enlarges the matched values. The combined substitution
+unifies the erased patterns (the sides share no variables), so it is an instance
+of every substitution that the unification algorithm computes along the way.
+The implementation omits the occurs check; a cyclic $\sigma$ has no finite
+instance, in which case no common value exists and the claim is vacuous.
+\end{proof}
+
+Functionality (F1) of Section~\ref{sec:an-mode} is implemented with a separate,
+positional comparison (\cd|analyzer/relations.ml|, \cd|clash|), which compares
+constructors and literals at the same position without unification; it is
+more conservative and sound for the same reason.
+
+\subsection{Disjoint clauses}
+
+Without the hint, a clause whose head may match an input of an earlier clause
+carries the complement of the earlier clause's \emph{selection} conditions
+(\cd|translator/decd.ml|, \cd|complement|): the negation of the conditions of
+its premises, not including the checks on the result that the translator adds
+for cases with premises. It applies only where the earlier one is not
+selected, as the first-applicable-clause meaning requires. With
+\cd|maude_disjoint|, every clause is translated without complements
+(\cd|disjoint_clauses|). That at most one clause is selected for an input is
+sufficient for the equations to be confluent; clauses that overlap with equal
+results would also be.
+
+\begin{ex}
+For \cd|def $f(0) = 1| and \cd|def $f(n) = 2| with \cd|maude_disjoint|, the
+equations \cd|f(0) = 1| and \cd|f(N) = 2| both apply to \cd|f(0)| (a rule version
+of the equations, \cd|disjoint-wrong/confluence.maude|, reaches both normal
+forms). Without the hint, the second is \cd|ceq f(N) = 2 if N =/= 0|. A missing
+hint is safe; it only keeps the complements (or makes the translator reject a
+clause whose complement cannot be built).
+\end{ex}
+
+\paragraph{Property and scope.}
+A clause is \emph{selected} at an input when its head matches and the
+translated conditions of its premises hold in Maude. \cd|f| is \emph{disjoint}
+if at most one clause is selected at every input. We consider functions
+translated by equations, whose conditions call no function translated by rules
+(Section~\ref{sec:an-rule}): a condition on a rewriting call can hold for
+several of its results, and two clauses with \cd|$pick(n) = 3| and
+\cd|$pick(n) = 7| are then both selected. The property is about the translated
+conditions rather than the source premises, because the two can differ on terms
+without values: Maude's \cd|=/=| holds of an unreduced call
+(Section~\ref{sec:an-kind}, discrepancy~2). The contradictions below are
+chosen to hold in both.
+
+\paragraph{Contradiction.}
+After applying a substitution $\sigma$, two conditions $c_1$ of one clause and
+$c_2$ of the other \emph{contradict} if one of the following holds, where
+$x$ and $y$ are expressions and the comparison is syntactic:
+\begin{itemize}
+\item[(C1)] $c_1$, $c_2$ are \cd|x = y| and \cd|x =/= y|; \cd|x = y| and
+  \cd|x < y|; \cd|x < y| and \cd|y < x| or \cd|y <= x|; \cd|x = y| and
+  \cd|y < x| (up to the symmetric forms \cd|>| and \cd|>=|);
+\item[(C2)] $c_1$, $c_2$ are \cd|x = e1| and \cd|x = e2| with \cd|e1| and
+  \cd|e2| clashing;
+\item[(C3)] $c_1$, $c_2$ are \cd|$f(a) = r1| and \cd|$g(a) = r2| with $f\neq g$
+  and the same arguments, and for every clause \cd|$f(a1) = e1| and every clause
+  \cd|$g(a2) = e2|, renamed apart from each other and from the two compared
+  clauses, such that $a_1$, $a_2$ and $a$ unify jointly with some $\tau$, either
+  \cd|e1| clashes with \cd|r1| or \cd|e2| with \cd|r2| under $\tau$.
+\end{itemize}
+A local variable of one clause is never syntactically equal to a variable of the
+other after renaming apart, so a binding premise \cd|k = e| with a fresh \cd|k|
+contradicts nothing.
+
+\begin{definition}[Disjointness judgement]
+$\vdash_{\mathit{dis}} f$ holds if $f$ has no \cd|otherwise| clause and for every
+two clauses $c_1$ before $c_2$, renamed apart, either their heads clash, or they
+unify with $\sigma$ and some condition of $c_1$ contradicts some condition of
+$c_2$ under $\sigma$. Only conditions (\cd|if| premises, split at \cd|/\|, not
+inside iterated premises) count.
+\end{definition}
+
+\begin{lemma}[Disjoint]\label{lem:disjoint}
+For a function in the scope above, if $\vdash_{\mathit{dis}} f$, then $f$ is
+disjoint. Where the translation with complements exists, the translation with
+\cd|maude_disjoint| reduces every call to the same term; where it does not, the
+hinted equations are confluent and select the only selected clause.
+\end{lemma}
+\begin{proof}[Proof sketch]
+Suppose clauses $c_1$ and $c_2$ are both selected at an input $v$. Their heads
+match $v$, so by Lemma~\ref{lem:clash} the matching substitutions are an
+instance of $\sigma$, and the two contradicting conditions, instantiated, hold
+together in Maude. This is impossible in each case. (C1): an equational
+condition \cd|x = y| holds when \cd|x| and \cd|y| have the same normal form, and
+\cd|x =/= y| when the normal forms differ, whatever they are; \cd|<| and
+\cd|<=| reduce to \cd|true| only on numbers, where they are the order of
+numbers. (C2): \cd|x| has one normal form (the equations are confluent by
+induction on the call order, and no rewriting call is involved), which cannot
+match two clashing patterns. (C3): a value \cd|$f(a)| equal to \cd|r1| is the
+result of a clause of \cd|$f| that matches $a$, likewise for \cd|$g|, and every
+such pair of clauses gives a clash; ignoring the clauses' premises and order
+only adds pairs. For the comparison: at an input where a clause is selected, no
+earlier clause is selected, so its complement conditions (the negations of the
+earlier clauses' selection conditions, with a negated comparison holding when
+the comparison does not reduce to \cd|true|) hold, and both translations apply
+the same equation; at an input where no clause is selected, neither applies one.
+\end{proof}
+
+Agreement with the source also needs every single clause to give one result. A
+clause that binds a variable through an ambiguous pattern
+(Section~\ref{sec:an-mode}) violates this regardless of the hint:
+\cd|def $f(n*) = k* -- if n* = k* ++ m*| is translated to an equation whose
+matching condition has several solutions, and Maude reduces \cd|f(1 2)| to
+\cd|nil| only, while the formal IL, which guesses the substitution, gives
+\cd|eps|, \cd|1|, and \cd|1 2|. We record this as a translation question about
+functions with ambiguous bindings, as for relations.
+
+\paragraph{Implementation.}
+\cd|analyzer/disjoint.ml| (\cd|exclusive|, \cd|contradicts|, \cd|unfolded|)
+follows the judgement and gives the hint only when some pair of clauses
+overlaps, but it renames apart by appending \cd|'| to the variables of the second
+clause (and \cd|'1|, \cd|'2| in \cd|unfolded|), which can capture a variable of
+the first clause or of the caller. On \cd|def $f(n) = 10 -- if n' = 0| and
+\cd|def $f(n) = 20 -- if n = 1|, the second clause's \cd|n| becomes the first
+clause's \cd|n'|, (C2) applies, and the analysis adds the hint; the equations
+\cd|f(N) = 10 if N' := 0| and \cd|f(N) = 20 if N == 1| both apply to
+\cd|f(1)|. The same happens with \cd|$f(x', y)| and \cd|$f(z, x)| (C1), and with a
+(C3) unfolding. It does not check that the conditions avoid rewriting calls. The
+three hints it gives in Wasm~3.0 (\cd|$signed_|, \cd|$inv_signed_|,
+\cd|$vcvtop__|) involve no primed variables and are proven again with fresh
+names.
+
+\subsection{Subsumption}
+
+A computed relation \cd|R| with a rule
+\begin{center}
+\cd!R/sub: in : o -- R: in : o' -- S: p |- o' <= o -- Q!
+\end{center}
+where \cd|S| relates outputs and \cd|Q| stands for the other premises, can carry
+\cd|maude_subsume| on \cd|R/sub|. The translation then has two operators
+(\cd|translator/reld.ml|, \cd|translate|; \cd|translator/prem.ml|,
+\cd|translate_known_rulepr|):
+\begin{itemize}
+\item \cd|R(in)|, computed from the other rules of \cd|R|, as for any computed
+  relation;
+\item \cd|R-sub(in, o)|, a check, by the single equation
+  \cd|R-sub(in, o) = true if o' := R(in) /\ S(p, o', o) /\ Q|, whose head is
+  \cd|R/sub|'s conclusion and where the premises of \cd|Q| that carry
+  \cd|maude_assume| are omitted.
+\end{itemize}
+Every premise \cd|R: e| with its output bound is translated to \cd|R-sub(e)|,
+whatever its inputs, and with its output unbound to \cd|o := R(in)|.
+
+\paragraph{Property.}
+Let $c(\mathit{in})$ be the output that \cd|R| without \cd|R/sub| gives. The hint
+is \emph{exact} if (i) \cd|R-sub(in, o)| holds iff \cd|R: in : o| is derivable,
+and (ii) the only premise translated to \cd|o := R(in)| is the inner premise
+of \cd|R/sub|, where (i) needs only $c(\mathit{in})$.
+
+\begin{definition}[Subsumption judgement]
+$\vdash_{\mathit{sub}} R/sub$ holds if
+\begin{itemize}
+\item[(S0)] (shape) the inputs of \cd|R/sub|'s conclusion are distinct
+  variables, so the \cd|R-sub| equation applies to every input; the inner
+  premise has the same inputs; $p$ mentions only variables of the inputs; and
+  $Q$ mentions neither $o'$ nor a variable bound from it;
+\item[(S1)] (functional) $\vdash_{\mathit{fun}} R$, so the other rules give at
+  most one output $c(\mathit{in})$ (Lemma~\ref{lem:fun});
+\item[(S2)] (transitive) \cd|S(p, a, m)|, \cd|S(p, m, c)| and the facts
+  $Q(m)$ give \cd|S(p, a, c)|, by the transitivity judgement below;
+\item[(S3)] (reflexive at the computed outputs) for every rule of \cd|R| other
+  than \cd|R/sub|, with output pattern $o_r$ under its premises,
+  \cd|S(p, o_r, o_r)| and the premises of $Q(o_r)$ that carry no
+  \cd|maude_assume| are derivable;
+\item[(S4)] (no unbound uses) every premise \cd|R: e| whose output is not bound
+  before it is the inner premise of \cd|R/sub|.
+\end{itemize}
+\end{definition}
+
+\paragraph{Transitivity judgement.}
+The facts are the premises of $Q$ on the middle $m$, closed under inversion: a
+fact \cd|F(e)| of a relation \cd|F| with a single rule whose conclusion matches
+\cd|F(e)| (without instantiating $e$) adds that rule's premises. The judgement
+$\mathit{facts}\vdash S(p, a, m), S(p, m, c) \Rightarrow S(p, a, c)$ holds, up to a
+depth, by
+\begin{itemize}
+\item[(T1)] a transitivity rule \cd|S(p, x, z) :- S(p, x, y), S(p, y, z), P(y)|
+  whose two \cd|S| premises have the conclusion's first arguments $p$, and whose
+  other premises $P(m)$ are facts; or
+\item[(T2)] case analysis: for every two rules $r_1$, $r_2$ of \cd|S| whose erased
+  conclusions unify with \cd|S(p, a, m)| and \cd|S(p, m, c)| (rules renamed apart,
+  closed optionals expanded), some rule $r_3$ \emph{matches}
+  \cd|S(p, a, c)|, respecting the types of its variables and the lengths of its
+  iterations, and each premise of $r_3$ is a premise of $r_1$ or $r_2$, or is
+  \cd|T(q, u, w)| obtained from \cd|T(q, u, v)| of $r_1$ and \cd|T(q, v, w)| of
+  $r_2$ by the same judgement for \cd|T|, one level deeper.
+\end{itemize}
+Erasure is harmless where it only adds candidate pairs $r_1$, $r_2$; for $r_3$
+and for inversion it would claim that a rule applies where it does not.
+
+\begin{lemma}[Transitivity]\label{lem:trans}
+If the transitivity judgement holds and the facts hold of $m$, then derivations of
+\cd|S(p, a, m)| and \cd|S(p, m, c)| give one of \cd|S(p, a, c)|.
+\end{lemma}
+\begin{proof}[Proof sketch]
+Inversion adds only premises of the only rule that can conclude a fact. (T1)
+applies the transitivity rule to the two derivations. (T2): the two derivations
+end with some rules $r_1$, $r_2$, whose conclusions unify by
+Lemma~\ref{lem:clash}; $r_3$ applies to \cd|S(p, a, c)| because it matches with
+its type and length constraints, and its premises are derivable from those of
+$r_1$ and $r_2$, where a chained premise comes from the judgement for \cd|T|
+applied to the subderivations. The judgement for \cd|T| is again a complete case
+analysis, so no instance of the claimed statement is assumed.
+\end{proof}
+
+\begin{lemma}[Subsumption]\label{lem:subsume}
+If $\vdash_{\mathit{sub}} R/sub$, then under (A1) for the assumed premises of $Q$,
+the translation of \cd|R| with \cd|maude_subsume| is exact.
+\end{lemma}
+\begin{proof}[Proof sketch]
+By induction on derivations, simultaneously for \cd|R-sub| and for the
+computation \cd|R(in)| (the other rules of \cd|R| may themselves have premises
+on \cd|R| with bound outputs, translated to \cd|R-sub|; in Wasm~3.0,
+\cd|Ref_ok/extern|).
+
+(i), from right to left. Either $o=c(\mathit{in})$ (a rule other than
+\cd|R/sub|, by (S1)) or the derivation ends with \cd|R/sub| from
+\cd|R: in : o'|, \cd|S(p, o', o)| and $Q$. In the first case (S3) gives
+\cd|S(p, c, c)| and $Q(c)$. In the second, if $o'=c$ we are done, and otherwise
+\cd|R: in : o'| itself ends with \cd|R/sub| (at the same $p$, by (S0)), so
+$Q(o')$ holds, and Lemma~\ref{lem:trans} with middle $o'$ composes
+\cd|S(p, c, o')| (induction hypothesis) and \cd|S(p, o', o)|. Either way the
+condition of the \cd|R-sub| equation holds, and by (S0) the equation applies to
+\cd|R-sub(in, o)|. From left to right: the condition gives \cd|R: in : c| by a
+rule other than \cd|R/sub| (the computation, by the induction hypothesis and
+Lemma~\ref{lem:compute}), \cd|S(p, c, o)|, and the premises of $Q$ that are not
+assumed; the assumed ones hold by (A1), so \cd|R/sub| derives \cd|R: in : o|. (ii)
+is (S4); at the inner premise, taking $c$ for $o'$ suffices by the argument for
+(i).
+\end{proof}
+
+A missing hint is safe: without it the inner premise computes $o'$, but the
+premise \cd!S: p |- o' <= o! then has the unbound output $o$ and the translator
+rejects the relation. An extra hint (one where the judgement fails) loses
+outputs, as the measurements below show.
+
+\paragraph{Implementation.}
+\cd|analyzer/relations.ml| (\cd|subsumptions|) checks the form of the rule and
+(S2) with \cd|analyzer/transitive.ml| (\cd|prove|). It reports the hint as proven
+independently of (S1), which \cd|maude_compute| for \cd|R| decides (and may only
+assume). It is weaker than the judgement in the following places, each shown on
+an input where it reports the hint as proven (experiment directory
+\cd|20261211-catalog|; source and Maude outputs are the results of a search from
+\cd|Step(0)|):
+\begin{itemize}
+\item (S0) inputs: \cd|R/sub: A n : o| with another rule \cd|R/b: B n : n|; the
+  premise \cd|R: B n : n| becomes \cd|R-sub(B(N), N)|, for which there is no
+  equation (\cd|review2c/sub-head|: source $\{5,6\}$, Maude $\{6\}$);
+\item (S0) argument and side premises: \cd!S: m |- m' <= m! uses the output as
+  the argument (\cd|codex2c/sub-arg|: source $\{10,12\}$, Maude $\{10\}$); a
+  premise of $Q$ that depends on $o'$ (reported by the reviewer, not rerun);
+\item (T1): the premises' first arguments are not compared with the
+  conclusion's (\cd|codex2c/trans-t1|: the translator rejects the transitivity
+  rule, so nothing unsafe is generated);
+\item (T2): erased matching of $r_3$ applies \cd|S/narrow: narrow_1 <: narrow_2|
+  to values of the larger type (\cd|codex2c/trans-narrow|: source $\{10,12\}$,
+  Maude $\{10\}$);
+\item (S3): \cd|subsume-side|, where \cd|S| is reflexive and transitive but the
+  side premise \cd!Big: |- m : OK! fails at the computed output \cd|0|
+  (source $\{10,11\}$, Maude $\{11\}$); \cd|subsume-trans-norefl| also loses the
+  computed output \cd|10|, together with the losses due to (S4);
+\item (S4): \cd|subsume-trans|, where \cd|Step/out: n ~> m -- R: n : m| uses
+  \cd|R| with an unbound output (source \cd|m| in $\{0,1,2\}$, Maude only
+  \cd|0|).
+\end{itemize}
+In Wasm~3.0 the only subsumption rule is \cd|Ref_ok/sub|
+(\cd|4.1-execution.values.spectec:65|). Its conclusion's inputs are variables and
+$p$ is \cd|{}|; \cd|Reftype_sub| is reflexive at every reference type through
+\cd|Heaptype_sub/refl|; the side premise \cd|Reftype_ok| carries
+\cd|maude_assume|; and the only use of \cd|Ref_ok| with an unbound output is the
+inner premise (line~67). So the hint is exact there by the argument above,
+rather than by the analysis, under two conditions outside this section: the
+assumption that \cd|Reftype_ok({}, rt)| holds at every use (otherwise
+\cd|R-sub| accepts more types, e.g.\ a null reference at a type index that is not
+well formed), and the translation of \cd|Heaptype_sub| by \cd|maude_trans|,
+which Lemma~\ref{lem:check} does not cover.

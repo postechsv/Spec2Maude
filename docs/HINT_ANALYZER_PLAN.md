@@ -94,10 +94,14 @@
    - 분석마다 판정 규칙(추론 규칙 꼴)과 "충분조건 ⇒ 성질" 보조정리를 씁니다.
    - 네 묶음으로 나눕니다.
      - (a) mode/binding 전파: `maude_check`/`compute`, `maude_rule`, `identifyFocus`. Delahaye 꼴.
+       2a 초안(2026-12-11): `analyzer/techrep/analysis.tex` (빌드: `analyzer/techrep/main.tex`). `maude_compute` 함수성 판정 구멍을 찾음(카탈로그 3절 1b).
      - (b) 덮개: `maude_kind`. sufficient completeness, Maranget.
+       2b 초안(2026-12-11): `analyzer/techrep/coverage.tex`. 분석기 구멍 7개와 번역기 불일치 3개를 찾음(카탈로그 3절 1d).
      - (c) 쌍 비교: `maude_disjoint`, 함수성, 이행성. critical pair 꼴.
+       2c 초안(2026-12-11): `analyzer/techrep/pairs.tex`. disjoint 이름 충돌, subsume 조건 누락 6개를 찾음(카탈로그 3절 1e).
      - (d) 모양: `maude_sort`/`subsort`, `maude_map`/`array`, `k_heatcool`.
-   - 결과물은 `docs/techreport`의 한 절입니다.
+       2d 초안(2026-12-11): `analyzer/techrep/shapes.tex`. sort 구멍 3개, 번역기 문제 3개를 찾음(카탈로그 3절 1f). 2단계(정식화) 초안 완료.
+   - 결과물은 `analyzer/techrep/`(2026-12-11 사용자 지시)입니다.
 3. **구현을 formalize에 맞추기.**
    - `maude_kind`를 패턴 + 전파 핵심(위의 단계 3)으로 줄입니다. `arith.ml`, `membership.ml`, 인스턴스 나열, 특수화, 호출 범위를 지웁니다.
    - 비용은 측정상 안전한 `~>` 3/24/12개입니다.
@@ -115,6 +119,8 @@ soundness에 대해 (전사 `~/Downloads/1211PM-transcript.txt`로 확인, 자�
 교수님께 확인할 것: formalize할 IL 정의로 Rossberg의 것(고정 revision에 있음)을 기준으로 써도 되는지.
 
 ## 6. 카탈로그 초안 (1번의 시작점, 아직 확인 전)
+
+1번 완료(2026-12-11): [HINT_CATALOG.md](HINT_CATALOG.md). 아래 초안과 달라진 점은 그 문서의 1절 끝에 있습니다. 특히 `maude_subsume`은 이행성만으로 부족합니다(그 문서 3절).
 
 | 변형 (번역이 하는 일) | 필요한 성질 | hint | 분석이 보는 충분조건 | 안전한 방향 |
 |---|---|---|---|---|

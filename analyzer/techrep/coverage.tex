@@ -1,0 +1,284 @@
+\section{Coverage: \texttt{maude\_kind}}
+\label{sec:an-kind}
+
+A function is declared \cd|op f : ... -> t| unless it has \cd|maude_kind|, in
+which case it is declared with \cd|~>| (\cd|translator/decd.ml|,
+\cd|translate_decl|). With \cd|->|, Maude gives the sort \cd|t| to every term
+\cd|f(|$v$\cd|)| whose arguments have the parameter sorts, whether or not an
+equation reduces it. A call without a result then has a sort and behaves like a
+value: it matches a variable of sort \cd|t| and ends a search as a final state.
+With \cd|~>|, such a call stays in the kind, and a term that does reduce gets
+the sort of its value. So the hint is safe when extra and unsafe when missing.
+
+\begin{ex}
+For \cd|def $f(nat) : nat| with the only clause \cd|def $f(0) = 1| and the rule
+\cd|Step/go: n ~> $f(n)|, the declaration \cd|op f : Nat -> Nat| makes
+\cd|Step(3)| rewrite to \cd|f(3)|, of sort \cd|Nat|, which the search reports
+as a final value; in the source \cd|Step(3)| has no step. With \cd|maude_kind|,
+\cd|f(3)| stays in the kind and \cd|Step(3)| has no step. A total function with
+\cd|maude_kind| still reduces to values of their sorts (\cd|f(3) = 4| has sort
+\cd|NzNat|).
+\end{ex}
+
+The analysis therefore has to establish totality: it may omit the hint only for
+a function that has a result at every input. Besides the hint, the translator
+declares with \cd|~>| every function one of whose clauses evaluates a case of a
+type with premises (\cd|iN|: \cd|i < 2^N|; \cd|translator/def.ml|
+\cd|case_premise_script|, \cd|Prescan.is_partial_def|). Such a function needs no
+hint, but it is partial, and its callers are not total for that reason. We
+formalize the core of the analysis, which uses patterns and propagation only;
+the arithmetic on bounds, the memberships of the builtin files, and the
+instantiation of callees at call sites are extensions that the measurements of
+the plan show to change only precision, and they are not covered here.
+
+\subsection{Property}
+
+\paragraph{Domain.}
+The domain $\mathit{Dom}(f)$ of a function \cd|def $f(x_1 : t_1, ..., x_k : t_k)|
+is the set of tuples of values of the declared parameter types, where the type
+of a parameter may depend on earlier ones (\cd|$testop_(numtype, testop_(numtype))|
+has no input with \cd|F32|). This is the domain on which the source calls the
+function: the IL is well typed, and the earlier sections assume that the terms
+to which the generated functions are applied initially are well typed.
+
+\paragraph{Meaning of a call.}
+A call \cd|f(|$v$\cd|)| is defined by the first clause whose head matches $v$
+and whose premises hold; an \cd|otherwise| premise holds when no earlier clause
+applies. We read a clause with a premise that has no value (a condition on a
+call without a result) as a clause that does not apply. The translation
+implements this order by complements and \cd|[owise]| (Section~``Function
+Definitions'' of the translation report), with the exceptions below.
+
+\begin{definition}[Total]
+$f$ is total if for every $v\in\mathit{Dom}(f)$ the call \cd|f(|$v$\cd|)| has a
+result.
+\end{definition}
+
+\paragraph{Assumptions.}
+\begin{itemize}
+\item[(A2$'$)] The equations of every function terminate on its domain (the
+  form of (A2) of Section~\ref{sec:an-setting} that this section needs).
+\item[(A3)] The equations of a function reduce \cd|f(|$v$\cd|)| to the result
+  of the first applicable clause, and leave it unreduced when no clause applies.
+\item[(A4)] A function without clauses whose operator the builtin files declare
+  with \cd|->| and give equations has a value at every argument of its
+  parameter sorts (the builtin files are written by hand).
+\end{itemize}
+
+\paragraph{Discrepancies of the translation.}
+(A3) fails in three ways that we found while checking this section. They are
+translation questions, not properties of the hint, and the judgement below
+does not detect them.
+\begin{enumerate}
+\item \emph{\cd|otherwise| after a premise without value.} For
+  \cd|def $f(n) = 1 -- if $g(n) = 0| and \cd|def $f(n) = 2 -- otherwise| with
+  \cd|$g| defined only at \cd|0|, the formal premise \cd|IF ($g(3) = 0)| does
+  not reduce, so the formal IL gives \cd|$f(3)| no result; the translation
+  gives \cd|f(3) = 2| by \cd|[owise]|. Our reading of \cd|otherwise| agrees with
+  the translation.
+\item \emph{Inequality on a term without value.} \cd|def $f(n) = 1 -- if $g(n) =/= 0|
+  is translated to \cd|ceq f(N) = 1 if g(N) =/= 0|; Maude's built-in \cd|=/=|
+  holds of the unreduced \cd|g(3)|, so \cd|f(3) = 1|, even with
+  \cd|maude_kind| on \cd|$f|, while no reading of the source gives
+  \cd|$f(3)| a result.
+\item \emph{Concatenation of options.} The formal rule
+  \cd|Step_exp/CAT-opt-bad| reduces the concatenation of two present options to
+  \cd|eps|, that is, to no result. The translation of
+  \cd|def $f(x?, y?) = x? ++ y?| gives \cd|f(1, 2) = 1 2|, a sequence of two
+  elements of an option type.
+\end{enumerate}
+
+\subsection{Judgement}
+
+\paragraph{Partial base.}
+The judgement is relative to a set $P$ of functions taken to be partial. Its
+base $B$ contains the functions that are partial for a reason other than their
+clauses: a function without clauses for which the builtin files give no
+equations, or that has a \cd|maude_kind| written by the user; a builtin whose
+operator is declared with \cd|~>| or in no builtin file; a function translated
+by rules (Section~\ref{sec:an-rule}); and a function that the translator
+declares with \cd|~>| for a case with premises.
+
+\paragraph{Defined expressions.}
+$P\vdash e\ \mathsf{def}$ holds when every subexpression of $e$ is defined and
+$e$ itself is not a \emph{failure point}:
+\begin{itemize}
+\item an index \cd|e1[e2]|, a slice, an update or extension whose path has an
+  index or slice, \cd|e!|, an uncase of a type with several cases;
+\item a conversion to a smaller number type (\cd|int| to \cd|nat|);
+\item a division or modulus by an expression other than a nonzero literal or a
+  power \cd|2^e|; a subtraction on \cd|nat|; a power on \cd|int|, \cd|rat| or
+  \cd|real| (whose exponent may be negative or not an integer);
+\item an iteration over several lists; an iteration \cd|e^n| over a list
+  of a given length (an iteration \cd|e^n| without a list is defined when $n$
+  and $e$ are);
+\item a concatenation of two options, or a composition of records with an
+  option field, unless one of the options is \cd|eps|;
+\item a call of a function in $P$, a call of a \cd|def| parameter, or a call of
+  a function that is in no set we judge.
+\end{itemize}
+An operand of a comparison \cd|<|, \cd|<=|, \cd|>| or \cd|>=| that held earlier in
+the clause is defined (Maude reduces the comparison only on numbers). Operands
+of \cd|=|, \cd|=/=| and of the other premises are not: \cd|==| and \cd|=/=|
+can hold of a term without a value (discrepancy~2).
+
+\paragraph{Safe premises.}
+A pattern is \emph{irrefutable} when it is built from variables not bound
+before, tuples, and iterations of a variable over a list or option, and each
+variable occurs in it once. An injection \cd|e <: t| in a pattern is
+refutable: it matches only the values of the smaller type. A premise is
+\emph{safe} if it cannot fail: \cd|otherwise|; a binding \cd|p = e|, \cd|e = p|
+or \cd|LetPr| with an irrefutable $p$ and $P\vdash e\ \mathsf{def}$; an iterated
+premise over one list (or option) whose body is safe. Every other premise may
+fail: conditions, relation premises, refutable bindings, iterations of a given
+length or over several lists.
+
+\paragraph{Groups.}
+The clauses with syntactically equal heads form a \emph{group}, in source order.
+A group is \emph{covering} if one of its clauses has only safe premises (an
+\cd|otherwise| clause is the usual case: it takes every input of the head that
+the earlier clauses leave). The \emph{rows} of $f$ are the heads of its covering
+groups.
+
+\paragraph{Head patterns.}
+For coverage, a head pattern is read as a constructor pattern: a variable not
+repeated in the head is a wildcard, a case is its constructor with the patterns
+of its arguments, a tuple is its components. Everything else is \emph{opaque}
+and matches no value: a literal, a repeated variable, a record, and an
+injection \cd|e <: t| unless every case of the smaller type is a case of
+\cd|t| with the same argument types (the injection then denotes the wildcards
+of those cases; otherwise the smaller type's constraints on the arguments
+would be lost).
+
+\begin{definition}[Totality judgement]
+$P\vdash_{\mathit{tot}} f$ holds if $f$ has a clause and
+\begin{itemize}
+\item[(K1)] (coverage) the rows of $f$ cover $\mathit{Dom}(f)$: for each
+  instance of the dependent parameter types, the usefulness algorithm of
+  Maranget~\cite{maranget2007warnings} finds no value of the parameter types
+  that no row matches;
+\item[(K2)] (results) for every clause whose premises can hold, its result is
+  defined under $P$, given that the clause's premises held.
+\end{itemize}
+\end{definition}
+
+\begin{definition}[Partial functions]
+Let $U$ be the functions with clauses that are not in $B$. For a set
+$P\subseteq U$ let
+$\Phi(P)=\{f\in U\mid B\cup P\nvdash_{\mathit{tot}} f\}$.
+The judgement is monotone in $P$, so $\Phi$ is monotone, and
+$\mathit{Partial}=B\cup\mathrm{lfp}\,\Phi$. The analysis adds \cd|maude_kind| to
+the functions in $\mathit{Partial}$ that need it (those in $\mathrm{lfp}\,\Phi$
+and those without clauses or builtin equations).
+\end{definition}
+
+The fixpoint starts with no function of $U$ partial and adds a function as soon
+as the judgement fails for it, so $U\setminus\mathrm{lfp}\,\Phi$ is the greatest
+set of functions that the judgement shows total together. In particular a
+recursive call counts as defined; this is sound only together with termination
+(A2$'$).
+
+\begin{lemma}[Coverage]\label{lem:cover}
+If the rows of $f$ cover $\mathit{Dom}(f)$ in the sense of (K1), then every
+$v\in\mathit{Dom}(f)$ matches the head of some covering group.
+\end{lemma}
+\begin{proof}[Proof sketch]
+Every non-opaque pattern denotes a subset of the values its head matches: a
+wildcard is a variable that matches anything of its type, a case pattern
+matches its constructor with matching arguments, and an injection read as
+wildcards is equal to the head pattern by the condition on its cases. The
+usefulness algorithm specializes the rows by the constructors of each column's
+type, and only declares a column covered by wildcards when every constructor
+of the type is covered or the rows have a wildcard there. Opaque patterns are
+dropped, which only removes rows. A value of a dependent type belongs to the
+instance whose arguments it has. So a value that no row matches would be a
+witness that the algorithm finds.
+\end{proof}
+
+\begin{lemma}[Totality]\label{lem:total}
+Under (A2$'$)--(A4), every function in $U\setminus\mathrm{lfp}\,\Phi$ is total,
+and its declaration with \cd|->| gives the result sort to no call on
+$\mathit{Dom}(f)$ that is not reduced to a value.
+\end{lemma}
+\begin{proof}[Proof sketch]
+By well-founded induction on the evaluation of \cd|f(|$v$\cd|)|, which
+terminates by (A2$'$). Let $v\in\mathit{Dom}(f)$. By Lemma~\ref{lem:cover}, $v$
+matches the head of a covering group, with a clause $c$ whose premises are safe.
+If an earlier clause applies at $v$, the first one that does gives the result;
+otherwise $c$ applies, since its safe premises hold: an irrefutable pattern
+matches every value, which the expression has by the induction hypothesis for
+the calls in it, and \cd|otherwise| holds because no earlier clause applies. In
+both cases the applying clause's result is defined by (K2): each failure point
+is excluded, each call is of a function in $U\setminus\mathrm{lfp}\,\Phi$
+(induction hypothesis) or of a builtin with \cd|->| (A4), and an operand of an
+order comparison that held is a number. By (A3) the equations reduce
+\cd|f(|$v$\cd|)| to that value.
+\end{proof}
+
+\begin{lemma}[An extra hint is safe]\label{lem:kind-extra}
+Declaring a total function with \cd|~>| changes no reduction, and every call that
+reduces to a value has the sort of the value.
+\end{lemma}
+\begin{proof}[Proof sketch]
+The arrow changes only the sort of the operator's terms, not its equations
+(\cd|Prescan.is_partial_def| is used only to choose the arrow); a reduced call
+is the value itself.
+\end{proof}
+
+\subsection{Implementation}
+
+The analysis (\cd|analyzer/kind.ml|) implements the judgement with the walk of
+each group in \cd|walk| and \cd|premises|, the failure points in \cd|fails|,
+the safe premises in \cd|premise_fails| and \cd|irrefutable|, the head patterns
+in \cd|pattern|, coverage in \cd|covers| and \cd|inputs|, and the fixpoint in
+\cd|analyze|. Beyond the judgement it has the extensions named above: linear
+bounds (\cd|arith.ml|), which make more comparisons hold and more failure
+points defined and let contradictory facts cover a group; memberships of the
+builtin files (\cd|membership.ml|), which make some calls of builtins with
+\cd|~>| defined; the instances of finite-valued variables; and the
+instantiation of a callee's clauses at a call site, which makes a call of a
+function in $\mathit{Partial}$ defined at particular arguments. The plan
+removes them, at the measured cost of three, twenty-four, and twelve extra
+\cd|~>| operators in Wasm~1.0, 2.0, and~3.0, none missing.
+
+The implementation is weaker than the judgement in the following places. Each
+is a missing \cd|maude_kind| (or, for the last two, a missing check),
+reproduced on a small input whose call has no result in the source and is left
+with the result sort by the generated Maude (experiment directory
+\cd|20261211-catalog|, subdirectories \cd|codex2b| and \cd|review2b|):
+\begin{enumerate}
+\item \cd|irrefutable| checks each occurrence of a variable separately, so
+  \cd|(k, k) = (n, m)| counts as safe (\cd|f(1, 2)|); and it looks through an
+  injection, so \cd|bb = aa| with \cd|aa <: bb| counts as safe.
+\item \cd|pattern| reads an injection in a head as the wildcards of the
+  smaller type's cases even when their argument types are smaller
+  (\cd|$f(small) = 1| for \cd|small = BOX zero <: big = BOX bit| leaves
+  \cd|f(BOX(I))|), and as a wildcard when the type has no variant signature
+  (records: \cd|$f(r1) = 0| for \cd|r1 = {F nat, G nat} <: r2 = {F nat}|).
+\item The functions that the translator declares with \cd|~>| for a case with
+  premises are not in the base, so their callers are judged total
+  (\cd|$wrap(n) = $make(n)| with \cd|$make(n) = BOX n| and
+  \cd|box = BOX n -- if n > 0|: \cd|wrap(0)| is not reduced but has a sort).
+\item A call of a \cd|def| parameter counts as defined, so
+  \cd|$h(def $p, n) = $p(n)| is total and \cd|$k(n) = 0 -- if m = $h($g, n)|
+  is declared with \cd|->|.
+\item \cd|fails| does not visit the length of an iteration without a list
+  (\cd|1^($g(n))|).
+\item Option concatenation and record composition are not failure points
+  (\cd|$f(n?, m?) = 1 -- if k? = n? ++ m?| leaves \cd|f(1?, 2?)|).
+\item \cd|inputs| splits only the first dependent parameter into instances and
+  reads a later one by reducing its family at a variable, which picks one
+  instance (\cd|$f(tag, fam(tag), fam(tag))| leaves \cd|f(T1, A, A)|; this
+  input relies on overlapping family instances, whose validity in the formal
+  typing we have not checked).
+\end{enumerate}
+The section's statements are about the judgement; aligning the implementation
+with it is step~3 of the plan. The \cd|nonzero| divisor test also uses the
+lower bounds of \cd|Arith.range| rather than the judgement's literal or power,
+which is part of the same alignment.
+
+A function with \cd|def| parameters cannot carry \cd|maude_kind| (the
+translator rejects the hint there), so the analysis only reports it (in
+Wasm~3.0, \cd|$ivextunop__| and \cd|$ivextbinop__|); its callers are covered by
+the failure point for \cd|def| parameter calls only inside its body, and
+whether its specialized copies can be stuck under \cd|->| is open.

@@ -1,0 +1,79 @@
+% Hint analysis: formal judgements (Spec2Maude analyzer).
+% Build: latexmk -pdf techreport.tex
+\documentclass[acmsmall,nonacm,screen]{acmart}
+
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\settopmatter{printacmref=false,printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\emergencystretch=3em
+
+% ---------------------------------------------------------------- listings
+\definecolor{kwblue}{rgb}{0.05,0.15,0.75}
+\definecolor{cmtgreen}{rgb}{0.1,0.55,0.1}
+\definecolor{emred}{rgb}{0.8,0.05,0.05}
+\lstdefinelanguage{spectec}{
+  morekeywords={syntax,def,relation,rule,var,hint,if,otherwise},
+  morecomment=[l]{;;},
+  sensitive=true}
+\lstdefinelanguage{maude}{
+  morekeywords={mod,fmod,endm,endfm,is,sort,sorts,subsort,subsorts,op,ops,var,vars,
+                eq,ceq,rl,crl,mb,cmb,if,protecting,including,search,rew,red},
+  emph={owise}, emphstyle=\color{emred},
+  morecomment=[l]{---},
+  sensitive=true}
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{kwblue},
+  commentstyle=\color{cmtgreen},
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  upquote=true,
+  literate={~}{{\texttildelow}}1,
+  xleftmargin=1em,
+  aboveskip=4pt,
+  belowskip=4pt}
+\lstdefinestyle{inline}{
+  basicstyle=\ttfamily\small,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  literate={~}{{\texttildelow}}1,
+  upquote=true}
+\lstnewenvironment{spectec}[1][]{\lstset{style=code,language=spectec,#1}}{}
+\lstnewenvironment{maude}[1][]{\lstset{style=code,language=maude,#1}}{}
+% inline code: \cd|code| or \cd!code! (any delimiter that does not occur in the code)
+\newcommand{\cd}{\lstinline[style=inline]}
+
+% ---------------------------------------------------------------- macros
+\newcommand{\SpecTec}{\textsc{SpecTec}}
+\newcommand{\tool}{\textsc{Spec2Maude}}
+\newcommand{\Unsupported}{\textsf{Unsupported}}
+\theoremstyle{acmdefinition}
+\newtheorem{exmp}{Example}[section]
+\newenvironment{ex}{\begin{exmp}}{\hfill$\square$\end{exmp}}
+
+% A section of the translation report (Spec2Maude-techrep) is cited by name.
+\newcommand{\tr}[1]{the translation report (``#1'')}
+
+\begin{document}
+\title{Inferring the Spec2Maude Translation Hints}
+\subtitle{Judgements and soundness lemmas of the hint analysis}
+\author{Minsung Lee}
+\affiliation{\institution{POSTECH}\city{Pohang}\country{South Korea}}
+\maketitle
+\input{analysis}
+\input{coverage}
+\input{pairs}
+\input{shapes}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+\end{document}

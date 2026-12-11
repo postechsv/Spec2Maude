@@ -1,0 +1,239 @@
+\section{Shapes: sorts, stored fields, and heating}
+\label{sec:an-shapes}
+
+The remaining hints choose a representation: a Maude sort for a type
+(\cd|maude_sort|, \cd|maude_subsort|), a map or array for a record field
+(\cd|maude_map|, \cd|maude_array|), and heating and cooling for a rule with
+execution premises (\cd|k_heatcool|). For each, a missing hint keeps a general
+representation or is rejected, and the analysis must make sure that the hints it
+adds are exact.
+
+\subsection{Sorts}
+
+A type with \cd|maude_sort| becomes a sort, and its sequences become typed lists,
+matched by sort. Each case of the type is declared as an operator from the
+case's payload sort to a result sort (\cd|translator/typd.ml|,
+\cd|translate_constructor|). A constructor that belongs to several sorted types
+(\cd|CONST| of \cd|val| and \cd|instr|) is declared once per owner, all with
+one result sort (\cd|translator/hintd.ml|, \cd|constructor_result_sort|): the
+most specific owner, which must lie below all the others in the subsort graph,
+or else the intersection sort of the minimal owners, if the translator added one
+(\cd|add_meets|). The subsort graph consists of the edges
+\cd|maude_subsort "u"| written on a sorted type \cd|t|, the edges to and from the
+intersections, and an edge to \cd|SpectecTerminal| from every sorted type without
+an explicit edge.
+
+\paragraph{Property.}
+Let $\mathit{val}(t)$ be the values of an IL type $t$. For a case with premises,
+a constructor applied to values of the payload type is a value only if the
+premises hold, and the translation checks them where a value is constructed
+(\cd|case_checks|). The sorts are \emph{exact} if for every sorted type $t$ and
+every term $v$ representing a value, $v$ has sort $t$ iff $v\in\mathit{val}(t)$,
+and likewise for the typed lists.
+
+\paragraph{Scope.}
+Only a variant type (possibly through aliases) has its values represented by
+the terms of its own constructors. A sorted alias of a number type or a sorted
+record type has values that are not terms of a sorted constructor, so they get no
+sort: with \cd|syntax n = nat| sorted, \cd|Step/a: n* ~> 1| is translated to a
+rule on \cd|N*:NList|, and \cd|Step(3)| has no step, while the source has \cd|1|
+(\cd|review2d/alias-nat|; records likewise). The judgement therefore admits
+\cd|maude_sort| only on variant types.
+
+\begin{definition}[Same-case inclusion]
+For variant types, $\vdash t\le u$ holds when every case of $t$ is a case of $u$
+with the same constructor, the same payload type, and the same premises, the
+premises compared after renaming the payload's binders by position.
+\end{definition}
+
+\begin{lemma}[Inclusion]\label{lem:incl}
+If $\vdash t\le u$, then $\mathit{val}(t)\subseteq\mathit{val}(u)$, and each
+shared constructor denotes the same values in both.
+\end{lemma}
+\begin{proof}[Proof sketch]
+A value of $t$ is a case with a payload value and its premises holding; the same
+case of $u$ has the same payload type and the same premises.
+\end{proof}
+
+Same-case inclusion is stricter than value inclusion and than the formal
+subtyping \cd|Sub_typ/variant| of \cd|6-typing.spectec|, which admits a larger
+payload type in $u$. The translation needs the stricter relation, because a
+constructor has one result sort for all its owners: for
+\cd!val = W small!, \cd!any = W big | Z! with \cd|small <: big|, the edge
+\cd|val < any| (a formal subtype) declares \cd|W : small -> val| and
+\cd|W : big -> val|, so \cd|W(C)|, an \cd|any| value, has sort \cd|val|
+(\cd|review2d/payload-an3|: \cd|Step(W(C))| reaches the rule on \cd|val*|, $\{1,2\}$
+against the source's $\{2\}$).
+
+\begin{lemma}[Sorts]\label{lem:sorts}
+Suppose every sorted type is a variant, every explicit edge $(t,u)$ satisfies
+$\vdash t\le u$, every constructor with several minimal owners has the same
+payload type and premises in each (so that its intersection sort is justified),
+and the translator accepts the hints. Then the sorts are exact.
+\end{lemma}
+\begin{proof}[Proof sketch]
+By induction on terms. A term $C(w)$ has sort $t$ iff $w$ has the payload sort of
+one of $C$'s declarations and $C$'s result sort $s$ lies below $t$. If $C(w)$ is a
+value of $t$, then $t$ owns $C$, $s$ is the most specific owner (below $t$) or
+the intersection of the minimal owners (below every owner), and $w$ has $t$'s
+payload sort by induction. Conversely, if $s$ lies below $t$, then $s$ is an owner
+of $C$ or an intersection of owners, and every edge on the path from $s$ to $t$
+is a same-case inclusion (explicit edges by hypothesis, intersection edges by
+the hypothesis on shared constructors); so all declarations of $C$ have the same
+payload type, and $C(w)\in\mathit{val}(s)\subseteq\mathit{val}(t)$ by
+Lemma~\ref{lem:incl}. A typed list has sort $t$\cd|List| iff its elements have
+sort $t$. The roots to \cd|SpectecTerminal| are not types.
+\end{proof}
+
+A missing edge keeps the shared constructors at the intersection of their
+owners, or is rejected; a missing \cd|maude_sort| keeps the type's values in
+\cd|SpectecTerminal| (with run-time type checks), and is rejected where heating
+needs typed lists. An edge that is not an inclusion is unsafe:
+
+\begin{ex}
+For \cd!instr = A | B!, \cd!val = A | X! and \cd!any = A | B | X! with
+\cd|maude_subsort "instr"| on \cd|val| (\cd|X| is not an \cd|instr|), the rule
+\cd|Step/instrs: instr* ~> 1| is translated to \cd|rl Step(INSTR*) => 1|, and
+\cd|X| has sort \cd|val|, below \cd|instr|; so \cd|Step(X)| reaches \cd|1| as
+well as the source's \cd|2| (\cd|subsort-wrong-list|; without the edge, only
+\cd|2|). A single variable of a sorted type keeps a type check
+(\cd|typecheck(INSTR, instr)|) and is not affected (\cd|subsort-wrong-pat|).
+\end{ex}
+
+\paragraph{Implementation.}
+\cd|analyzer/sorts.ml| gives \cd|maude_sort| to the element types of the sequences
+of execution relations, and \cd|maude_subsort "u"| to a sorted type $t$ for each
+least sorted $u$ with \cd|Il.Eval.sub_typ t u|. (It also means to keep the types
+already marked, but it analyzes the source with the hints it decides removed, so
+that list is empty.) It is weaker than the judgement in three places, and the
+translator in one:
+\begin{itemize}
+\item it gives \cd|maude_sort| to aliases of number types and to records
+  (\cd|review2d/alias-nat|: the source's step is lost);
+\item \cd|sub_typ| admits a larger payload type (\cd|review2d/payload-an3|,
+  above);
+\item \cd|sub_typ| compares premises syntactically without renaming the payload's
+  binders: for \cd|val = C nat_1 nat_2 -- if nat_1 < nat_2| and
+  \cd!any = C nat_2 nat_1 -- if nat_1 < nat_2 | Z! it relates \cd|val| to \cd|any|,
+  and \cd|C(2, 1)|, an \cd|any| value that is not a \cd|val|, reaches the rule on
+  \cd|val*| (\cd|review2d/binder|, $\{1,2\}$ against $\{2\}$). The formal
+  \cd|Sub_typ/variant| shares the premises syntactically in the same way, which
+  we record as a question about the formal definition;
+\item the translator gives a constructor the intersection sort of its owners
+  when the intersection exists for their typed lists, without checking that the
+  owners give the constructor the same payload type and premises: for
+  \cd|val = C nat -- if nat < 5| and \cd!any = C nat | Z! without an edge,
+  \cd|C : Nat -> any&val|, and \cd|C(7) :: val| holds (\cd|sort-premise|;
+  we have not reached such a term from a well-typed initial state, since the
+  frontend admits no coercion from \cd|any| to \cd|val| there).
+\end{itemize}
+For equivalent types the analysis adds edges both ways, and the translator
+rejects the cycle. The translator checks the graph (acyclic, both ends sorted)
+and the owners of constructors, but not that an edge is an inclusion, so an edge
+written by hand is trusted.
+
+\subsection{Stored fields}
+
+A sequence field of a record type with \cd|maude_map| is stored as
+\cd|sized-map(n, M)| with an entry for every index below $n$; with
+\cd|maude_array|, as \cd|sized-array(n, A)| in the prelude \cd|ARRAY| with
+default \cd|0|, which keeps only the cells that are not \cd|0|
+(\cd|translator/backend/spectec-semantics.maude|, modules \cd|SPECTEC-MAP| and
+\cd|SPECTEC-ARRAY|). The translation replaces the uses of the field by
+operations on the representation (\cd|map-read|, \cd|array-read|, \ldots).
+
+\paragraph{Property.}
+A stored field is \emph{exact} if (i) every representation is canonical (two
+representations are equal terms iff they represent the same sequence), (ii)
+each operation applied to the representation of a sequence gives the
+representation of the source result, or no value where the source has none,
+and (iii) the type check of the representation holds iff every element has the
+element type.
+
+\begin{definition}[Supported uses]
+A use of a stored field is \emph{supported} by a kind if it is one of: for both
+kinds, \cd!|e.F|!, \cd|e.F[i]|, storing a whole value into the field, a slice
+update \cd|e[.F[i : n] = s]| whose replacement has length $n$, and copying into a
+field of the same kind; for arrays, a slice read \cd|e.F[i : n]| and growing by
+\cd|0^n|; for maps, path updates and extensions, appending, a record pattern
+matched as a list, and a definition all of whose clauses return \cd|e.F| (which
+then gets \cd|maude_map| itself). $\vdash_{\mathit{map}} F$ holds when every use
+of $F$ is supported by maps; $\vdash_{\mathit{arr}} F$ when every use is
+supported by arrays and the element type is a number type whose premises hold at
+\cd|0|.
+\end{definition}
+
+The length condition comes from the formal rule \cd|Step_exp/UPD-SLICE-inb|,
+which requires only $i+n\le|e.F|$ and replaces the slice by a sequence of any
+length; the backend's \cd|array-write| and \cd|map-write-range| consume the
+replacement and the count together.
+
+\begin{lemma}[Stored fields]\label{lem:stored}
+If $\vdash_{\mathit{map}} F$ (resp.\ $\vdash_{\mathit{arr}} F$) and the
+translator translates each use as the backend equations say, the field is exact.
+\end{lemma}
+\begin{proof}[Proof sketch]
+(i) A map is a set of entries modulo associativity and commutativity, with one
+entry per index below $n$; an array omits exactly the cells equal to \cd|0|,
+since the prelude's \cd|insert| of the default removes the entry, so both are
+canonical. (ii) By the equations, each supported operation computes its source
+counterpart: reading cell $i<n$ gives the entry (for an array, \cd|0| when
+absent, which is the stored value), writes of a slice of its own length and
+appends move or add entries, and a read or write at an index $\ge n$ has no
+equation, as the source has no result there (\cd|Step_exp/ACC-IDX-oob|). (iii)
+The type check visits every entry; for an array it also checks \cd|0|, which is
+exact because the cells that are absent hold \cd|0| and the element type admits
+\cd|0|.
+\end{proof}
+
+A missing hint keeps the list. An extra hint on an unsupported use is rejected:
+the translator has no translation for it (\cd|stored-map-slice|), and a
+definition with a record pattern on a stored field outside \cd|m = {F x*}| is not
+translated (with a warning), and every call of it is then rejected
+(\cd|stored-head-pattern|).
+
+\paragraph{Implementation.}
+\cd|analyzer/stored.ml| collects the uses of the candidate fields (those of
+records reachable from the execution relations) and keeps a hint only when every
+use is supported (\cd|supported|); it chooses an array only when the source fills
+the field with zeros or reads a slice. Reads (also at the size), writes of
+\cd|0|, appends, slice updates of the same length, record equality and the type
+check agree with the list translation on our inputs. Two uses that the analysis
+supports are translated differently:
+\begin{itemize}
+\item a slice update with a replacement of another length: the analysis supports
+  every slice update (\cd|Path_slice_update|), and
+  \cd|ar[.F[1 : 1] = 4 5]| on \cd|7 0 9| is not reduced with either kind, while
+  the list translation gives \cd|7 4 5 9| (\cd|stored-slice-len|);
+\item a record pattern matched as a list, in a record with another field: the
+  translator binds the other field to a variable of the wrong sort
+  (\cd|translator/prem.ml|, \cd|bind_pattern|), Maude rejects the statement, and
+  the clause is lost (\cd|review2d/st2|: \cd|$f| gives \cd|4|, the source \cd|3|).
+\end{itemize}
+
+\subsection{Heating and cooling}
+
+\cd|k_heatcool| selects a different translation of a rule with execution
+premises: by heating (a rule) and cooling (equations), instead of a
+conditional rule whose rewrite conditions are the premises
+(\cd|translator/heatcool.ml|). The analysis adds it, as a \emph{choice}, to every
+such rule without an \cd|otherwise| or iterated premise, and names a sequence
+context when the relation has exactly one candidate rule and exactly one run of at
+least two consecutive variables of the conclusion's input sequence holds the
+premise's input (\cd|analyzer/rewrites.ml|, \cd|heatcool|).
+
+That the two translations have the same possible results is a property of the
+translator, not of the analysis: it is the translation report's contract for
+\cd|k_heatcool| (\tr{Rules with Execution Premises}), which states the
+preservation of premise order, binding, possible results, and the source step
+boundary. We take it as an assumption here; the evidence for it is the equality
+of the results on our test inputs (\cd|heatcool-absent| against
+\cd|focus-present|) and on the test suites, not a proof. The analysis needs two
+facts about it, both of which held on the inputs we tried: a missing hint is the
+direct translation, which is the source meaning; and an extra hint on a shape the
+translator does not support is rejected with a diagnostic (an \cd|otherwise| or
+iterated premise, no execution premise, a group that does not exist, a relation
+that is not an execution relation). The analysis also adds the hint to a rule
+whose condition calls a function translated by rules, which the translator then
+rejects; this is safe but is a missing exclusion. The focus conditions that a
+sequence context needs are the subject of Section~\ref{sec:an-focus}.
