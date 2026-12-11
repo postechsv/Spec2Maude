@@ -30,20 +30,29 @@ hint 하나가 틀리는 방법은 두 가지입니다.
 
 | 변형 (번역이 하는 일) | 필요한 성질 | hint | 충분조건 (테크랩 판정) | 테크랩 | 누락 | 여분 | 분석기 지금 |
 |---|---|---|---|---|---|---|---|
-| 함수를 `->` op으로 선언 | 선언된 IL 타입의 모든 입력에 결과 | `maude_kind` (없을 때 `->`) | (K1) 실패하지 않는 clause head가 입력 전체를 덮음(Maranget), (K2) 결과식에 실패 지점 없음, 부르는 함수가 total(최소 고정점). 실패하지 않는 binding은 변수 한 번씩·injection 없음. option `++`, def 파라미터 호출, `e^n` 길이식, 번역기가 자동 `~>`로 만든 함수 호출도 실패 지점 | `coverage.tex` | **위험**: 가짜 값 | 같음 | 구멍 7개 (3절 1d) |
-| clause의 "앞 clause 아님" 조건 생략 | 한 입력에서 선택되는 clause가 많아야 하나 | `maude_disjoint` | 이름을 겹치지 않게 바꾼 뒤 겹치는 모든 쌍에서 조건이 모순(C1 비교, C2 패턴 충돌, C3 호출 펼침). rule로 번역되는 호출이 조건에 없을 것 | `pairs.tex` | 같음 | **위험**: confluent하지 않은 등식 | 이름 충돌 (3절 1e) |
-| relation을 계산 등식 `R(in) = out`으로 | 입력마다 출력 하나 (함수성) | `maude_compute` | (F1) rule 쌍의 입력 충돌, (F2) rule마다 바인딩이 결정적(모호한 패턴 없음, free index 없음, membership 없음) | `analysis.tex` | 아래 check 참고 | **위험**: 결과를 잃음 → 못 보이면 `ASSUMED` | F2를 거의 안 봄 (3절 1b, 1c) |
-| relation을 검사 등식 `R(args) = true`로 | 쓰이는 곳마다 모든 인자가 묶임 | `maude_check` | 모든 사용에서 인자가 묶임 + 검사 등식이 종료 | `analysis.tex` | 거부 | 거부 | 종료성은 안 봄 (3절 1c) |
-| 출력만 검사하는 재귀 rule을 별도 검사 op로 | `R-sub(in, o)` ⟺ `R: in : o`, 출력 미바인딩 사용은 `c(in)`로 충분 | `maude_subsume` | (S0) head 입력은 서로 다른 변수, S의 인자는 입력으로만 정해짐, 부전제는 `o'`와 무관, (S1) 함수성, (S2) 이행성(T1/T2, 타입을 지키는 매칭), (S3) 계산 출력에서 반사성과 부전제, (S4) 출력 미바인딩 사용은 내부 premise뿐 | `pairs.tex` | 거부 | **위험**: 결과를 잃음 | S2만 봄 (3절 1, 1e) |
+| 함수를 `->` op으로 선언 | 선언된 IL 타입의 모든 입력에 결과 | `maude_kind` (없을 때 `->`) | (K1) 실패하지 않는 clause head가 입력 전체를 덮음(Maranget), (K2) 결과식에 실패 지점 없음, 부르는 함수가 total(최소 고정점). 실패하지 않는 binding은 변수 한 번씩·injection 없음. option `++`, def 파라미터 호출, `e^n` 길이식, 번역기가 자동 `~>`로 만든 함수 호출도 실패 지점 | `coverage.tex` | **위험**: 가짜 값 | 같음 | 4단계에서 고치고 핵심만 남김 (산술·membership·호출 특수화 제거) |
+| clause의 "앞 clause 아님" 조건 생략 | 한 입력에서 선택되는 clause가 많아야 하나 | `maude_disjoint` | 이름을 겹치지 않게 바꾼 뒤 겹치는 모든 쌍에서 조건이 모순(C1 비교, C2 패턴 충돌, C3 호출 펼침). rule로 번역되는 호출이 조건에 없을 것 | `pairs.tex` | 같음 | **위험**: confluent하지 않은 등식 | 3단계에서 고침 |
+| relation을 계산 등식 `R(in) = out`으로 | 입력마다 출력 하나 (함수성) | `maude_compute` | (F1) rule 쌍의 입력 충돌, (F2) rule마다 바인딩이 결정적(모호한 패턴 없음, free index 없음, membership 없음) | `analysis.tex` | 아래 check 참고 | **위험**: 결과를 잃음 → 못 보이면 `ASSUMED` | 5단계에서 고침 |
+| relation을 검사 등식 `R(args) = true`로 | 쓰이는 곳마다 모든 인자가 묶임 | `maude_check` | 모든 사용에서 인자가 묶임 + 검사 등식이 종료 | `analysis.tex` | 거부 | 거부 | 종료성은 가정(A2); 자기 결론을 그대로 premise로 쓰는 rule만 잡음 |
+| 출력만 검사하는 재귀 rule을 별도 검사 op로 | `R-sub(in, o)` ⟺ `R: in : o`, 출력 미바인딩 사용은 `c(in)`로 충분 | `maude_subsume` | (S0) head 입력은 서로 다른 변수, S의 인자는 입력으로만 정해짐, 부전제는 `o'`와 무관, (S1) 함수성, (S2) 이행성(T1/T2, 타입을 지키는 매칭), (S3) 계산 출력에서 반사성과 부전제, (S4) 출력 미바인딩 사용은 내부 premise뿐 | `pairs.tex` | 거부 | **위험**: 결과를 잃음 | 3단계에서 고침 (S1은 5단계에서 F2를 고쳐 해결) |
 | 함수를 rewrite rule로 | 결과가 실행 premise(또는 그런 함수 호출)로 정해짐 | `maude_rule` | 실행 premise나 rule 함수 호출이 호출 관계로 전파(최소 고정점) | `analysis.tex` | 거부 | 같음 (부르는 등식은 거부) | 구멍 없음 |
 | heating/cooling 번역 | 직접 번역과 같은 의미 | `k_heatcool` | 분석기는 선택만 함. 두 번역이 같다는 것은 번역기 계약(가정) | `shapes.tex` | 같음 (직접 번역) | 거부 | rule 호출 조건이 있는 rule도 골라 거부됨(안전) |
-| focus 검색 조건 | focus 길이를 정하는 premise가 focus rule 조건에 있음 | `identifyFocus` | 열린 길이 변수(sequence 타입 변수 포함)에 의존하는 premise와 그 binder 전부 | `analysis.tex` | **위험**: 가짜 stuck 상태 | 같음 | 고르는 premise가 너무 적음 (3절 1c) |
-| 타입을 sort로 | sort를 가진 항 = 그 타입의 값 | `maude_sort`/`subsort` | sort는 variant 타입만, subsort 간선은 같은 case 포함(같은 payload·premise, binder는 위치로 맞춤), 공유 생성자는 owner마다 payload·premise가 같음 | `shapes.tex` | 거부 또는 같음 | sort: 같음 / **subsort: 위험** (틀린 간선) | 숫자 alias에 sort, 넓은 payload, binder 비교 (3절 1f) |
-| 필드를 map/array로 | 표현이 정준적이고 모든 사용을 정확히 계산 | `maude_map`/`array` | 사용이 모두 지원 목록(slice update는 같은 길이만), array는 원소 타입이 0을 허용 | `shapes.tex` | 같음 (list) | 거부 | slice update 길이를 안 봄 (3절 1f) |
+| focus 검색 조건 | focus 길이를 정하는 premise가 focus rule 조건에 있음 | `identifyFocus` | 열린 길이 변수(sequence 타입 변수 포함)에 의존하는 premise와 그 binder 전부 | `analysis.tex` | **위험**: 가짜 stuck 상태 | 같음 | 5단계에서 고침 |
+| 타입을 sort로 | sort를 가진 항 = 그 타입의 값 | `maude_sort`/`subsort` | sort는 variant 타입만, subsort 간선은 같은 case 포함(같은 payload·premise, binder는 위치로 맞춤), 공유 생성자는 owner마다 payload·premise가 같음 | `shapes.tex` | 거부 또는 같음 | sort: 같음 / **subsort: 위험** (틀린 간선) | 6단계에서 고침 (번역기 쪽 2개는 남음) |
+| 필드를 map/array로 | 표현이 정준적이고 모든 사용을 정확히 계산 | `maude_map`/`array` | 사용이 모두 지원 목록(slice update는 같은 길이만), array는 원소 타입이 0을 허용 | `shapes.tex` | 같음 (list) | 거부 | 6단계: 길이를 못 보이면 ASSUMED (Wasm BYTES가 여기 해당) |
 | premise 생략 / 이행 규칙 제한 | 외부 가정 | `maude_assume`/`trans` | 고정 목록 | - | 거부 또는 다른 번역 | 가정이 틀리면 위험 → 항상 `ASSUMED` | - |
 | 본문 없는 함수 | 손 구현 | `builtin` | 사용자 몫 | - | - | - | - |
 
 힌트와 무관한 번역기 문제(2단계에서 발견, 3절 1b–1f):
+
+Wasm 스펙 확인(2026-12-11, `spectec/wasm-{1.0,2.0,3.0}`를 grep하고 생성된 `output.maude`를 확인):
+
+- 실제 Wasm 입력에서 결과가 달라지는 것은 없습니다.
+- 모양만 있는 것은 두 개입니다.
+  - `otherwise` 앞에 `$signed_` 조건(2.0/3.0의 `iabs_` 등 4개): iN 값에서는 늘 정의됩니다.
+  - `$default_(t) =/= eps`(3.0 `Defaultable`): `$default_(BOT)`이 정의되지 않습니다. BOT은 모듈에 쓸 수 없습니다.
+- 나머지 여섯은 모양이 없습니다.
+
 
 - `otherwise` 앞 조건에 값이 없을 때 formal과 다름.
 - `=/=`가 값 없는 항에도 참.
