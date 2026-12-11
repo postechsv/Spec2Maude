@@ -2,12 +2,6 @@ open Util.Source
 open Il.Ast
 open Maude_il
 
-let target_names params args =
-  if args = [] then
-    Il.Free.(bound_params params).varid |> Il.Free.Set.elements
-  else
-    Frontend.Det.(det_list det_arg args).varid |> Il.Free.Set.elements
-
 let payload_names (typ : typ) =
   match typ.it with
   | TupT fields ->
@@ -27,12 +21,7 @@ let translate_target index id params args =
             "type instance argument is not a structural pattern" exp
         in
         let guards =
-          List.map
-            (function
-              | EqCondition condition -> condition
-              | RewriteCond _ ->
-                  raise (Unsupported "type instance pattern requires rewriting"))
-            guards
+          Prem.eq_conditions "type instance pattern requires rewriting" guards
         in
         term :: terms, conditions @ guards, bound
     | TypA _ | DefA _ | GramA _ ->
@@ -40,7 +29,7 @@ let translate_target index id params args =
   in
   if args = [] then
     App (Prescan.typ_name index id, Param.translate_terms index params), [],
-    target_names params args
+    Il.Free.(bound_params params).varid |> Il.Free.Set.elements
   else
     let terms, guards, bound =
       List.mapi (fun i arg -> i, arg) args
@@ -314,11 +303,6 @@ module Lists = struct
   let op ?(arrow = Total) ?(attrs = []) name domain codomain =
     OpDecl {name; domain; codomain; arrow; attrs}
 
-  let app name args = App (name, args)
-  let eq left right = Eq (left, right, [])
-  let var name sort = generated_variable name sort
-  let term variable = Var variable
-
   (* A typed list is a subsort of the prelude LIST of SpectecTerminal
      (backend/spectec-sorts.maude), as narrower lists are in PLC's
      PLC-EXP-LIST. Only nil and __ are overloaded, so the prelude
@@ -356,21 +340,21 @@ module Lists = struct
 
   let repeat sort =
     let sequence = Hintd.typed_sequence_representation sort in
-    let count = var "REPEAT-COUNT" "Nat" in
-    let element = var "REPEAT-ELEMENT" sort in
-    let call count = app sequence.repeat [count; term element] in
+    let count = Var (generated_variable "REPEAT-COUNT" "Nat") in
+    let element = Var (generated_variable "REPEAT-ELEMENT" sort) in
+    let call count = App (sequence.repeat, [count; element]) in
     [ op sequence.repeat ["Nat"; sort] sequence.sort
-    ; eq (call (Const "0")) (Const sequence.empty)
-    ; eq (call (app "s" [term count]))
-        (app sequence.concat [term element; call (term count)])
+    ; Eq (call (Const "0"), Const sequence.empty, [])
+    ; Eq (call (App ("s", [count])),
+          App (sequence.concat, [element; call count]), [])
     ]
 
   let lift sort =
     let sequence = Hintd.typed_sequence_representation sort in
-    let element = var "LIFT-ELEMENT" sort in
+    let element = Var (generated_variable "LIFT-ELEMENT" sort) in
     [ op ~arrow:Partial sequence.lift ["SpectecTerminals"] sequence.sort
-    ; eq (app sequence.lift [Const "nil"]) (Const sequence.empty)
-    ; eq (app sequence.lift [app "_?" [term element]]) (term element)
+    ; Eq (App (sequence.lift, [Const "nil"]), Const sequence.empty, [])
+    ; Eq (App (sequence.lift, [App ("_?", [element])]), element, [])
     ]
 
   (* hint(maude_proper "v") on a typed list element e (K's KProper and

@@ -302,15 +302,13 @@ let projector_local_bound captures iter =
         | Prescan.TypeCapture _ -> bound)
       Il.Free.Set.empty captures
   in
-  let bound =
-    match iter with
-    | ListN (count, _) ->
-        Il.Free.Set.union bound Il.Free.(free_exp count).varid
-    | Opt | List | List1 -> bound
-  in
   match iter with
-  | ListN (_, Some id) -> Il.Free.Set.add id.it bound
-  | Opt | List | List1 | ListN (_, None) -> bound
+  | Opt | List | List1 -> bound
+  | ListN (count, index) ->
+      let bound = Il.Free.Set.union bound Il.Free.(free_exp count).varid in
+      match index with
+      | Some id -> Il.Free.Set.add id.it bound
+      | None -> bound
 
 let projector_supported index translate_pattern can_bind_body bound body iterexp =
   let _, generators = iterexp in
@@ -418,15 +416,10 @@ let translate_pattern index translate_source_pattern translate_exp
               if not (captures_ready ()) then
                 raise (Unsupported "IterE pattern has an unbound capture");
               let captures = capture_terms index body in
-              let controls =
-                match iter with
-                | Opt | List | List1 -> []
-                | ListN (_, None) -> [count]
-                | ListN (_, Some _) -> [count; Const "0"]
-              in
               let projected =
                 let helper = request_helper index body ProjectorHelper in
-                app helper.projector_name (captures @ controls @ [subject])
+                app helper.projector_name
+                  (captures @ controls (fun _ -> count) iter @ [subject])
               in
               (* The projector checks each body; matching its columns retains
                * the generator constraints without rebuilding the subject. *)
@@ -478,8 +471,5 @@ let premise_output_call index translate_exp iteration position =
 let translate_premise index translate_exp premise =
   match Prescan.premise_iteration index premise with
   | Some iteration ->
-      let call =
-        premise_helper_call index translate_exp iteration
-      in
-      [EqCondition (BoolCond call)]
+      [EqCondition (BoolCond (premise_helper_call index translate_exp iteration))]
   | None -> raise (Unsupported "IterPr is missing from the prescan index")

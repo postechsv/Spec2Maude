@@ -36,13 +36,9 @@ let head_bound args =
   Frontend.Det.(det_list det_arg args).varid
 
 (* DecD equations cannot contain Maude rewrite conditions. *)
-let eq_condition = function
-  | EqCondition condition ->
-      condition
-
-  | RewriteCond _ ->
-      raise (Unsupported
-        "DecD with a rewrite premise requires source-directed rule lowering")
+let eq_conditions =
+  Prem.eq_conditions
+    "DecD with a rewrite premise requires source-directed rule lowering"
 
 type clause_head =
   { term : term
@@ -62,7 +58,7 @@ let translate_head index id args =
             "definition head is not a structural pattern" exp
         in
         Term.to_parameter_sort index sort exp term :: terms,
-        conditions @ List.map eq_condition guards, bound
+        conditions @ eq_conditions guards, bound
     | TypA _ | DefA _ | GramA _ ->
         Term.translate_arg index arg :: terms, conditions, bound
   in
@@ -209,19 +205,16 @@ let complement at head (earlier_head, _, earlier_conditions, _) =
   if not (List.for_all known
             (List.fold_left eq_condition_variables [] earlier_conditions)) then
     unsupported "an earlier clause's conditions use variables outside its head";
-  let substitute term =
-    let rec go = function
-      | Var variable as term ->
-          begin match
-            List.find_opt (fun (v, _) -> same_variable v variable) substitution
-          with
-          | Some (_, replacement) -> replacement
-          | None -> term
-          end
-      | Const _ as term -> term
-      | App (name, args) -> App (name, List.map go args)
-    in
-    go term
+  let rec substitute = function
+    | Var variable as term ->
+        begin match
+          List.find_opt (fun (v, _) -> same_variable v variable) substitution
+        with
+        | Some (_, replacement) -> replacement
+        | None -> term
+        end
+    | Const _ as term -> term
+    | App (name, args) -> App (name, List.map substitute args)
   in
   let negated =
     List.map
@@ -258,7 +251,7 @@ let equation_clause prepared =
 
       let conditions =
         head.conditions
-        @ List.map eq_condition premises.conditions
+        @ eq_conditions premises.conditions
         @ Param.translate_eq_conditions
             ~proven:(proven_variables prepared premises) index quants
         |> schedule_equation_conditions head.term
@@ -363,7 +356,7 @@ let translate_choice_clause id
       in
       let conditions =
         head.conditions
-        @ List.map eq_condition premises.conditions
+        @ eq_conditions premises.conditions
         @ Param.translate_eq_conditions index
             ~proven:(proven_variables prepared premises)
             (choice_public_quants choice.element quants)
@@ -400,11 +393,10 @@ let translate_rule_clause prepared complements =
       let conditions =
         List.map (fun condition -> EqCondition condition) head.conditions
         @ premises.conditions
-        @ List.map
-            (fun condition -> EqCondition condition)
+        @ List.map (fun condition -> EqCondition condition)
             (Param.translate_eq_conditions
-               ~proven:(proven_variables prepared premises) index quants)
-        @ List.map (fun condition -> EqCondition condition) complements
+               ~proven:(proven_variables prepared premises) index quants
+             @ complements)
       in
       let right = translate_result prepared rhs in
       [rule head.term right conditions]

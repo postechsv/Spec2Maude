@@ -147,7 +147,9 @@ let annotated_sorts_of hints =
   |> List.filter_map (fun (source, values) ->
        let markers = hint_values "maude_sort" values in
        require_flags "maude_sort" markers;
-       if markers = [] then None else Some source)
+       match markers with
+       | hint :: _ -> Some (source, hint.hintid.at)
+       | [] -> None)
 
 let explicit_edges hints annotated =
   hints
@@ -594,7 +596,7 @@ let add_meets definitions owners annotated edges lists =
 
 (* Shared list constructors need a least sort: two incomparable lists need
  * their intersection list (add_meets). *)
-let validate_list_families hints lists edges =
+let validate_list_families origins lists edges =
   let below source target = is_subsort edges [] source target in
   let meet a b =
     List.exists (fun m -> below m a && below m b
@@ -605,8 +607,7 @@ let validate_list_families hints lists edges =
       List.iter
         (fun target ->
           if not (below source target || below target source || meet source target) then
-            let hint = List.hd (hint_values "maude_sort" (List.assoc source hints)) in
-            Util.Error.error hint.hintid.at "translation"
+            Util.Error.error (sort_origin origins source) "translation"
               ("Unsupported: independent or branching typed lists " ^ source
                ^ " and " ^ target ^ "; shared list constructors require a greatest common subsort"))
         lists)
@@ -658,25 +659,15 @@ let scan_sorts script =
   let source = scan_source script in
   let definitions = source.definitions in
   let hints = source.type_hints in
-  let annotated = annotated_sorts_of hints in
-  let origins =
-    annotated
-    |> List.filter_map (fun sort ->
-         match List.assoc_opt sort hints with
-         | None -> None
-         | Some values ->
-             begin match hint_values "maude_sort" values with
-             | hint :: _ -> Some (sort, hint.hintid.at)
-             | [] -> None
-             end)
-  in
+  let origins = annotated_sorts_of hints in
+  let annotated = List.map fst origins in
   let edges = subsort_edges_of hints annotated in
   validate_edges origins edges;
   let annotated = order_sorts origins edges annotated in
   let lists = typed_list_sorts_of source.list_uses annotated edges in
   let owners = constructor_owners_of definitions annotated in
   let annotated, edges, lists = add_meets definitions owners annotated edges lists in
-  validate_list_families hints lists edges;
+  validate_list_families origins lists edges;
   let proper = proper_of hints annotated edges in
   let type_env = Il.Env.env_of_script script in
   { type_env
@@ -878,13 +869,20 @@ let rec typed_list_owner metadata typ =
       let reduced = reduce_typ metadata.type_env typ in
       if Il.Eq.eq_typ typ reduced then None else typed_list_owner metadata reduced
 
-let typed_sequence_representation owner =
-  let title = String.capitalize_ascii owner in
-  { sort = title ^ "List"
+let untyped_sequence_representation =
+  { sort = "SpectecTerminals"
   ; empty = "nil"
   ; concat = "_ _"
   ; occurs = "occurs"
   ; size = "size"
+  ; repeat = "repeatSeq"
+  ; lift = "lift"
+  ; typed = false
+  }
+
+let typed_sequence_representation owner =
+  { untyped_sequence_representation with
+    sort = list_sort owner
   ; repeat = owner ^ "Repeat"
   ; lift = owner ^ "Lift"
   ; typed = true
@@ -893,16 +891,7 @@ let typed_sequence_representation owner =
 let sequence_representation metadata typ =
   match typed_list_owner metadata typ with
   | Some owner -> typed_sequence_representation owner
-  | None ->
-      { sort = "SpectecTerminals"
-      ; empty = "nil"
-      ; concat = "_ _"
-      ; occurs = "occurs"
-      ; size = "size"
-      ; repeat = "repeatSeq"
-      ; lift = "lift"
-      ; typed = false
-      }
+  | None -> untyped_sequence_representation
 
 let representation_inclusion metadata source target =
   match typed_list_owner metadata source, typed_list_owner metadata target with
@@ -1035,7 +1024,7 @@ let relation_inputs execution_input_count relation mixop head at =
   | None -> unsupported head.at "rule head does not match its relation"
   | Some exps ->
       match Mixop.split input_count exps with
-      | Some (inputs, _) -> inputs
+      | Some split -> split
       | None -> unsupported at "execution input arity exceeds its rule head"
 
 let quant_type quants name at =
@@ -1153,8 +1142,11 @@ let sequence_parts exp =
   in
   collect exp []
 
-let focus_hint values =
-  values |> List.filter (fun hint -> hint.hintid.it = "identifyFocus")
+let rule_hint_values (metadata : t) relation_id rule_id =
+  metadata.context_hints
+  |> List.concat_map (fun (relation, rule, values, _) ->
+       if relation.it = relation_id.it && rule.it = rule_id.it then values
+       else [])
 
 (* Whether region [inner] lies within region [outer]. *)
 let within (outer : Util.Source.region) (inner : Util.Source.region) =
@@ -1181,14 +1173,7 @@ let selected_premises (metadata : t) execution_input_count
       ("hint(identifyFocus) on " ^ relation.id.it ^ "/" ^ rule_id.it ^ ": "
        ^ reason)
   in
-  let hints =
-    metadata.context_hints
-    |> List.filter_map (fun (relation_id, hinted, values, _) ->
-         if relation_id.it = relation.id.it && hinted.it = rule_id.it
-         then Some (focus_hint values) else None)
-    |> List.concat
-  in
-  match hints with
+  match hint_values "identifyFocus" (rule_hint_values metadata relation.id rule_id) with
   | [] -> []
   | _ :: _ :: _ -> fail rule.at "rule has more than one identifyFocus hint"
   | [hint] ->
@@ -1261,7 +1246,7 @@ let focus_patterns (metadata : t) execution_input_count contexts
          let RuleD (_, _, mixop, head, premises) = rule.it in
          let execution = execution_premises execution_input_count premises in
          let inputs () =
-           relation_inputs execution_input_count relation mixop head rule.at
+           fst (relation_inputs execution_input_count relation mixop head rule.at)
          in
          let subject () =
            if relation.id.it = context.source.id.it then
@@ -1299,19 +1284,10 @@ let focus_patterns (metadata : t) execution_input_count contexts
 (* hint(multiple_rule) on a rule with hint(k_heatcool "v_1 ... v_k"): its
    heating rule is split into instances whose substitutions partition the
    sequence variables of its heating pattern. *)
-let multiple_hint values =
-  values |> List.filter (fun hint -> hint.hintid.it = "multiple_rule")
-
-let rule_hint_values (metadata : t) relation_id rule_id =
-  metadata.context_hints
-  |> List.concat_map (fun (relation, rule, values, _) ->
-       if relation.it = relation_id.it && rule.it = rule_id.it then values
-       else [])
-
 let check_multiple (metadata : t) =
   metadata.context_hints
   |> List.iter (fun (relation_id, rule_id, values, (hintdef : hintdef)) ->
-       multiple_hint values |> List.iter (fun hint ->
+       hint_values "multiple_rule" values |> List.iter (fun hint ->
          let fail reason =
            Util.Error.error hintdef.at "translation"
              ("Unsupported: multiple_rule on " ^ relation_id.it ^ "/"
@@ -1328,16 +1304,6 @@ let check_multiple (metadata : t) =
          if groups = [] then
            fail "requires hint(k_heatcool \"v_1 ... v_k\") on the rule"))
 
-(* The block that the execution premise of a rule steps, as (mixop, argument
-   position), when its hole may stay open while the block's sequence is
-   Proper (K's KProper):
-   - the premise's input sequence x* is, by itself, a whole argument of one
-     constructor inside the configuration sequence of the rule input, as
-     instr* in  z; (LABEL_ n `{instr_0*} instr* )  -- Step: z; instr* ~> ...,
-     and not a part of a concatenation, as in  z; val* instr* instr_1*;
-   - and the rule reapplies (reapplies).
-   Otherwise the hole is plugged after every step. *)
-
 (* Whether a rule applies again to its own output, so that its hole may
    stay open over the next step of its premise:
    - the rule output is its input with each variable of the premise input
@@ -1345,22 +1311,23 @@ let check_multiple (metadata : t) =
      (z |-> z', instr* |-> instr'* ); and
    - its other premises are IfPr conditions on none of those variables
      (before or after the step), so they hold at every step.
-   Returns the block that the premise steps, if any, as (mixop, position),
-   with reapplies. *)
+   With it, the block that the premise steps, as (mixop, argument position):
+   the premise's input sequence x* is, by itself, a whole argument of one
+   constructor inside the configuration sequence of the rule input, as
+   instr* in  z; (LABEL_ n `{instr_0*} instr* )  -- Step: z; instr* ~> ...,
+   and not a part of a concatenation, as in  z; val* instr* instr_1*. *)
 let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
     (source : relation) rule premise =
   match premise.it with
   | RulePr (target, _, mixop, head) ->
       let RuleD (_, quants, rule_mixop, rule_head, premises) = rule.it in
-      let split relation mixop head at =
-        let inputs = relation_inputs execution_input_count relation mixop head at in
-        match Mixop.components mixop head with
-        | Some exps -> inputs, List.filteri (fun i _ -> i >= List.length inputs) exps
-        | None -> unsupported head.at "rule head does not match its relation"
+      let inputs, outputs =
+        relation_inputs execution_input_count source rule_mixop rule_head rule.at
       in
-      let inputs, outputs = split source rule_mixop rule_head rule.at in
       let target = find_relation metadata.relations target premise.at in
-      let inner_inputs, inner_outputs = split target mixop head premise.at in
+      let inner_inputs, inner_outputs =
+        relation_inputs execution_input_count target mixop head premise.at
+      in
       begin match source_name (framed_subject frame inner_inputs premise.at) with
       | None -> None
       | Some name ->
@@ -1386,10 +1353,6 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
             | SubE (exp, _, _) | LiftE exp -> blocks exp
             | _ -> []
           in
-          (* x |-> x' for the variables at the same places of the premise
-             input and output. *)
-          (* The declared types of x and x' are the same, so the output value
-             also matches the input pattern of x. *)
           let declared name =
             quants |> List.find_map (fun quant ->
               match quant.it with
@@ -1401,6 +1364,9 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
             | Some t, Some t' -> Il.Eq.eq_typ t t'
             | _ -> false
           in
+          (* x |-> x' for the variables at the same places of the premise
+             input and output; their declared types are the same, so the
+             output value also matches the input pattern of x. *)
           let rec pairs input output =
             match source_name input, source_name output with
             | Some x, Some y when same_type x y -> Some [x, y]
@@ -1410,13 +1376,16 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
                 | CaseE (m, a, _), CaseE (m', b, _)
                   when Il.Eq.eq_mixop m frame.mixop && Il.Eq.eq_mixop m' frame.mixop ->
                     pairs a b
-                | TupE xs, TupE ys when List.length xs = List.length ys ->
-                    List.fold_left2 (fun acc x y ->
-                        match acc, pairs x y with
-                        | Some acc, Some more -> Some (acc @ more)
-                        | _ -> None)
-                      (Some []) xs ys
+                | TupE xs, TupE ys -> pairs_all xs ys
                 | _ -> None
+          and pairs_all xs ys =
+            if List.length xs <> List.length ys then None
+            else
+              List.fold_left2 (fun acc x y ->
+                  match acc, pairs x y with
+                  | Some acc, Some more -> Some (acc @ more)
+                  | _ -> None)
+                (Some []) xs ys
           in
           let rec same pairs input output =
             match source_name input with
@@ -1446,27 +1415,15 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
             && List.length (List.sort_uniq compare outputs) = List.length outputs
             && List.for_all (fun y -> not (Il.Free.Set.mem y bound)) outputs
           in
+          let premise_pairs = pairs_all inner_inputs inner_outputs in
           let reapplies =
             List.length inputs = List.length outputs
-            && List.length inner_inputs = List.length inner_outputs
-            && match
-                 List.fold_left2 (fun acc x y ->
-                     match acc, pairs x y with
-                     | Some acc, Some more -> Some (acc @ more)
-                     | _ -> None)
-                   (Some []) inner_inputs inner_outputs
-               with
+            && match premise_pairs with
                | Some pairs -> fresh pairs && List.for_all2 (same pairs) inputs outputs
                | None -> false
           in
           let changed =
-            match
-              List.fold_left2 (fun acc x y ->
-                  match acc, pairs x y with
-                  | Some acc, Some more -> Some (acc @ more)
-                  | _ -> None)
-                (Some []) inner_inputs inner_outputs
-            with
+            match premise_pairs with
             | Some pairs -> List.concat_map (fun (x, y) -> [x; y]) pairs
             | None -> []
           in
@@ -1487,16 +1444,6 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
           Some (reapplies && others_hold, block)
       end
   | IfPr _ | LetPr _ | ElsePr | IterPr _ -> None
-
-let reapplies metadata execution_input_count frame source rule premise =
-  match reapplies_with_block metadata execution_input_count frame source rule premise with
-  | Some (reapplies, _) -> reapplies
-  | None -> false
-
-let open_block metadata execution_input_count frame source rule premise =
-  match reapplies_with_block metadata execution_input_count frame source rule premise with
-  | Some (true, Some block) -> Some block
-  | Some _ | None -> None
 
 let scan_heatcool (metadata : t) execution_input_count =
   check_multiple metadata;
@@ -1524,7 +1471,8 @@ let scan_heatcool (metadata : t) execution_input_count =
            if execution_premises execution_input_count premises = [] then
              fail "hint requires a direct execution RulePr";
            let multiple =
-             multiple_hint (rule_hint_values metadata relation_id rule_id) <> []
+             rule_hint_values metadata relation_id rule_id
+             |> hint_values "multiple_rule" <> []
            in
            let proper = hint.hintid.it = "k_heatcool_proper" in
            if proper && Option.is_none group then
@@ -1555,7 +1503,7 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
         |> List.concat_map (fun (target, mixop, premise_head, _) ->
              let target = find_relation metadata.relations target rule.at in
              let target_inputs =
-               relation_inputs execution_input_count target mixop premise_head rule.at
+               fst (relation_inputs execution_input_count target mixop premise_head rule.at)
              in
              List.concat_map (fun owner -> subjects owner target_inputs)
                metadata.annotated)
@@ -1565,14 +1513,14 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
       | [member] when heated.proper && List.mem member.it premise_names -> None
       | _ ->
       let inputs =
-        relation_inputs execution_input_count relation relation.mixop head rule.at
+        fst (relation_inputs execution_input_count relation relation.mixop head rule.at)
       in
       let inner_relation, inner_inputs =
         match execution_premises execution_input_count premises with
         | [(inner_relation, inner_mixop, inner_head, _)] ->
             let inner = find_relation metadata.relations inner_relation rule.at in
             inner_relation,
-            relation_inputs execution_input_count inner inner_mixop inner_head rule.at
+            fst (relation_inputs execution_input_count inner inner_mixop inner_head rule.at)
         | _ -> fail "requires exactly one execution premise"
       in
       let in_group exp =
@@ -1598,14 +1546,13 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
           when source_name part = Some member.it -> run members parts
         | _ -> None
       in
-      let rec split before parts =
-        match run group parts, parts with
-        | Some after, _ -> List.rev before, after
-        | None, part :: parts -> split (part :: before) parts
-        | None, [] -> fail "is not a run of consecutive parts of its sequence"
+      let rec contains_run parts =
+        Option.is_some (run group parts)
+        || match parts with [] -> false | _ :: parts -> contains_run parts
       in
       let parts = sequence_parts subject in
-      ignore (split [] parts);
+      if not (contains_run parts) then
+        fail "is not a run of consecutive parts of its sequence";
       if List.length (List.filter in_group parts) <> List.length group then
         fail "names a part more than once";
       let premise_sequences =
@@ -1652,7 +1599,7 @@ let scan_contexts metadata execution_input_count heated =
      rules, have nothing to apply to: the direct translation ignores them. *)
   metadata.context_hints
   |> List.iter (fun (relation_id, hinted, values, (hintdef : hintdef)) ->
-       if contexts <> [] && focus_hint values <> []
+       if contexts <> [] && hint_values "identifyFocus" values <> []
           && not (List.exists (fun (context : context) ->
                     List.exists (fun (pattern : focus_pattern) ->
                         pattern.source.id.it = relation_id.it

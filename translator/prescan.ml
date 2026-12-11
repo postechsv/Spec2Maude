@@ -137,9 +137,6 @@ type t =
   ; partial_defs : string list  (* definitions given case premises *)
   }
 
-
-
-
 let reduce_typ = Hintd.reduce_typ
 let reduce_typdef = Hintd.reduce_typdef
 
@@ -1036,9 +1033,7 @@ let name_variables used observed =
 let name_iterations reserved used iterations =
   iterations
   |> List.map (fun (iteration : iteration) ->
-       let name =
-         fresh used iteration.name
-       in
+       let name = fresh used iteration.name in
        { iteration with
          name
        ; tail_name = fresh_name reserved used (name ^ "-tail")
@@ -1176,7 +1171,6 @@ let unsupported_definitions unsupported_relations defs =
    without a body, like those that use an untranslated relation. *)
 let scan ?(case_premises = []) ?(result_case_premises = []) ?(partial_defs = [])
     ?(bodiless_defs = []) ?(builtin_names = []) script =
-  let type_env = Il.Env.env_of_script script in
   let sort_metadata = Hintd.scan_sorts script in
   let defs = List.concat_map flatten script in
   let type_definitions =
@@ -1262,11 +1256,7 @@ let scan ?(case_premises = []) ?(result_case_premises = []) ?(partial_defs = [])
          && not (StringSet.mem source unsupported_definition_names))
     |> List.sort_uniq compare
   in
-  let relation_supported source =
-    match List.assoc_opt source relation_policies with
-    | Some (Execution _ | Compute _ | Check _) -> true
-    | None -> false
-  in
+  let relation_supported source = List.mem_assoc source relation_policies in
   let definition_supported source =
     Option.value (List.assoc_opt source definition_bodies) ~default:false
   in
@@ -1289,7 +1279,7 @@ let scan ?(case_premises = []) ?(result_case_premises = []) ?(partial_defs = [])
     StringSet.diff !(registry.used)
       (StringSet.of_list (List.map fst helper_names))
   in
-  { type_env
+  { type_env = sort_metadata.Hintd.type_env
   ; input_types = None
   ; sort_metadata
   ; contexts
@@ -1492,7 +1482,6 @@ let premise_iteration index premise =
     (fun iteration -> iteration.premise == premise)
     index.premise_iterations
 
-let hints index = index.hints
 let sort_metadata index = index.sort_metadata
 let contexts index = index.contexts
 

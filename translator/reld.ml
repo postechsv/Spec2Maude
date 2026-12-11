@@ -117,13 +117,8 @@ let has_else prems =
   Visitor.list Visitor.prem prems;
   !found
 
-let eq_conditions conditions =
-  List.map
-    (function
-      | EqCondition condition -> condition
-      | RewriteCond _ ->
-          raise (Unsupported "an equation relation cannot use a rewrite condition"))
-    conditions
+let eq_conditions =
+  Prem.eq_conditions "an equation relation cannot use a rewrite condition"
 
 type rule_body =
   { input_exps : exp list
@@ -267,12 +262,14 @@ type execution_rule =
 let rec source_constructors ?(exact = false) index seen typ =
   let source_constructors = source_constructors ~exact in
   let other = if exact then None else Some [] in
+  let join known more =
+    match known, more with
+    | Some left, Some right -> Some (left @ right)
+    | _ -> None
+  in
   let collect types =
     List.fold_left
-      (fun known typ ->
-        match known, source_constructors index seen typ with
-        | Some left, Some right -> Some (left @ right)
-        | _ -> None)
+      (fun known typ -> join known (source_constructors index seen typ))
       (Some []) types
   in
   match typ.it with
@@ -284,27 +281,19 @@ let rec source_constructors ?(exact = false) index seen typ =
       | Some insts ->
           List.fold_left
             (fun known inst ->
-              let constructors =
-                match inst.it with
-                | InstD (_, _, {it = AliasT typ; _}) ->
-                    source_constructors index (id.it :: seen) typ
-                | InstD (_, _, {it = StructT _; _}) -> other
-                | InstD (_, _, {it = VariantT cases; _}) ->
-                    List.fold_left
-                      (fun known (mixop, (typ, _, _), _) ->
-                        let constructors =
-                          if Mixop.is_hole_only mixop then
-                            source_constructors index (id.it :: seen) typ
-                          else Some [mixop]
-                        in
-                        match known, constructors with
-                        | Some left, Some right -> Some (left @ right)
-                        | _ -> None)
-                      (Some []) cases
-              in
-              match known, constructors with
-              | Some left, Some right -> Some (left @ right)
-              | _ -> None)
+              join known
+                (match inst.it with
+                 | InstD (_, _, {it = AliasT typ; _}) ->
+                     source_constructors index (id.it :: seen) typ
+                 | InstD (_, _, {it = StructT _; _}) -> other
+                 | InstD (_, _, {it = VariantT cases; _}) ->
+                     List.fold_left
+                       (fun known (mixop, (typ, _, _), _) ->
+                         join known
+                           (if Mixop.is_hole_only mixop then
+                              source_constructors index (id.it :: seen) typ
+                            else Some [mixop]))
+                       (Some []) cases))
             (Some []) insts
       end
   | VarT _ -> None
@@ -677,9 +666,7 @@ let complement_conditions index id params inputs available predecessors =
 
 let lower_execution_rule index id params policy
     previous ordinal rule =
-  let prems =
-    match rule.it with RuleD (_, _, _, _, prems) -> prems
-  in
+  let RuleD (rule_id, quants, mixop, exp, prems) = rule.it in
   begin match prems with
   | {it = ElsePr; _} :: prems when not (has_else prems) -> ()
   | _ when has_else prems ->
@@ -696,37 +683,33 @@ let lower_execution_rule index id params policy
      stuck rather than enabling the otherwise rule. *)
   let for_output = Prescan.is_result_case_premise index in
   let selection_body, has_premise_case_check =
-    match rule.it with
-    | RuleD (rule_id, quants, mixop, exp, prems) ->
-        let checks = List.filter (Prescan.is_case_premise index) prems in
-        ( (if List.exists for_output checks then
-             let prems = List.filter (fun p -> not (for_output p)) prems in
-             (* Case quantifiers that occurred only in those checks go too. *)
-             let free = Il.Free.(free_exp exp ++ free_prems prems) in
-             let quants = Prem.used_quants free quants in
-             lower_rule_body ~head:(Prescan.rel_name index id) index id params policy
-               {rule with it = RuleD (rule_id, quants, mixop, exp, prems)}
-           else body)
-        , not (List.for_all for_output checks) )
+    let checks = List.filter (Prescan.is_case_premise index) prems in
+    ( (if List.exists for_output checks then
+         let prems = List.filter (fun p -> not (for_output p)) prems in
+         (* Case quantifiers that occurred only in those checks go too. *)
+         let free = Il.Free.(free_exp exp ++ free_prems prems) in
+         let quants = Prem.used_quants free quants in
+         lower_rule_body ~head:(Prescan.rel_name index id) index id params policy
+           {rule with it = RuleD (rule_id, quants, mixop, exp, prems)}
+       else body)
+    , not (List.for_all for_output checks) )
   in
   let premise_checks =
-    match rule.it with
-    | RuleD (_, _, _, _, prems) ->
-        let checks =
-          List.filter
-            (fun prem -> Prescan.is_case_premise index prem && not (for_output prem))
-            prems
-        in
-        let bound = (Il.Free.free_list Il.Free.free_exp body.input_exps).varid in
-        if not (Il.Free.Set.subset (Il.Free.free_prems checks).varid bound) then
-          Error "its checks use variables that the inputs do not bind"
-        else
-          match
-            Prem.translate_all index ~bound:(Il.Free.Set.elements bound)
-              ~bind_membership:false ~collect_outputs:false checks
-          with
-          | result -> Ok result.conditions
-          | exception Unsupported reason -> Error reason
+    let checks =
+      List.filter
+        (fun prem -> Prescan.is_case_premise index prem && not (for_output prem))
+        prems
+    in
+    let bound = (Il.Free.free_list Il.Free.free_exp body.input_exps).varid in
+    if not (Il.Free.Set.subset (Il.Free.free_prems checks).varid bound) then
+      Error "its checks use variables that the inputs do not bind"
+    else
+      match
+        Prem.translate_all index ~bound:(Il.Free.Set.elements bound)
+          ~bind_membership:false ~collect_outputs:false checks
+      with
+      | result -> Ok result.conditions
+      | exception Unsupported reason -> Error reason
   in
   let input_shapes = input_shapes body.head_conditions body.input_terms in
   let predecessors =
@@ -804,15 +787,11 @@ let execution_statement result_sort rule =
   Maude_il.rule rule.left right conditions
 
 let helper_conditions id rule =
-  rule.selection_conditions
-  |> List.map
-       (function
-         | EqCondition condition -> condition
-         | RewriteCond _ ->
-             raise (Unsupported
-               (Printf.sprintf
-                  "otherwise predecessor in relation %s rule %d uses a rewrite condition"
-                  id.it (rule.ordinal + 1))))
+  Prem.eq_conditions
+    (Printf.sprintf
+       "otherwise predecessor in relation %s rule %d uses a rewrite condition"
+       id.it (rule.ordinal + 1))
+    rule.selection_conditions
 
 let helper_statements index id params input_sorts callers rule =
   let name = Prescan.relation_enabled_helper index id rule.ordinal in
@@ -923,20 +902,14 @@ let translate_execution ~include_rule
     |> List.concat_map (fun rule -> rule.predecessors)
     |> List.sort_uniq compare
   in
-  let input_sorts =
-    component_types typ
-    |> Prem.split input_count
-    |> fst
-    |> List.map (Term.translate_sort index)
-  in
+  let inputs, outputs = Prem.split input_count (component_types typ) in
+  let input_sorts = List.map (Term.translate_sort index) inputs in
   let helpers =
     lowered
     |> List.filter (fun rule -> List.mem rule.ordinal referenced)
     |> List.concat_map (helper_statements index id params input_sorts lowered)
   in
-  let result_sort =
-    output_sort index (snd (Prem.split input_count (component_types typ)))
-  in
+  let result_sort = output_sort index outputs in
   helpers @ List.map (execution_statement result_sort) lowered
 
 (* hint(maude_trans): Rel(.., h1, h2) holds by one step of another rule, or
@@ -1082,7 +1055,7 @@ let step_bridge index id params typ step =
     , [BoolCond (App (step, variables))]
     , [] )
 
-let translate index id params _mixop typ rules =
+let translate index id params typ rules =
   match Prescan.relation_policy index id with
   | Error _ -> []
   | Ok policy ->

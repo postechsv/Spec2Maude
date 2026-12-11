@@ -73,13 +73,16 @@ let pattern_guards patterns =
    REFS ?(a)*: the pattern is matched against the sequence the map stores,
    map-list(..), by bind_pattern. A variable binds the map itself (see
    Def.stored_script). *)
+(* The variable x of a stored field pattern x or y*{y <- x}. *)
+let field_variable (exp : exp) =
+  match exp.it with
+  | VarE x -> Some x
+  | IterE ({it = VarE y; _}, (_, [(y', {it = VarE x; _})])) when y.it = y'.it -> Some x
+  | _ -> None
+
 let listed_map_field index record_typ atom (value : exp) =
   Prescan.stored_field index record_typ atom = Some Hintd.Map
-  &&
-  match value.it with
-  | VarE _ -> false
-  | IterE ({it = VarE y; _}, (_, [(y', {it = VarE _; _})])) -> y.it <> y'.it
-  | _ -> true
+  && Option.is_none (field_variable value)
 
 let rec translate_pattern ?(computed = fun _ -> None) index exp =
   match exp.it with
@@ -87,10 +90,12 @@ let rec translate_pattern ?(computed = fun _ -> None) index exp =
       Some (pattern (Term.translate_exp index exp))
 
   | TupE exps ->
-      translate_sequence_pattern ~computed index "tuple" exps
+      translate_sequence_pattern ~computed index
+        (fun terms -> App ("tuple", [Term.sequence terms])) exps
 
   | ListE exps ->
-      translate_list_pattern ~computed index exp.note exps
+      translate_sequence_pattern ~computed index
+        (Term.sequence_of_typ index exp.note) exps
 
   | CatE (left, right) ->
       begin match
@@ -163,7 +168,8 @@ and translate_patterns ?(computed = fun _ -> None) index = function
       | None, _ | _, None -> None
       end
 
-and translate_sequence_pattern ?(computed = fun _ -> None) index name exps =
+(* The elements as one sequence, which [wrap] makes a tuple or a list. *)
+and translate_sequence_pattern ~computed index wrap exps =
   translate_patterns ~computed index exps
   |> Option.map (fun patterns ->
        let terms =
@@ -172,22 +178,7 @@ and translate_sequence_pattern ?(computed = fun _ -> None) index name exps =
              Term.as_sequence_element index exp.note pattern.term)
            exps patterns
        in
-       { term = App (name, [Term.sequence terms])
-       ; guards = pattern_guards patterns
-       })
-
-and translate_list_pattern ?(computed = fun _ -> None) index typ exps =
-  translate_patterns ~computed index exps
-  |> Option.map (fun patterns ->
-       let terms =
-         List.map2
-           (fun exp pattern ->
-             Term.as_sequence_element index exp.note pattern.term)
-           exps patterns
-       in
-       { term = Term.sequence_of_typ index typ terms
-       ; guards = pattern_guards patterns
-       })
+       { term = wrap terms; guards = pattern_guards patterns })
 
 and translate_case_pattern ?(computed = fun _ -> None) index typ mixop payload =
   if Mixop.is_hole_only mixop then
@@ -538,12 +529,6 @@ let bind_head_argument index bound name error exp =
       let binding = bind_pattern index bound exp subject error in
       subject, binding.conditions, binding.bound
 
-let output_subjects index outputs =
-  pattern_subjects index "REL-OUTPUT" outputs
-
-let bind_outputs index bound outputs subjects conditions error =
-  bind_pattern_parts index bound outputs subjects conditions error
-
 (* The quantifiers of a rule or clause whose variables still occur in [free]
    after premises were removed. *)
 let used_quants free quants =
@@ -631,14 +616,7 @@ let bind_free_indices index bound args exp =
       | _ -> raise (Unsupported "indexed collection is not iterated"))
     (bound, []) (List.rev !indices)
 
-let rec translate_rulepr index bound id args mixop exp =
-  match bind_free_indices index bound args exp with
-  | _, [] -> translate_known_rulepr index bound id args mixop exp
-  | bound, choices ->
-      let result = translate_known_rulepr index bound id args mixop exp in
-      {result with conditions = choices @ result.conditions}
-
-and translate_known_rulepr index bound id args mixop exp =
+let translate_known_rulepr index bound id args mixop exp =
   let exps = components mixop exp in
   let policy =
     match Prescan.relation_policy index id with
@@ -687,8 +665,8 @@ and translate_known_rulepr index bound id args mixop exp =
                     (tuple index outputs (pattern_terms patterns), call))
                :: List.concat_map rule_guards patterns)
         | None ->
-            let subjects = output_subjects index outputs in
-            bind_outputs index bound outputs subjects
+            let subjects = pattern_subjects index "REL-OUTPUT" outputs in
+            bind_pattern_parts index bound outputs subjects
               [EqCondition
                  (MatchCond (tuple index outputs subjects, call))]
               "equation RulePr output is not a structural pattern"
@@ -706,9 +684,9 @@ and translate_known_rulepr index bound id args mixop exp =
                )
              :: List.concat_map rule_guards patterns)
       | None ->
-          let subjects = output_subjects index outputs in
+          let subjects = pattern_subjects index "REL-OUTPUT" outputs in
           let binding =
-            bind_outputs index bound outputs subjects []
+            bind_pattern_parts index bound outputs subjects []
               "execution RulePr output is not a structural pattern"
           in
           make binding.bound
@@ -717,6 +695,11 @@ and translate_known_rulepr index bound id args mixop exp =
                 tuple index outputs subjects)
              :: binding.conditions)
       end
+
+let translate_rulepr index bound id args mixop exp =
+  let bound, choices = bind_free_indices index bound args exp in
+  let result = translate_known_rulepr index bound id args mixop exp in
+  {result with conditions = choices @ result.conditions}
 
 let translate_inverse index bound equality id args result =
   match inverse_plan index bound id args with
@@ -830,21 +813,17 @@ let rec translate_ifpr index bind_membership bound exp =
   | Conjunction (left, right) ->
       (* Translate first the side whose variables are bound already. *)
       let translate bound exp = translate_ifpr index bind_membership bound exp in
+      let ordered first second =
+        match translate first.bound second with
+        | Ready second ->
+            Ready (make second.bound (first.conditions @ second.conditions))
+        | Waiting -> Waiting
+      in
       begin match translate bound left with
-      | Ready first ->
-          begin match translate first.bound right with
-          | Ready second ->
-              Ready (make second.bound (first.conditions @ second.conditions))
-          | Waiting -> Waiting
-          end
+      | Ready first -> ordered first right
       | Waiting ->
           begin match translate bound right with
-          | Ready first ->
-              begin match translate first.bound left with
-              | Ready second ->
-                  Ready (make second.bound (first.conditions @ second.conditions))
-              | Waiting -> Waiting
-              end
+          | Ready first -> ordered first left
           | Waiting -> Waiting
           end
       end
@@ -939,12 +918,9 @@ let translate_barrier index collect_outputs bound prem =
                (Iter_helpers.rewrite_premise_statements). *)
             match translate_pattern index source with
             | Some pattern ->
-                { conditions =
-                    RewriteCond (call, pattern.term)
-                    :: List.map (fun guard -> EqCondition guard) pattern.guards
-                ; bound = bind bound source
-                ; otherwise = false
-                }
+                make (bind bound source)
+                  (RewriteCond (call, pattern.term)
+                   :: List.map (fun guard -> EqCondition guard) pattern.guards)
             | None -> raise (Unsupported "IterPr output source is not a structural pattern")
           else
             bind_pattern index bound source call
@@ -1023,15 +999,17 @@ let rec translate_prems index bind_membership collect_outputs result skipped = f
 let translate_all index ?(bound = []) ~bind_membership ~collect_outputs prems =
   let bound = bind_names Il.Free.Set.empty bound in
   translate_prems index bind_membership collect_outputs
-    {conditions = []; bound; otherwise = false} [] prems
+    (make bound []) [] prems
+
+(* The equational conditions; a rewrite condition is Unsupported [reason]. *)
+let eq_conditions reason =
+  List.map (function
+    | EqCondition condition -> condition
+    | RewriteCond _ -> raise (Unsupported reason))
 
 let translate_eq_conditions index ?bound prems =
   let result =
     translate_all index ?bound ~bind_membership:false ~collect_outputs:true prems
   in
   if result.otherwise then raise (Unsupported "ElsePr belongs to DecD or RelD");
-  List.map
-    (function
-      | EqCondition condition -> condition
-      | RewriteCond _ -> raise (Unsupported "an equation cannot use a rewrite condition"))
-    result.conditions
+  eq_conditions "an equation cannot use a rewrite condition" result.conditions

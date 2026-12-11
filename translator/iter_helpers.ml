@@ -2,7 +2,8 @@
  *
  * A translated IterE or IterPr calls a helper (Iter). After all definitions
  * are translated, this module generates the requested helpers: recursive
- * equations over the source sequences (TRANSLATION_MAP.md, section 6). *)
+ * equations over the source sequences, or rules when an IterPr body rewrites
+ * (TRANSLATION_MAP.md, section 6). *)
 
 open Util.Source
 open Il.Ast
@@ -71,29 +72,23 @@ let helper_domain source_index captures count index generators =
       (fun (_, source) -> Prescan.sort_of_typ source_index source.note)
       generators
 
+let successor variable = Iter.app "s" [Iter.term_of_variable variable]
+
+let empty_sources index generators =
+  List.map (fun (_, source) -> Iter.empty_of_typ index source.note) generators
+
 let empty_arguments source_index captures count index generators =
-  Iter.terms_of_variables captures
-  @ (match count with None -> [] | Some _ -> [Const "0"])
-  @ Iter.terms_of_variables (Option.to_list index)
-  @ List.map
-      (fun (_, source) -> Iter.empty_of_typ source_index source.note)
-      generators
+  leading_arguments captures (Option.map (fun _ -> Const "0") count)
+    (Option.map Iter.term_of_variable index) (empty_sources source_index generators)
 
 let step_arguments source_index iter captures count index generators heads tails =
-  Iter.terms_of_variables captures
-  @ (match count with
-     | None -> []
-     | Some count -> [Iter.app "s" [Iter.term_of_variable count]])
-  @ Iter.terms_of_variables (Option.to_list index)
-  @ Iter.source_arguments source_index iter generators heads tails
+  leading_arguments captures (Option.map successor count)
+    (Option.map Iter.term_of_variable index)
+    (Iter.source_arguments source_index iter generators heads tails)
 
 let next_arguments captures count index tails =
-  Iter.terms_of_variables captures
-  @ Iter.terms_of_variables (Option.to_list count)
-  @ (match index with
-     | None -> []
-     | Some index -> [Iter.app "s" [Iter.term_of_variable index]])
-  @ Iter.terms_of_variables tails
+  leading_arguments captures (Option.map Iter.term_of_variable count)
+    (Option.map successor index) (Iter.terms_of_variables tails)
 
 let premise_output_tail_name iteration position =
   snd (List.nth iteration.Prescan.output_names position)
@@ -142,21 +137,11 @@ let translate_projector_statements index (iteration : Prescan.iteration) =
     let call name count index subject =
       Iter.app name (leading_arguments captures count index [subject])
     in
-    let empty =
-      Iter.column_term index generators
-        (List.map
-           (fun (_, source) -> Iter.empty_of_typ index source.note)
-           generators)
-    in
+    let empty = Iter.column_term index generators (empty_sources index generators) in
     let columns = Iter.column_term index generators (Iter.terms_of_variables tails) in
     let next_columns =
-      List.map2
-        (fun (generator, head) tail ->
-          let _, source = generator in
-          Iter.sequence_of_typ index source.note
-            [Iter.source_head index generator head; Iter.term_of_variable tail])
-        (List.combine generators heads) tails
-      |> Iter.column_term index generators
+      Iter.column_term index generators
+        (Iter.source_arguments index List generators heads tails)
     in
     let body_pattern, body_guards =
       match translate_pattern body with
@@ -175,12 +160,7 @@ let translate_projector_statements index (iteration : Prescan.iteration) =
                   generators)
           then raise (Unsupported "computed IterE body does not bind every generator");
           let guards =
-            List.map
-              (function
-                | EqCondition condition -> condition
-                | RewriteCond _ ->
-                    raise (Unsupported
-                      "an IterE projector cannot use a rewrite condition"))
+            Prem.eq_conditions "an IterE projector cannot use a rewrite condition"
               conditions
           in
           Iter.term_of_variable value, guards
@@ -201,14 +181,15 @@ let translate_projector_statements index (iteration : Prescan.iteration) =
       Iter.app result_representation.concat
         [element; Iter.term_of_variable subject_tail]
     in
-    let recursive name count index next_count next_index =
+    (* name(subject) with the tail taken by callee. *)
+    let recursive name callee count index next_count next_index =
       Ceq
         ( call name count index subject
         , next_columns
         , body_guards
           @ [MatchCond
                ( columns
-               , call name next_count next_index
+               , call callee next_count next_index
                    (Iter.term_of_variable subject_tail)
                )]
         , []
@@ -221,10 +202,7 @@ let translate_projector_statements index (iteration : Prescan.iteration) =
         ; let left = call name None None (Iter.app "_?" [element]) in
           let right =
             Iter.column_term index generators
-              (List.map2
-                 (fun generator head ->
-                   Iter.app "_?" [Iter.source_head index generator head])
-                 generators heads)
+              (Iter.source_arguments index Opt generators heads tails)
           in
           if body_guards = [] then Eq (left, right, [])
           else Ceq (left, right, body_guards, [])
@@ -232,29 +210,17 @@ let translate_projector_statements index (iteration : Prescan.iteration) =
     | List ->
         [ declaration name List
         ; Eq (call name None None (Const result_representation.empty), empty, [])
-        ; recursive name None None None None
+        ; recursive name name None None None None
         ]
     | List1 ->
         let tail_name = iteration.Prescan.projector_tail_name in
-        let first =
-          Ceq
-            ( call name None None subject
-            , next_columns
-            , body_guards
-              @ [MatchCond
-                   ( columns
-                   , call tail_name None None (Iter.term_of_variable subject_tail)
-                   )]
-            , []
-            )
-        in
         [ declaration name List
         ; declaration tail_name List
-        ; first
+        ; recursive name tail_name None None None None
         ; Eq
             ( call tail_name None None (Const result_representation.empty)
             , empty, [])
-        ; recursive tail_name None None None None
+        ; recursive tail_name tail_name None None None None
         ]
     | ListN _ ->
         let count = Option.get count in
@@ -267,8 +233,8 @@ let translate_projector_statements index (iteration : Prescan.iteration) =
             ( call name (Some (Const "0")) current_index
                 (Const result_representation.empty)
             , empty, [])
-        ; recursive name
-            (Some (Iter.app "s" [Iter.term_of_variable count])) current_index
+        ; recursive name name
+            (Some (successor count)) current_index
             (Some (Iter.term_of_variable count)) next_index
         ]
 
@@ -335,42 +301,28 @@ let translate_statements index (iteration : Prescan.iteration) =
                     (helper_domain index captures count iter_index generators)
                     result_representation.sort
                 in
-                let first =
-                  Eq
-                    ( call
-                        (step_arguments index List captures None None generators
-                           heads tails)
-                    , Iter.app result_representation.concat
-                        [ body_term
-                        ; tail_call (Iter.terms_of_variables (captures @ tails))
-                        ]
-                    , []
-                    )
+                let tail_left =
+                  step_arguments index List captures None None generators heads tails
+                in
+                let tail_result =
+                  Iter.app result_representation.concat
+                    [ body_term
+                    ; tail_call (Iter.terms_of_variables (captures @ tails))
+                    ]
                 in
                 let tail_base =
                   Eq
                     ( tail_call
                         (Iter.terms_of_variables captures
-                         @ List.map
-                             (fun (_, source) -> Iter.empty_of_typ index source.note)
-                             generators)
+                         @ empty_sources index generators)
                     , Const result_representation.empty
                     , []
                     )
                 in
-                let tail_step =
-                  Eq
-                    ( tail_call
-                        (Iter.terms_of_variables captures
-                         @ Iter.source_arguments index List generators heads tails)
-                    , Iter.app result_representation.concat
-                        [ body_term
-                        ; tail_call (Iter.terms_of_variables (captures @ tails))
-                        ]
-                    , []
-                    )
-                in
-                [declaration; tail_declaration; first; tail_base; tail_step]
+                [ declaration; tail_declaration
+                ; Eq (call tail_left, tail_result, [])
+                ; tail_base
+                ; Eq (tail_call tail_left, tail_result, []) ]
             | Opt | List | ListN _ ->
                 let base =
                   Eq
@@ -463,10 +415,8 @@ let premise_local_names without iteration =
       | Prescan.TypeCapture _ -> None)
     iteration.Prescan.captures
   @ indexes
-  @ List.filter_map
-      (fun (position, (id, _)) ->
-        if Some position = without then None else Some id.it)
-      (List.mapi (fun position generator -> position, generator) generators)
+  @ List.map (fun (id, _) -> id.it)
+      (List.filteri (fun position _ -> Some position <> without) generators)
 
 let premise_conditions index without iteration =
   let conditions, otherwise, bound =
@@ -475,14 +425,6 @@ let premise_conditions index without iteration =
   in
   if otherwise then raise (Unsupported "IterPr body cannot contain ElsePr");
   conditions, bound
-
-let eq_conditions conditions =
-  List.map
-    (function
-      | EqCondition condition -> condition
-      | RewriteCond _ ->
-          raise (Unsupported "an IterPr check helper cannot contain a rewrite condition"))
-    conditions
 
 type premise_mode = Check | Collect of int
 
@@ -505,9 +447,7 @@ let rewrite_premise_statements index (iteration : Prescan.premise_iteration)
   let request_sort = codomain ^ "-Iteration" in
   let domain = helper_domain index captures None None generators in
   let call args = Iter.app name (Iter.terms_of_variables captures @ args) in
-  let empty_sources =
-    List.map (fun (_, source) -> Iter.empty_of_typ index source.note) generators
-  in
+  let empty_sources = empty_sources index generators in
   let empty = Iter.empty_of_typ index source.note in
   let element = Iter.source_head index generator head in
   let declarations =
@@ -565,10 +505,7 @@ let translate_premise_statements index
   let heads = List.map (head_variable index) generators in
   let tails = List.map (tail_variable index) generators in
   let domain = helper_domain index captures count iter_index generators in
-  let call name args = Iter.app name args in
-  let arguments count index sources =
-    leading_arguments captures count index sources
-  in
+  let arguments = leading_arguments captures in
   let conditions, bound =
     premise_conditions index without iteration
   in
@@ -582,18 +519,19 @@ let translate_premise_statements index
     rewrite_premise_statements index iteration name captures generators heads
       tails output codomain conditions
   else
-  let conditions = eq_conditions conditions in
-  let declaration = partial_op name domain codomain in
-  let empty_sources =
-    List.map (fun (_, source) -> Iter.empty_of_typ index source.note) generators
+  let conditions =
+    Prem.eq_conditions "an IterPr check helper cannot contain a rewrite condition"
+      conditions
   in
+  let declaration = partial_op name domain codomain in
+  let empty_sources = empty_sources index generators in
   let empty_result =
     match output with
     | None -> Const "true"
     | Some ((_, source), _) -> Iter.empty_of_typ index source.note
   in
   let base count index =
-    Eq (call name (arguments count index empty_sources), empty_result, [])
+    Eq (Iter.app name (arguments count index empty_sources), empty_result, [])
   in
   let source_patterns iter =
     Iter.source_arguments index iter generators heads tails
@@ -606,9 +544,9 @@ let translate_premise_statements index
           [Iter.source_head index generator head; result]
   in
   let step name iter count index next_count next_index next_name =
-    let left = call name (arguments count index (source_patterns iter)) in
+    let left = Iter.app name (arguments count index (source_patterns iter)) in
     let right =
-      call next_name (arguments next_count next_index (Iter.terms_of_variables tails))
+      Iter.app next_name (arguments next_count next_index (Iter.terms_of_variables tails))
     in
     equation left (extend right) conditions
   in
@@ -624,7 +562,7 @@ let translate_premise_statements index
       in
       let single =
         equation
-          (call name (arguments None None (source_patterns Opt)))
+          (Iter.app name (arguments None None (source_patterns Opt)))
           result conditions
       in
       [declaration; base None None; single]
@@ -639,17 +577,15 @@ let translate_premise_statements index
       let tail_step = step tail_name List None None None None tail_name in
       let tail_base =
         Eq
-          (call tail_name (arguments None None empty_sources), empty_result, [])
+          (Iter.app tail_name (arguments None None empty_sources), empty_result, [])
       in
       [declaration; tail_declaration; first; tail_base; tail_step]
   | ListN _, _ ->
       let count = Option.get count in
-      let next_index =
-        Option.map (fun variable -> Iter.app "s" [Iter.term_of_variable variable]) iter_index
-      in
+      let next_index = Option.map successor iter_index in
       let step =
         step name List
-          (Some (Iter.app "s" [Iter.term_of_variable count]))
+          (Some (successor count))
           (Option.map Iter.term_of_variable iter_index)
           (Some (Iter.term_of_variable count)) next_index name
       in

@@ -170,9 +170,8 @@ let rec translate index def =
   match def.it with
   | TypD (id, params, insts) -> Typd.translate index id params insts
   | DecD (id, params, typ, clauses) -> Decd.translate index id params typ clauses
-  | RelD (id, params, mixop, typ, rules) ->
-      (* Rules with hint(k_heatcool) are left to Heatcool. *)
-      Reld.translate index id params mixop typ rules
+  | RelD (id, params, _, typ, rules) ->
+      Reld.translate index id params typ rules
       @ Heatcool.translate_relation index id
   | GramD _ | HintD _ -> []
   | RecD defs -> List.concat_map (translate index) defs
@@ -704,13 +703,6 @@ let assume_script script =
    the stored size, e.f s grows it); the binding premise is kept. *)
 let stored_script script =
   let stored = Hintd.scan_stored script in
-  let bound_variable exp =
-    match exp.it with
-    | VarE x -> Some x
-    | IterE ({it = VarE y; _}, (_, [(y', {it = VarE x; _})])) when y.it = y'.it ->
-        Some x
-    | _ -> None
-  in
   let field_bindings record pattern =
     match pattern.it with
     | StrE (fields, _) ->
@@ -718,7 +710,7 @@ let stored_script script =
         |> List.filter_map (fun (atom, value) ->
              if Hintd.stored_field stored pattern.note atom = None then None
              else
-               bound_variable value
+               Prem.field_variable value
                |> Option.map (fun x -> x, DotE (record, atom) $$ (value.at, value.note)))
     | _ -> []
   in
@@ -983,24 +975,23 @@ let concat_premises parts = List.concat_map fst parts, List.concat_map snd parts
  * evaluated subsumption or update is also checked by recheck. *)
 let rec exp_case_premises env owner bound exp =
   let sub = exp_case_premises env owner bound in
-  let concat = concat_premises in
   let inner =
     match exp.it with
     | VarE _ | BoolE _ | NumE _ | TextE _ -> [], []
     | UnE (_, _, e1) | ProjE (e1, _) | UncaseE (e1, _) | TheE e1 | DotE (e1, _)
     | LiftE e1 | LenE e1 | CvtE (e1, _, _) | SubE (e1, _, _) | CaseE (_, e1, _) ->
         sub e1
-    | StrE (fields, _) -> concat (List.map (fun (_, e) -> sub e) fields)
-    | OptE eo -> concat (List.map sub (Option.to_list eo))
-    | TupE es | ListE es -> concat (List.map sub es)
+    | StrE (fields, _) -> concat_premises (List.map (fun (_, e) -> sub e) fields)
+    | OptE eo -> concat_premises (List.map sub (Option.to_list eo))
+    | TupE es | ListE es -> concat_premises (List.map sub es)
     | BinE (_, _, e1, e2) | CmpE (_, _, e1, e2) | CompE (e1, e2) | MemE (e1, e2)
     | CatE (e1, e2) | IdxE (e1, e2) ->
-        concat [sub e1; sub e2]
-    | SliceE (e1, e2, e3) -> concat [sub e1; sub e2; sub e3]
+        concat_premises [sub e1; sub e2]
+    | SliceE (e1, e2, e3) -> concat_premises [sub e1; sub e2; sub e3]
     | UpdE (e1, path, e2) | ExtE (e1, path, e2) ->
-        concat [sub e1; path_case_premises env owner bound path; sub e2]
+        concat_premises [sub e1; path_case_premises env owner bound path; sub e2]
     | CallE (_, args) ->
-        concat
+        concat_premises
           (List.map
              (fun arg ->
                match arg.it with
@@ -1269,11 +1260,7 @@ let check_stored_patterns index script =
         List.for_all
           (fun (atom, (value : exp)) ->
             Prescan.stored_field index note atom = None
-            ||
-            match value.it with
-            | VarE _ -> true
-            | IterE ({it = VarE y; _}, (_, [(y', {it = VarE _; _})])) -> y.it = y'.it
-            | _ -> false)
+            || Option.is_some (Prem.field_variable value))
           fields
     | _ -> false
   in
@@ -1363,16 +1350,15 @@ let translate_script ?(builtin_names = []) script =
      rejected later, but an unreferenced one would vanish silently. One line
      per reason lists its relations in source order, each with its file and
      line. *)
-  let rec relation_regions defs =
-    List.concat_map
+  let defs = List.concat_map Prescan.flatten script in
+  let regions =
+    List.filter_map
       (fun def ->
         match def.it with
-        | RelD (id, _, _, _, _) -> [id.it, def.at]
-        | RecD defs -> relation_regions defs
-        | TypD _ | DecD _ | GramD _ | HintD _ -> [])
+        | RelD (id, _, _, _, _) -> Some (id.it, def.at)
+        | TypD _ | DecD _ | GramD _ | HintD _ | RecD _ -> None)
       defs
   in
-  let regions = relation_regions script in
   let with_region name =
     match List.assoc_opt name regions with
     | Some at ->
@@ -1394,21 +1380,18 @@ let translate_script ?(builtin_names = []) script =
      (Prescan.unsupported_definitions), so a call to it has no result. A
      definition called only from outside the spec (by a program driver)
      would otherwise vanish without a diagnostic. *)
-  let omitted =
-    Prescan.unsupported_definitions relations (List.concat_map Prescan.flatten script)
-  in
-  let rec definition_regions defs =
-    List.concat_map
+  let omitted = Prescan.unsupported_definitions relations defs in
+  let definition_regions =
+    List.filter_map
       (fun def ->
         match def.it with
         | DecD (id, _, _, _) when Prescan.StringSet.mem id.it omitted ->
-            [Printf.sprintf "$%s (%s:%d)" id.it
-               (Filename.basename def.at.left.file) def.at.left.line]
-        | RecD defs -> definition_regions defs
-        | TypD _ | DecD _ | RelD _ | GramD _ | HintD _ -> [])
+            Some (Printf.sprintf "$%s (%s:%d)" id.it
+                    (Filename.basename def.at.left.file) def.at.left.line)
+        | TypD _ | DecD _ | RelD _ | GramD _ | HintD _ | RecD _ -> None)
       defs
   in
-  (match definition_regions script with
+  (match definition_regions with
    | [] -> ()
    | names ->
        Printf.eprintf
@@ -1423,7 +1406,7 @@ let translate_script ?(builtin_names = []) script =
         match def.it with
         | DecD (id, _, _, _) when Prescan.has_dec_hint index id "builtin" -> Some (id, def.at)
         | _ -> None)
-      (List.concat_map Prescan.flatten script)
+      defs
   in
   List.iter
     (fun ((id : id), at) ->
