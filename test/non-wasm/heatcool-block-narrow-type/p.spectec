@@ -1,0 +1,26 @@
+;; Step/box takes on (only ON) but its premise returns flag': OFF ; B does not match the rule input again, so the hole is plugged (stops at OFF ; BOX(B)).
+
+syntax on hint(maude_sort) hint(maude_subsort "flag") = ON
+syntax flag hint(maude_sort) = ON | OFF
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax config = flag; instr*
+
+relation Step: config ~> config
+
+rule Step/a:
+  ON; A ~> OFF; B
+
+rule Step/b:
+  OFF; B ~> OFF; V
+
+rule Step/box:
+  on; (BOX instr*) ~> flag'; (BOX instr'*)
+  -- Step: on; instr* ~> flag'; instr'*
+  hint(k_heatcool_proper "instr*")
+
+rule Step/ctxt:
+  flag; val* instr* instr_1* ~> flag'; val* instr'* instr_1*
+  -- Step: flag; instr* ~> flag'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)

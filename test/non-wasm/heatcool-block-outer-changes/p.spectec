@@ -1,0 +1,25 @@
+;; Step/box changes the outer flag ON to OFF, so it does not apply to its own output: its hole is plugged after one step (stops at OFF ; BOX(B), never OFF ; BOX(V)).
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax flag = ON | OFF
+syntax config = flag; instr*
+
+relation Step: config ~> config
+
+rule Step/a:
+  f; A ~> f; B
+
+rule Step/b:
+  f; B ~> f; V
+
+rule Step/box:
+  ON; (BOX instr*) ~> OFF; (BOX instr'*)
+  -- Step: ON; instr* ~> ON; instr'*
+  hint(k_heatcool_proper "instr*")
+
+rule Step/ctxt:
+  f; val* instr* instr_1* ~> f'; val* instr'* instr_1*
+  -- Step: f; instr* ~> f'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)

@@ -1317,51 +1317,173 @@ let check_multiple (metadata : t) =
          if groups = [] then
            fail "requires hint(k_heatcool \"v_1 ... v_k\") on the rule"))
 
-(* Whether the execution premise of a rule steps a block: its input sequence
-   is, by itself, a whole argument of a constructor inside the configuration
-   sequence of the rule input, as instr* in
-     z; (LABEL_ n `{instr_0*} instr* )  -- Step: z; instr* ~> z'; instr'*
-   and not a part of a concatenation, as instr* in
-     z; val* instr* instr_1*  -- Step: z; instr* ~> z'; instr'*
-   The values and instructions around a part can take part in its next step
-   (val^n and CALL_REF), so only the hole of a block may stay open while its
-   sequence is Proper. *)
-let steps_block (metadata : t) execution_input_count (frame : frame)
+(* The block that the execution premise of a rule steps, as (mixop, argument
+   position), when its hole may stay open while the block's sequence is
+   Proper (K's KProper):
+   - the premise's input sequence x* is, by itself, a whole argument of one
+     constructor inside the configuration sequence of the rule input, as
+     instr* in  z; (LABEL_ n `{instr_0*} instr* )  -- Step: z; instr* ~> ...,
+     and not a part of a concatenation, as in  z; val* instr* instr_1*;
+   - and the rule reapplies (reapplies).
+   Otherwise the hole is plugged after every step. *)
+
+(* Whether a rule applies again to its own output, so that its hole may
+   stay open over the next step of its premise:
+   - the rule output is its input with each variable of the premise input
+     replaced by the variable at the same place of the premise output
+     (z |-> z', instr* |-> instr'* ); and
+   - its other premises are IfPr conditions on none of those variables
+     (before or after the step), so they hold at every step.
+   Returns the block that the premise steps, if any, as (mixop, position),
+   with reapplies. *)
+let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
     (source : relation) rule premise =
   match premise.it with
   | RulePr (target, _, mixop, head) ->
-      let RuleD (_, _, rule_mixop, rule_head, _) = rule.it in
-      let inputs =
-        relation_inputs execution_input_count source rule_mixop rule_head rule.at
+      let RuleD (_, quants, rule_mixop, rule_head, premises) = rule.it in
+      let split relation mixop head at =
+        let inputs = relation_inputs execution_input_count relation mixop head at in
+        match Mixop.components mixop head with
+        | Some exps -> inputs, List.filteri (fun i _ -> i >= List.length inputs) exps
+        | None -> unsupported head.at "rule head does not match its relation"
       in
+      let inputs, outputs = split source rule_mixop rule_head rule.at in
       let target = find_relation metadata.relations target premise.at in
-      let inner =
-        relation_inputs execution_input_count target mixop head premise.at
-      in
-      begin match source_name (framed_subject frame inner premise.at) with
-      | None -> false
+      let inner_inputs, inner_outputs = split target mixop head premise.at in
+      begin match source_name (framed_subject frame inner_inputs premise.at) with
+      | None -> None
       | Some name ->
           let whole exp =
             match sequence_parts exp with
             | [part] -> source_name part = Some name
             | _ -> false
           in
-          let rec occurs exp =
+          let rec blocks exp =
             match exp.it with
             | CaseE (mixop, {it = TupE components; _}, _) ->
-                List.exists (fun component ->
-                    (mixop <> frame.mixop && whole component) || occurs component)
-                  components
+                List.concat
+                  (List.mapi (fun position component ->
+                       (if mixop <> frame.mixop && whole component
+                        then [mixop, position] else [])
+                       @ blocks component)
+                     components)
             | CaseE (mixop, argument, _) ->
-                (mixop <> frame.mixop && whole argument) || occurs argument
-            | TupE exps | ListE exps -> List.exists occurs exps
-            | CatE (left, right) -> occurs left || occurs right
-            | SubE (exp, _, _) | LiftE exp -> occurs exp
+                (if mixop <> frame.mixop && whole argument then [mixop, 0] else [])
+                @ blocks argument
+            | TupE exps | ListE exps -> List.concat_map blocks exps
+            | CatE (left, right) -> blocks left @ blocks right
+            | SubE (exp, _, _) | LiftE exp -> blocks exp
+            | _ -> []
+          in
+          (* x |-> x' for the variables at the same places of the premise
+             input and output. *)
+          (* The declared types of x and x' are the same, so the output value
+             also matches the input pattern of x. *)
+          let declared name =
+            quants |> List.find_map (fun quant ->
+              match quant.it with
+              | ExpP (id, typ) when id.it = name -> Some typ
+              | ExpP _ | TypP _ | DefP _ | GramP _ -> None)
+          in
+          let same_type x y =
+            match declared x, declared y with
+            | Some t, Some t' -> Il.Eq.eq_typ t t'
             | _ -> false
           in
-          List.exists occurs inputs
+          let rec pairs input output =
+            match source_name input, source_name output with
+            | Some x, Some y when same_type x y -> Some [x, y]
+            | Some _, Some _ -> None
+            | _ ->
+                match input.it, output.it with
+                | CaseE (m, a, _), CaseE (m', b, _)
+                  when Il.Eq.eq_mixop m frame.mixop && Il.Eq.eq_mixop m' frame.mixop ->
+                    pairs a b
+                | TupE xs, TupE ys when List.length xs = List.length ys ->
+                    List.fold_left2 (fun acc x y ->
+                        match acc, pairs x y with
+                        | Some acc, Some more -> Some (acc @ more)
+                        | _ -> None)
+                      (Some []) xs ys
+                | _ -> None
+          in
+          let rec same pairs input output =
+            match source_name input with
+            | Some x when List.mem_assoc x pairs ->
+                source_name output = Some (List.assoc x pairs)
+            | _ ->
+                match input.it, output.it with
+                | CaseE (m, a, _), CaseE (m', b, _) ->
+                    Il.Eq.eq_mixop m m' && same pairs a b
+                | TupE xs, TupE ys | ListE xs, ListE ys ->
+                    List.length xs = List.length ys
+                    && List.for_all2 (same pairs) xs ys
+                | CatE (a, b), CatE (a', b') -> same pairs a a' && same pairs b b'
+                | _ -> Il.Eq.eq_exp input output
+          in
+          (* Each x' is a fresh name, bound only there: then the premise
+             output puts no constraint on the step, which the open hole does
+             not check (z |-> z would require the step to keep z). *)
+          let fresh pairs =
+            let outputs = List.map snd pairs in
+            let bound =
+              List.fold_left (fun set exp -> Il.Free.Set.union set (Il.Free.free_exp exp).varid)
+                Il.Free.Set.empty (inputs @ inner_inputs)
+            in
+            List.length (List.sort_uniq compare outputs) = List.length outputs
+            && List.for_all (fun y -> not (Il.Free.Set.mem y bound)) outputs
+          in
+          let reapplies =
+            List.length inputs = List.length outputs
+            && List.length inner_inputs = List.length inner_outputs
+            && match
+                 List.fold_left2 (fun acc x y ->
+                     match acc, pairs x y with
+                     | Some acc, Some more -> Some (acc @ more)
+                     | _ -> None)
+                   (Some []) inner_inputs inner_outputs
+               with
+               | Some pairs -> fresh pairs && List.for_all2 (same pairs) inputs outputs
+               | None -> false
+          in
+          let changed =
+            match
+              List.fold_left2 (fun acc x y ->
+                  match acc, pairs x y with
+                  | Some acc, Some more -> Some (acc @ more)
+                  | _ -> None)
+                (Some []) inner_inputs inner_outputs
+            with
+            | Some pairs -> List.concat_map (fun (x, y) -> [x; y]) pairs
+            | None -> []
+          in
+          let others_hold =
+            premises |> List.for_all (fun other ->
+              other == premise
+              || match other.it with
+                 | IfPr _ ->
+                     let free = (Il.Free.free_prem other).varid in
+                     not (List.exists (fun x -> Il.Free.Set.mem x free) changed)
+                 | RulePr _ | LetPr _ | ElsePr | IterPr _ -> false)
+          in
+          let block =
+            match blocks (framed_subject frame inputs rule.at) with
+            | [block] -> Some block
+            | _ -> None
+          in
+          Some (reapplies && others_hold, block)
       end
-  | IfPr _ | LetPr _ | ElsePr | IterPr _ -> false
+  | IfPr _ | LetPr _ | ElsePr | IterPr _ -> None
+
+let reapplies metadata execution_input_count frame source rule premise =
+  match reapplies_with_block metadata execution_input_count frame source rule premise with
+  | Some (reapplies, _) -> reapplies
+  | None -> false
+
+let open_block metadata execution_input_count frame source rule premise =
+  match reapplies_with_block metadata execution_input_count frame source rule premise with
+  | Some (true, Some block) -> Some block
+  | Some _ | None -> None
 
 let scan_heatcool (metadata : t) execution_input_count =
   check_multiple metadata;

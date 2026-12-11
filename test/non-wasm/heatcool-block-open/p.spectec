@@ -1,0 +1,24 @@
+;; Step/box applies again to its own output and no other rule matches a BOX: its hole stays open while the inside is Proper; every source state is reached.
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax config = nat; instr*
+
+relation Step: config ~> config
+
+rule Step/a:
+  z; A ~> z; B
+
+rule Step/b:
+  z; B ~> z; V
+
+rule Step/box:
+  z; (BOX instr*) ~> z'; (BOX instr'*)
+  -- Step: z; instr* ~> z'; instr'*
+  hint(k_heatcool_proper "instr*")
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)

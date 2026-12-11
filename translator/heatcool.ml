@@ -309,7 +309,7 @@ let focus_args index (context : Hintd.context) at config =
   match proper_types index context, config with
   | None, _ -> [config]
   | Some types, App (_, components) ->
-      let sequence = List.nth components context.frame.sequence_position in
+      let sequence, _ = split_config index context.frame config at in
       let concat = (Prescan.sequence_representation index context.sequence).concat in
       let values, element, rest =
         split_at_nonvalue index types at (flatten concat sequence)
@@ -503,6 +503,11 @@ let proper_config index (context : Hintd.context) =
    of a KOpen, and close plugs every hole, where a premise needs the
    configuration itself. *)
 let open_declarations index (context : Hintd.context) =
+  (* A KCont holds configurations only: wrap has no place for the
+     arguments of a relation with parameters. *)
+  if context.source.params <> [] then
+    unsupported context.rule.at
+      "a sequence context of a relation with parameters is not supported";
   let name = helper index context in
   let config_sort = Term.translate_sort index context.frame.config_typ in
   let config = Var (generated_variable "K-CONFIG" config_sort) in
@@ -775,41 +780,148 @@ let nonproper_binding index (context : Hintd.context) result at =
       | Const _ | App _ ->
           unsupported at "the inner result's sequence is not a variable"
 
-(* The KCont declarations of a hole of a sequence-context relation. With
-   [opens], a hole around a ProperConfig is open (KOpen), and wrap steps
-   inside it; a hole around a KOpen is always open. close plugs the hole. *)
-(* Whether the premise of rule [rule] of [source] that steps [target] steps
-   a block (Hintd.steps_block): then its hole stays open while Proper. *)
-let opens_block index (context : Hintd.context) (source : Hintd.relation) rule target =
+(* Whether the hole of [premise] of [rule] stays open while its sequence is
+   Proper: Hintd.open_block finds the block it steps, and no other focus
+   pattern of the context (another rule of the relation) has that block with
+   a sequence that may be Proper, so while the block's sequence is Proper,
+   stepping it is the only step of the configuration. A sequence may be
+   Proper unless its first part that is not a value is hint(maude_result)
+   (<E>Result, <E>ResultList). *)
+let opens_block index (context : Hintd.context) (source : Hintd.relation) rule premise =
   let execution_input_count name =
     match Prescan.relation_policy index (name $ no_region) with
     | Ok (Prescan.Execution {input_count; _}) -> Some input_count
     | Ok (Prescan.Compute _ | Prescan.Check _) | Error _ -> None
   in
-  let RuleD (_, _, _, _, prems) = rule.it in
-  prems
-  |> List.exists (fun premise ->
-       match premise.it with
-       | RulePr (id, _, _, _) when id.it = target.it ->
-           Hintd.steps_block (Prescan.sort_metadata index) execution_input_count
-             context.frame source rule premise
-       | RulePr _ | IfPr _ | LetPr _ | ElsePr | IterPr _ -> false)
+  let metadata = Prescan.sort_metadata index in
+  match
+    Hintd.open_block metadata execution_input_count context.frame source rule premise,
+    (* Without hint(maude_proper "v") there is no Proper sort: no hole
+       stays open. *)
+    (if Option.is_none (proper_config index context) then None
+     else proper_types index {context with proper = true})
+  with
+  | None, _ | _, None -> false
+  | Some (mixop, position), Some (value, element) ->
+      let edges = Hintd.subsort_edges metadata @ Hintd.proper_edges metadata in
+      let below target sort = Hintd.is_subsort edges [] sort target in
+      let value_lists =
+        metadata.lists
+        |> List.filter (below value)
+        |> List.concat_map (fun owner ->
+             let list = (Hintd.typed_sequence_representation owner).sort in
+             [list; "Ne" ^ list])
+      in
+      let result = Hintd.result_sort element in
+      let nonproper =
+        match Hintd.nonproper_list metadata element with
+        | Some list -> [list; "Ne" ^ list]
+        | None -> []
+      in
+      let concat = (Prescan.sequence_representation index context.sequence).concat in
+      (* Values and lists that may be values only are skipped; a result
+         decides NonProper; anything else may be Proper. *)
+      let rec may_be_proper = function
+        | [] -> false
+        | Const _ :: rest -> may_be_proper rest
+        | part :: rest ->
+            begin match part_sort index part with
+            | Some sort when below value sort || List.mem sort value_lists
+                             || List.mem sort nonproper ->
+                may_be_proper rest
+            | Some sort when below result sort || sort = result ^ "List" -> false
+            | Some _ | None -> true
+            end
+      in
+      let name = Prescan.mixop_name index mixop in
+      (* A variable that may stand for the block: its sort is above the
+         block's constructor sort, or a list sort that is not values only. *)
+      let block_sort = Hintd.constructor_sort metadata mixop in
+      let may_hold (variable : variable) =
+        below variable.sort block_sort
+        || (not (below value variable.sort || List.mem variable.sort value_lists
+                 || List.mem variable.sort nonproper
+                 || below result variable.sort || variable.sort = result ^ "List")
+            && (List.exists (fun owner ->
+                  (Hintd.typed_sequence_representation owner).sort = variable.sort
+                  || "Ne" ^ (Hintd.typed_sequence_representation owner).sort = variable.sort)
+                  metadata.lists
+                || variable.sort = "SpectecTerminal" || variable.sort = "SpectecTerminals"))
+      in
+      (* The first part that is not a value of the pattern's sequence takes
+         the place of the block. *)
+      let rec first_nonvalue = function
+        | [] -> None
+        | Const _ :: rest -> first_nonvalue rest
+        | part :: rest ->
+            begin match part_sort index part with
+            | Some sort when below value sort || List.mem sort value_lists ->
+                first_nonvalue rest
+            | Some _ | None -> Some part
+            end
+      in
+      let rec blocks = function
+        | App (head, args) ->
+            (if head = name then Option.to_list (List.nth_opt args position) else [])
+            @ List.concat_map blocks args
+        | Var _ | Const _ -> []
+      in
+      let cache = Hashtbl.create 4 in
+      context.patterns
+      |> List.for_all (fun (pattern : Hintd.focus_pattern) ->
+           pattern.rule.at = rule.at
+           || (let call, _ = outer_call cache index pattern in
+               let sequence, _ =
+                 split_config index context.frame (relation_input index context call)
+                   pattern.rule.at
+               in
+               (match first_nonvalue (flatten concat sequence) with
+                | Some (Var variable) -> not (may_hold variable)
+                | Some (App _ | Const _) | None -> true)
+               && blocks call
+                  |> List.for_all (fun sequence ->
+                       not (may_be_proper (flatten concat sequence)))))
 
-let open_hole ~opens index (context : Hintd.context) hole_sort hole result right =
+(* Whether the hole of [premise] of [rule] stays open over an open term
+   (KOpen): its rule applies again to its own output (Hintd.reapplies), and,
+   for a block, no other rule competes with it (opens_block). *)
+let hole_stacks index (context : Hintd.context) (source : Hintd.relation) rule premise =
+  let execution_input_count name =
+    match Prescan.relation_policy index (name $ no_region) with
+    | Ok (Prescan.Execution {input_count; _}) -> Some input_count
+    | Ok (Prescan.Compute _ | Prescan.Check _) | Error _ -> None
+  in
+  match
+    Hintd.reapplies_with_block (Prescan.sort_metadata index) execution_input_count
+      context.frame source rule premise
+  with
+  | Some (true, Some _) -> opens_block index context source rule premise
+  | Some (true, None) -> true
+  | Some (false, _) | None -> false
+
+(* The KCont declarations of a hole of a sequence-context relation. With
+   [opens], a hole around a ProperConfig is open (KOpen), and wrap steps
+   inside it; a hole around a KOpen is always open. close plugs the hole. *)
+let open_hole ~stacks ~opens index (context : Hintd.context) hole_sort hole result right =
   let name = helper index context in
   let kopen = Var (generated_variable "K-OPEN" (name "KOpen")) in
   let open_hole = Var (generated_variable "K-HOLE" hole_sort) in
   let wrap term = App (name "wrap", [term]) in
   let close term = App (name "close", [term]) in
-  let kcont = Var (generated_variable "K-CONT" (name "KCont")) in
-  [ op ~attrs:[Frozen [2]] "_~>_" [name "KCont"; hole_sort] (name "KCont")
-  ; op ~attrs:[Frozen [2]] "_~>_" [name "KOpen"; hole_sort] (name "KOpen")
-  ; Eq (wrap (App ("_~>_", [kopen; open_hole])),
-        App ("_~>_", [wrap kopen; open_hole]), [])
-  ; Ceq (close (App ("_~>_", [kcont; hole])), close right,
-         [MatchCond (result, close kcont)], [])
-  ]
-  @ match opens, proper_config index context with
+  (* Over an open term the hole stays open only if its rule applies again
+     to its own output (stacks); otherwise the open term is closed and the
+     hole plugged. A hole over anything else is a request (R(c) ~> H), not
+     a KCont: if its cooling fails, it is no state of the driver. *)
+  (if stacks then
+       [ op ~attrs:[Frozen [2]] "_~>_" [name "KOpen"; hole_sort] (name "KOpen")
+       ; Eq (wrap (App ("_~>_", [kopen; open_hole])),
+             App ("_~>_", [wrap kopen; open_hole]), [])
+       ; Ceq (close (App ("_~>_", [kopen; hole])), close right,
+              [MatchCond (result, close kopen)], []) ]
+     else
+       [ Eq (App ("_~>_", [kopen; open_hole]),
+             App ("_~>_", [close kopen; open_hole]), []) ])
+  @ match stacks && opens, proper_config index context with
     | true, Some (proper, _) ->
         let config = Var (generated_variable "K-PROPER" proper) in
         [ op ~attrs:[Frozen [2]] "_~>_" [proper; hole_sort] (name "KOpen")
@@ -817,6 +929,8 @@ let open_hole ~opens index (context : Hintd.context) hole_sort hole result right
               App ("_~>_",
                    [App (Prescan.rel_name index context.source.id, [config]);
                     open_hole]), [])
+        ; Ceq (close (App ("_~>_", [config; hole])), close right,
+               [MatchCond (result, config)], [])
         ]
     | _ -> []
 
@@ -863,10 +977,16 @@ let context_transitions index (context : Hintd.context) =
   ; op ~attrs:[Ctor] name (List.map (fun variable -> variable.sort) captures) hole_sort
   ; op ~attrs:[Frozen [2]] "_~>_" [request_sort; hole_sort] request_sort
   ]
-  @ open_hole
-      ~opens:(opens_block index context context.source context.rule
-                context.inner_relation)
-      index context hole_sort hole inner_result lowered.right
+  @ (let RuleD (_, _, _, _, prems) = context.rule.it in
+     let holds decide =
+       prems |> List.exists (fun premise ->
+         match premise.it with
+         | RulePr (id, _, _, _) when id.it = context.inner_relation.it ->
+             decide index context context.source context.rule premise
+         | RulePr _ | IfPr _ | LetPr _ | ElsePr | IterPr _ -> false)
+     in
+     open_hole ~stacks:(holds hole_stacks) ~opens:(holds opens_block)
+       index context hole_sort hole inner_result lowered.right)
   @ heat_rules index context label (before @ parts @ after)
       left (App ("_~>_", [inner_call; hole])) conditions
   @ [ Eq (App ("_~>_", [inner_result; hole]), lowered.right, [Label (label "cool")]) ]
@@ -928,13 +1048,13 @@ let execution_input_count index name =
  * Returns the statements and the condition; the helper is named after the
  * source rule. *)
 let identify_statements index (heated : Hintd.heatcool) target args =
-  let RuleD (id, _, _, _, _) = heated.rule.it in
   let metadata = Prescan.sort_metadata index in
   let relation = Hintd.find_relation metadata.relations target heated.rule.at in
   let name =
-    "identifyFocus"
-    ^ (if id.it <> "" then String.capitalize_ascii (Prescan.sanitize id.it)
-       else rule_name index heated.source heated.ordinal heated.rule)
+    (* Named after the relation and the rule: rule names repeat across
+       relations. *)
+    "identifyFocus" ^ String.capitalize_ascii
+      (rule_name index heated.source heated.ordinal heated.rule)
   in
   let params, _, typ, _ = Il.Env.find_rel metadata.type_env target in
   let _, count = execution_shape index target in
@@ -1080,7 +1200,7 @@ let heatcool_rule index (heated : Hintd.heatcool) =
     prems |> List.filter_map (fun prem -> match prem.it with
       | RulePr (target, _, _, _) ->
           begin match Prescan.relation_policy index target with
-          | Ok (Prescan.Execution {request_sort; _}) -> Some (target, request_sort)
+          | Ok (Prescan.Execution {request_sort; _}) -> Some (target, request_sort, prem)
           | _ -> None
           end
       | IfPr _ | LetPr _ ->
@@ -1117,7 +1237,7 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         if not (variables_bound bound right) then
           fail "plug has an unbound output";
         [equation ~attrs:[Label (label "cool")] left right guards]
-    | RewriteCond (call, result) :: rest, (target, inner_sort) :: targets ->
+    | RewriteCond (call, result) :: rest, (target, inner_sort, premise) :: targets ->
         if not (variables_bound bound call) then
           fail "RulePr input is not bound before split";
         let needed = List.fold_left condition_variables
@@ -1127,7 +1247,7 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         (* With several execution premises, a hole is named after the relation
            of the premise it waits for, numbered only if that repeats. *)
         let stage_suffix =
-          let same (other, _) = other.it = target.it in
+          let same (other, _, _) = other.it = target.it in
           match List.length executions, List.length (List.filter same executions) with
           | 1, _ -> ""
           | _, 1 -> "-" ^ Prescan.rel_name index target
@@ -1144,12 +1264,13 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         let opened, returned, right, rest =
           match sequence_context index target with
           | Some context when target.it = source.id.it ->
-              let opens = opens_block index context source heated.rule target in
+              let opens = opens_block index context source heated.rule premise in
               let np =
                 if opens then nonproper_binding index context result heated.rule.at
                 else []
               in
-              open_hole ~opens index context sort hole result right,
+              open_hole ~stacks:(hole_stacks index context source heated.rule premise)
+                ~opens index context sort hole result right,
               App ("_~>_", [substitute np result; hole]), substitute np right,
               List.map (map_rule_condition_terms (substitute np)) rest
           | Some context ->

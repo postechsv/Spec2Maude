@@ -1,0 +1,33 @@
+;; Step/interrupt competes with Step/box: the BOX hole over the open LOOP is plugged after each step, so 0 ; LOOP(B) is reached.
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr* | LOOP instr*
+syntax config = nat; instr*
+
+relation Step: config ~> config
+
+rule Step/a:
+  z; A ~> 0; B
+
+rule Step/b:
+  z; B ~> z; V
+
+rule Step/box:
+  z; (BOX instr*) ~> z'; (BOX instr'*)
+  -- Step: z; instr* ~> z'; instr'*
+  hint(k_heatcool_proper "instr*")
+
+rule Step/loop:
+  z; (LOOP instr*) ~> z'; (LOOP instr'*)
+  -- Step: z; instr* ~> z'; instr'*
+  hint(k_heatcool_proper "instr*")
+
+rule Step/interrupt:
+  z; (BOX instr*) ~> z; instr*
+  -- if z = 0
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)

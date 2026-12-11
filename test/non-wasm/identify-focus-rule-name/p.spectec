@@ -1,0 +1,24 @@
+;; RunA/w and RunB/w share the rule name w: their identifyFocus helpers are named after relation and rule, so RunA(C) has no step.
+
+syntax c = A | B | C | D
+
+relation Step1: c ~> c
+relation Step2: c ~> c
+relation RunA: c ~> c
+relation RunB: c ~> c
+
+rule Step1/r:
+  A ~> B
+
+rule Step2/r:
+  C ~> D
+
+rule RunA/w:
+  c ~> c'
+  -- Step1: c ~> c'
+  hint(k_heatcool)
+
+rule RunB/w:
+  c ~> c'
+  -- Step2: c ~> c'
+  hint(k_heatcool)

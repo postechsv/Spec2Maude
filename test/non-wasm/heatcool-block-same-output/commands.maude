@@ -1,0 +1,8 @@
+mod DRV is
+  protecting SPEC2MAUDE-GENERATED .
+  sort St .
+  op exec : KCont -> St [ctor frozen (1)] .
+  vars K K2 : KCont .
+  crl [step] : exec(K) => exec(K2) if wrap(K) => K2 .
+endm
+search in DRV : exec(1 ; BOX(C)) =>* exec(K) .

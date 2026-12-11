@@ -1,0 +1,3 @@
+search in DRV : exec(ON ; BOX(A)) =>* exec(K) .
+K --> OFF ; BOX(B)
+K --> ON ; BOX(A)

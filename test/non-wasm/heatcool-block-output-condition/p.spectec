@@ -1,0 +1,25 @@
+;; Step/box has a condition on the premise output (z' =/= 0): the hole is never kept open, and a failed cooling is no state, so 1 ; BOX(A) is stuck as in the source.
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax config = nat; instr*
+
+relation Step: config ~> config
+
+rule Step/a:
+  z; A ~> 0; B
+
+rule Step/b:
+  z; B ~> z; V
+
+rule Step/box:
+  z; (BOX instr*) ~> z'; (BOX instr'*)
+  -- Step: z; instr* ~> z'; instr'*
+  -- if z' =/= 0
+  hint(k_heatcool_proper "instr*")
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)

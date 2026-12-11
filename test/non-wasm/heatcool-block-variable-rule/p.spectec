@@ -1,0 +1,28 @@
+;; Step/interrupt's sequence is a variable that matches BOX(B): Step/box's hole is plugged after each step, so 1 ; V is reached from 1 ; BOX(B).
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax config = nat; instr*
+
+relation Step: config ~> config
+
+rule Step/a:
+  0; A ~> 1; B
+
+rule Step/b:
+  1; B ~> 2; V
+
+rule Step/box:
+  z; (BOX instr*) ~> z'; (BOX instr'*)
+  -- Step: z; instr* ~> z'; instr'*
+  hint(k_heatcool)
+
+rule Step/interrupt:
+  1; instr ~> 1; V
+  -- if instr =/= B
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool "val* instr* instr_1*")

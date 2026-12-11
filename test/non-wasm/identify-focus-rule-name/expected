@@ -1,0 +1,3 @@
+search in SPEC2MAUDE-GENERATED : RunA(C) =>+ X:RunA-Request .
+search in SPEC2MAUDE-GENERATED : RunA(A) =>! X:SpectecTerminal .
+X:SpectecTerminal --> B
