@@ -448,9 +448,16 @@ and bind_structural_pattern index bound exp subject error =
   | StrE (fields, _) ->
       let exps = List.map snd fields in
       let subjects = pattern_subjects index "FIELD-PART" exps in
+      (* A field value is a SpectecTerminal, as in Term.translate_exp: a
+         stored (maude_map/maude_array) field keeps its stored value. *)
       let represented =
         List.map2
-          (fun (atom, _) value ->
+          (fun (atom, (field : exp)) value ->
+            let value =
+              match Prescan.stored_field index exp.note atom with
+              | Some _ -> value
+              | None -> Term.to_terminal index field.note value
+            in
             App ("field", [Term.qid_of_atom atom; value]))
           fields subjects
         |> Term.record_fields

@@ -1,1 +1,2 @@
-Unsupported
+search in SPEC2MAUDE-GENERATED : use =>! X:SpectecTerminal .
+X:SpectecTerminal --> {field('LIMIT, # 1) ; field('REFS, sized-map(1, 0 |=>
