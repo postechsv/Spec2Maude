@@ -1421,7 +1421,7 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
                 | CatE (a, b), CatE (a', b') -> same pairs a a' && same pairs b b'
                 | _ -> Il.Eq.eq_exp input output
           in
-          (* Each x' is a fresh name, bound only there: then the premise
+          (* Each x and each x' occurs once, and x' is a fresh name: then the premise
              output puts no constraint on the step, which the open hole does
              not check (z |-> z would require the step to keep z). *)
           let fresh pairs =
@@ -1430,7 +1430,9 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
               List.fold_left (fun set exp -> Il.Free.Set.union set (Il.Free.free_exp exp).varid)
                 Il.Free.Set.empty (inputs @ inner_inputs)
             in
-            List.length (List.sort_uniq compare outputs) = List.length outputs
+            let inputs = List.map fst pairs in
+            List.length (List.sort_uniq compare inputs) = List.length inputs
+            && List.length (List.sort_uniq compare outputs) = List.length outputs
             && List.for_all (fun y -> not (Il.Free.Set.mem y bound)) outputs
           in
           let reapplies =

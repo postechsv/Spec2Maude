@@ -1,0 +1,22 @@
+;; Step/box repeats z in its input (z; z) but its premise returns two values: the step must not run on with the second, so the hole is not kept open.
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V | C | D
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | C | D | A | B | BOX instr*
+syntax config = nat; nat; instr*
+relation Step: config ~> config
+
+rule Step/a:
+  z; z; A ~> 0; 2; B
+rule Step/b:
+  z; z; B ~> z; z; C
+rule Step/wrong:
+  0; 2; B ~> 3; 4; D
+rule Step/box:
+  z; z; (BOX instr*) ~> z'; z'; (BOX instr'*)
+  -- Step: z; z; instr* ~> z'; z''; instr'*
+  hint(k_heatcool_proper "instr*")
+rule Step/ctxt:
+  z; n; val* instr* instr_1* ~> z'; n'; val* instr'* instr_1*
+  -- Step: z; n; instr* ~> z'; n'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)
