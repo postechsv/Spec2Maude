@@ -37,14 +37,14 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | 가정 | 설명 | 확인 |
 |---|---|---|
 | 처음 넣는 항은 타입이 맞다 | relation과 함수에 넣는 항은 선언된 타입이어야 한다. 예: `syntax v = C nat -- if nat < 10`일 때 `C(11)`을 직접 넣으면 받아들여진다. 실행 중에는 이런 값이 만들어지지 않는다 (만드는 쪽이 조건을 검사한다). | [실행] |
-| 실행은 한 step씩 감싼다 | `hint(k_heatcool)` 규칙은 중간 항 `R(..) ~> hole`을 거친다. 실행·모델체킹은 `crl exec(C) => exec(C2) if Step(C) => C2 .`처럼 한 step 전체를 조건으로 감싸서, 중간 항이 상태로 남지 않게 해야 한다 (`wasm2maude/*-runtime.maude`가 이렇게 한다). 감싸지 않고 `search`하면 중간 항이 해로 보인다. | [실행] |
+| 실행은 한 step씩 감싼다 | `hint(k_heatcool)` 규칙은 중간 항 `R(..) ~> hole`을 거친다. 실행·모델체킹은 `crl exec(K) => exec(K2) if wrap(K) => K2 .` (`K K2 : KCont`)처럼 한 step 전체를 조건으로 감싸서, 중간 항이 상태로 남지 않게 해야 한다 (`wasm2maude/*-runtime.maude`가 이렇게 한다). 열린 hole 항(`KOpen`)만 `KCont`이고, cooling이 안 된 `R(..) ~> hole`은 `KCont`가 아니다 (6절). 감싸지 않고 `search`하면 중간 항이 해로 보인다. | [실행] |
 | `maude_disjoint` | 그 함수의 clause는 어떤 입력에도 많아야 하나만 적용된다. | [실행] |
 | `maude_assume "R"` | 생략한 premise `R`은 받아들이는 모든 입력에서 성립한다. | [코드] |
 | `maude_compute` | 그 relation은 입력마다 출력이 많아야 하나다 (함수적). 규칙마다 등식이 되므로, 아니면 등식이 서로 다른 결과를 낸다. | [코드] |
 
 ## 4. hint 목록
 
-번역기가 읽는 hint는 아래 15개뿐이다. 다른 hint(`desc`, `show`, `macro` 등)는 무시한다.
+번역기가 읽는 hint는 아래 20개뿐이다. 다른 hint(`desc`, `show`, `macro` 등)는 무시한다.
 
 ### 타입에 붙이는 것
 
@@ -54,6 +54,8 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `maude_subsort "u"` | `syntax` | 이 sort를 `u`의 subsort로 선언한다. 양쪽 모두 `maude_sort`가 있어야 한다. | [코드] |
 | `maude_array` | 레코드 필드 (`x*`) | 그 필드를 크기와 prelude ARRAY로 저장한다. 값이 0인 칸은 저장하지 않는다. `|e.f|`, `e.f[i]`로 읽는다. | [실행] |
 | `maude_map` | 레코드 필드 (`x*`) | 그 필드를 크기와 prelude MAP으로 저장한다. | [실행] |
+| `maude_proper "v"` | `syntax e` (`maude_sort`) | `v`(`e`의 `maude_sort` subsort)를 `e`의 값으로 본다. `e`의 list에 `Proper<E>List`(값이 아닌 첫 원소가 `maude_result`가 아님), `NonProper<E>List`(값만, 또는 그 원소가 `maude_result`), 값이 아닌 원소 하나의 sort `<E>NonValue`가 생긴다. | [코드] |
+| `maude_result` | variant case | 값은 아니지만 context 안에서 실행되지 않고 바깥 context가 소비하는 생성자(jump, trap). 위쪽 타입에 `maude_proper`가 필요하다. | [코드] |
 
 ### 함수에 붙이는 것
 
@@ -75,7 +77,9 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `maude_subsume` | `maude_compute` relation의 규칙 | 그 규칙의 결론을 계산과 별도의 검사 연산자로 번역한다. | [코드] |
 | `maude_trans "C" ...` | `maude_check` relation의 이행 규칙 | 가운데 항을 나열한 생성자들에서만 찾는다. | [코드] |
 | `k_heatcool` | 실행 premise(`~>`, `~>*`)가 있는 규칙 | 선택이다. 없으면 실행 premise를 rewrite condition으로 쓰는 `crl` 하나로 번역한다. 붙이면 heating(rule)과 cooling(등식)으로 번역한다. | [실행] |
-| `k_heatcool "v_1 ... v_k"` | 위와 같음 | 추가로 이 규칙을 sequence context로 본다. `v_1 ... v_k`는 결론 입력 sequence에서 하나의 변수로 묶어 매칭할 연속된 변수들(그룹)이고, 그중 정확히 하나(hole)가 실행 premise의 입력 sequence여야 한다. 그룹 밖 부분은 heating 패턴에 그대로 남는다. `-- if x =/= eps` (`/\`, `\/`) premise는 heating rule의 조건으로 남고, hint 없이 `identifyFocus` 앞의 filter equation들도 만든다 (`val* =/= eps \/ instr_1* =/= eps`: `filter(VAL+ INSTR+ INSTR_1*)`, `filter(VAL* INSTR+ INSTR_1+)`). relation에 `identifyFocus` 규칙이 생긴다 (6절). | [실행] |
+| `k_heatcool "v_1 ... v_k"` | 위와 같음 | 추가로 이 규칙을 sequence context로 본다. `v_1 ... v_k`는 결론 입력 sequence에서 하나의 변수로 묶어 매칭할 연속된 변수들(그룹)이고, 그중 정확히 하나(hole)가 실행 premise의 입력 sequence여야 한다. 그룹 밖 부분은 heating 패턴에 그대로 남는다. 다른 premise(`-- if x =/= eps` 등)는 heating rule의 조건으로 남는다. relation에 `identifyFocus` 규칙이 생긴다 (6절). 매개변수가 있는 relation의 sequence context는 Unsupported. | [실행] |
+| `k_heatcool_proper "v_1 ... v_k"` | 위와 같음 | `k_heatcool "v_1 ... v_k"`와 같고, 그룹을 sort로 값이 아닌 첫 원소에서 `VALS PINSTR INSTRS`(이름은 source 타입에서)로 나눈다. 값만 있는 sequence는 heating하지 않는다. 그룹이 실행 premise의 입력 sequence `x*` 하나뿐이면 sequence context가 아니고, 규칙 전체에서 `x*`를 그렇게 나눌 뿐이다. premise relation의 context가 `k_heatcool_proper`이면 이 hint가 필요하다. | [코드] |
+| `multiple_rule` | `k_heatcool "v_1 ... v_k"` 규칙 | heating rule을, 패턴의 sequence 변수 중 처음으로 비어 있지 않은 것으로 나눈 instance들로 만든다. 조건은 모두 유지한다. | [코드] |
 | `identifyFocus "i_1 ... i_k"` | sequence context relation의 규칙 (bridge로 패턴이 되는 규칙 포함) | 이 규칙에서 만든 `identifyFocus` 규칙에 source premise `i_1 < ... < i_k`번(1부터)을 조건으로 넣는다. `val^n`의 `n`처럼 focus 길이를 정하는 premise에 쓴다. 실행 premise, `otherwise`, 반복 premise, 없는 번호, sequence context가 있는데 `identifyFocus` 규칙이 안 생기는 규칙은 Unsupported. spec에 `k_heatcool` sequence context가 하나도 없으면 `identifyFocus` 규칙이 없으므로 이 hint는 무시된다(출력이 hint를 지운 spec과 같다). | [실행] |
 
 ## 5. 지원 범위: 거부되는 모양
@@ -112,12 +116,14 @@ rule R/ctxt:
 
 - **패턴은 규칙마다 하나다.** `R`의 다른 규칙 각각에 대해, 그 규칙의 결론 입력 모양을 sequence 안 어디서든 찾는 rule을 만든다. `identifyFocus(C[l p r]) => {l | C[p] | r}`.
 - **조건은 두 가지만 붙인다.** (1) 결론 입력 패턴 자체의 조건 (`typecheck(VAL, val)`, 다른 곳에서 정해진 `n`에 대한 `size(VAL*) = N`). (2) 그 규칙에 `hint(identifyFocus "i ...")`가 있으면 그 번호의 premise들 (예: `Step_read/block`의 `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`이 `val^m`의 `m`을 정한다). 둘 다 그 규칙이 적용될 때 항상 참인 조건이다. 나머지 조건은 focus가 실제로 실행될 때 그 규칙이 검사한다. 힌트가 없으면 `val^n`이 아무 길이로나 잘려 실행할 수 없는 자리도 후보로 나오고, 그 후보는 실행 단계에서 버려진다 (3절의 "한 step씩 감싼다" 가정). **[실행]**
-- **bridge.** premise가 다른 실행 relation 하나뿐인 규칙(예: `Step/pure: z; instr* ~> z; instr'*  -- Step_pure: instr* ~> instr'*`)은 결론 입력에 모양이 없다. 이 규칙은 "premise의 relation이 실행되면 이 relation도 실행된다"는 뜻이므로, premise의 relation의 규칙들로 패턴을 만든다. **[코드]**
+- **bridge.** premise가 다른 실행 relation 하나뿐이고, 규칙의 sequence가 그 premise에 나오는 변수인 규칙(sequence 전체를 넘긴다. 예: `Step/pure: z; instr* ~> z; instr'*  -- Step_pure: instr* ~> instr'*`)은 결론 입력에 모양이 없다. 이 규칙은 "premise의 relation이 실행되면 이 relation도 실행된다"는 뜻이므로, premise의 relation의 규칙들로 패턴을 만든다. sequence의 일부만 실행하는 규칙(`z; (BOX instr*)  -- Steps: z; instr* ~>* ...`)은 자기 패턴이 된다. **[코드]**
 - **focus가 있는지만 묻는 곳은 Bool이다.** focus rule마다 같은 패턴과 조건으로 `eq identifyFocusContext(C[l p r]) = true`도 만든다. `Step/ctxt-label`, `-handler`, `-frame`, `Steps/trans`의 heat 조건은 분할 결과를 쓰지 않으므로 검색 대신 `identifyFocusContext(..) = true`를 쓴다. 분할을 쓰는 sequence context 규칙(`Step/ctxt-instrs`)만 `identifyFocus`를 쓴다. **[코드]**
-- **slot의 sort는 context 변수의 타입에서 온다.** 값과 명령어를 번역기가 구분하지 않는다. **[코드]**
+- **slot의 sort는 context 변수의 타입에서 온다.** `k_heatcool_proper`가 없으면 값과 명령어를 구분하지 않는다. 있으면 `identifyFocus`/`identifyFocusContext`는 configuration의 sequence 외 성분, 그리고 sort로 나눈 sequence (앞의 값들, 값이 아닌 첫 원소, 나머지)를 받는다. 값이 아닌 원소가 없는 패턴은 Unsupported. **[코드]**
+- **`identifyFocus<Rule>`의 이름은 relation과 규칙에서 온다.** context가 없는 relation을 실행하는 premise의 시작 조건은 `identifyFocus` + 힌트 붙은 규칙의 relation과 이름(`identifyFocusStep-pure`)이다. 규칙 이름이 relation마다 겹치기 때문이다. **[코드]**
+- **열린 hole.** context가 있는 relation `R`에는 `KCont`(configuration과 열린 항), `KOpen < KCont`, `wrap`(가장 안쪽 configuration을 `R`로 실행), `close`(모든 hole을 plug)가 생긴다. `R`을 실행하는 premise의 hole `H`는 규칙이 다시 적용될 때만 열린 항 위에서 열린 채 남는다 (`KOpen ~> H`): 출력이 입력에서 premise 입력 변수를 같은 자리의 premise 출력 변수로 바꾼 것이고, 출력 변수는 새롭고 서로 다르며 입력과 선언 타입이 같고, 입력 변수도 서로 다르고, 다른 premise는 이 변수들을 쓰지 않는 `IfPr`뿐이어야 한다. 아니면 `K-OPEN ~> H = close(K-OPEN) ~> H`. block hole(premise 입력 sequence가 결론 configuration sequence 안 생성자 인자 하나 전체)은 추가로 `maude_proper`가 있고 다른 focus 패턴이 그 block을 다투지 않을 때만 열리고 `ProperConfig ~> H`로도 열리며, 안쪽 sequence가 `NonProper<E>List`일 때만 cooling한다. 다른 relation의 규칙은 받은 `KCont`를 `close`한다 (`heatcool.ml:open_hole`, `hole_stacks`, `opens_block`, `hintd.ml:reapplies_with_block`). **[코드]**
 
 ## 7. 확인하지 않은 것
 
-- Wasm이 아닌 실제 언어 spec 전체를 번역해 본 적은 없다. 비-Wasm 근거는 `test/non-wasm/`의 작은 예제 10개다.
+- Wasm이 아닌 실제 언어 spec 전체를 번역해 본 적은 없다. 비-Wasm 근거는 `test/non-wasm/`의 작은 예제들이다.
 - [코드] 표시 항목은 실행으로 확인하지 않았다.
 - 번역이 원본 의미를 보존한다는 증명은 없다.

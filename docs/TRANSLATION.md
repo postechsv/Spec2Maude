@@ -431,6 +431,10 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. This condition is not checked (it holds for Wasm `byte`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
 | `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Optional. Without it, a rule with execution premises is a conditional rule whose rewrite conditions are the premises (below). With it, translates the rule by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
+| `k_heatcool_proper "v_1 ... v_k"` (rule) | As `k_heatcool "v_1 ... v_k"`, and the group is split by sort at its first element that is not a value (`maude_proper` on the element type). A group that is only the input sequence `x*` of an execution premise is no sequence context: the rule splits `x*` so that the start condition takes the parts (`heatcool.ml:split_premise_sequence`). A rule whose premise relation has such a context needs it. |
+| `maude_proper "v"` (`syntax e`) | `v` (a `maude_sort` subsort of `e`) is the value type of `e`. Lists of `e` get the sorts `Proper<E>List` (first element that is not a value is not `maude_result`) and `NonProper<E>List` (values only, or the first such element is `maude_result`), and `<E>NonValue` for one element that is not a value (`hintd.ml:proper_of`, `typd.ml:proper_list`). |
+| `maude_result` (variant case) | The constructor is not a value but ends the work of a context (a jump or a trap); it needs `maude_proper` on a type above it (`hintd.ml:results_of`). |
+| `multiple_rule` (rule) | On a `k_heatcool "v_1 ... v_k"` rule: the heating rule becomes instances whose substitutions partition the sequence variables of its pattern by the first nonempty one; every instance keeps all conditions (`heatcool.ml:heat_rules`). |
 | `identifyFocus "i_1 ... i_k"` (rule) | The `identifyFocus` rule made from this rule keeps its premises `i_1 < ... < i_k` (counted from 1 in the source rule), in source order, as conditions. Use it for enabling conditions: premises that decide whether the rule applies to the focus without computing its result, such as a premise that fixes the length of an input part (the `n` of `val^n`, `Step_read/block`: `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`) or one that tells rules with the same input pattern apart (`Step/call_ref-func` and `-hostfunc-res`: `-- if fi.CODE = FUNC x (LOCAL t)* (instr*)` / `_HOSTFUNC hf`). A premise that computes the step's effect (`$hostcall`) is left to the rule, so the focus does not compute it twice. Ignored when the spec has no `k_heatcool` sequence context (there are no `identifyFocus` rules). Rejected: a rule that gives no `identifyFocus` rule while a sequence context exists, a missing or repeated position, an execution premise, `otherwise`, an iterated premise. |
 | `maude_kind` | Declares the result of a function with the partial arrow `~>`. A general function without this hint is declared with `->`. A function that contains a case premise check is also `~>` ([value construction and type constraints](#value-construction-and-type-constraints)). |
 | `maude_rule` | Translates a function that needs a rewrite premise to a request/rule. It keeps the source result and the possible branches. |
@@ -632,17 +636,18 @@ group is one run of variables in one sequence of the conclusion input and contai
 execution premise; otherwise it reports the hint as Unsupported. The hint chooses only where the sequence is split
 (by the heating match or by `identifyFocus`); every source decomposition is still one match. In Wasm,
 `Step/ctxt-instrs` groups the whole sequence, `"val* instr* instr_1*"` (1.0 and 2.0:
-`"val* admininstr* admininstr_1*"`), and is the only sequence context. A relation has at most one.
+`"val* admininstr* admininstr_1*"`), and is the only sequence context. A relation has at most one, and a sequence
+context of a relation with parameters is Unsupported (`heatcool.ml:open_declarations`). Other premises, such as
+`-- if (val* =/= eps \/ instr_1* =/= eps)`, stay conditions of the heating rule.
 
-**Filter.** A premise `-- if x =/= eps` over context variables `x` (sequence parts that are typed-list variables),
-combined by `/\` and `\/`, stays a condition of the heating rule. It also gives a filter on the group, tested before
-`identifyFocus`: one equation per disjunct of its disjunctive normal form, in which the disjunct's group variables
-have the nonempty list sort (`VAL+ : NeValList` for `val*`) and the others stay possibly empty. The hole is nonempty
-in the filter when every focus pattern has a part that is not of an iteration type, so that `identifyFocus` never
-returns an empty focus (`hintd.ml:has_element`); otherwise it stays possibly empty. A filter equation only says that
-some split of the group may satisfy the premise, so the filter is a necessary condition: it removes the
-`identifyFocus` search on a group that no split can satisfy (in Wasm, a one-element sequence), and the premise itself
-still decides the split that `identifyFocus` returns.
+**k_heatcool_proper.** With `k_heatcool_proper` the group is matched as `VALS PINSTR INSTRS` (names from the source
+types `val`, `instr`): the values before its first element that is not a value, that element (`<E>NonValue`), and
+the rest. Every sequence with such an element has exactly one such split; a sequence of values only is not heated.
+`identifyFocus` and `identifyFocusContext` then take the configuration components except the sequence, followed by
+the three parts (`heatcool.ml:focus_args`, `heatcool.ml:split_at_nonvalue`); a focus pattern whose sequence has no
+element that is not a value, or with a part before it whose sort is neither a value sort nor below `<E>NonValue`,
+is Unsupported. With `multiple_rule` the heating
+rule is split by the first nonempty sequence variable of `VALS PINSTR INSTRS` (example 3).
 
 The relation of a sequence context gets `identifyFocus`, which finds a part of the sequence that the relation can
 step:
@@ -652,12 +657,16 @@ op identifyFocus : Config -> FocusSearch [frozen (1)] .
 op {_|...|_} : L_1 .. L_m Config R_1 .. R_n -> FocusTarget [ctor] .   --- one slot per context variable
 ```
 
-- One rule per rule of the relation, except the sequence context itself: the rule's input sequence `p` anywhere in
+With `k_heatcool_proper` the domain is the configuration components except the sequence, then
+`VList ENonValue EList` (in Wasm 3.0 `SpectecTerminal ValList InstrNonValue InstrList`).
+
+- One rule per rule of the relation, except sequence contexts: the rule's input sequence `p` anywhere in
   the context sequence, `identifyFocus(C[l p r]) => {l | C[p] | r}`. The slots have the sorts of the context
-  variables, so in Wasm the prefix is a `ValList` because the source variable is `val*`; no value/instruction
-  partition is assumed.
-- A rule whose only premise steps another execution relation is a bridge (`Step/pure`, `Step/read`): the rules of that
-  relation give the patterns, unified into the bridge's input.
+  variables, so in Wasm the prefix is a `ValList` because the source variable is `val*`.
+- A rule whose only premise steps another execution relation is a bridge when the rule's sequence is a variable that
+  occurs in the premise: it passes its whole sequence on (`Step/pure`, `Step/read`). The rules of that relation give
+  the patterns, unified into the bridge's input. A rule that steps a part of its sequence
+  (`z; (BOX instr*)  -- Steps: z; instr* ~>* ...`) is a pattern of its own (`hintd.ml:focus_patterns`).
 - A pattern keeps the conditions of the rule's input patterns (membership such as `typecheck(VAL, val)`, the
   length of `val^n` when `n` is bound by another occurrence) and, in source order, the premises that the rule's
   `hint(identifyFocus "i ...")` selects (the `i`-th premises of the source rule, counted from 1). Each is a
@@ -666,7 +675,7 @@ op {_|...|_} : L_1 .. L_m Config R_1 .. R_n -> FocusTarget [ctor] .   --- one sl
   a split that no rule can step, and rules with the same input pattern (`call_ref-func`, `-hostfunc-res`) give the
   same focus twice. Execution premises are never kept: `Step/ctxt-label`, `-handler`, `-frame` give the patterns `LABEL_ n {..} instr*`, ... without a
   condition on the body, which the request checks after heating. A condition that runs `identifyFocus` on the body
-  would repeat the search of every nested context at every level (fib(5): 165,181 instead of 36,985 rewrites).
+  would repeat the search of every nested context at every level.
 - `identifyFocus` is defined by rules: one sequence may have several foci with different successors
   (trap-instrs: `c1 TRAP NOP` has the successors `TRAP`, `TRAP NOP`, `c1 TRAP`). An equation would keep one of them.
 - Each focus rule also gives `eq identifyFocusContext(C[l p r]) = true` with the same pattern and conditions
@@ -675,11 +684,36 @@ op {_|...|_} : L_1 .. L_m Config R_1 .. R_n -> FocusTarget [ctor] .   --- one sl
   rewrite condition has no such equation and is reported as Unsupported.
 
 The first execution premise on relation R has the start condition `identifyFocusContext(c)` when R has a sequence
-context. Otherwise its start condition is `identifyFocus<Rule>(c)`, a Bool equation per rule of R with the same
+context (with `k_heatcool_proper`, on the parts of `c`). Otherwise its start condition is `identifyFocus<Rule>(c)`,
+named after the relation and rule of the hinted rule (`identifyFocusStep-pure`; rule names repeat across relations),
+a Bool equation per rule of R with the same
 conditions as a focus pattern: the conditions of the rule's input patterns and the premises that its
 `hint(identifyFocus "i ...")` selects (`Step_read/block` checks `val^m` with `m` from its block type). Without them
 the heating also enters a request that the rule then rejects (`CONST 1  BLOCK` with a block type that takes no
 value). The answer is `true` or no result, so these are equations; a rewrite condition there is Unsupported.
+
+**Open holes.** A relation R with a sequence context also gets `KCont` (its configurations and open terms, below R's
+request sort), `KOpen < KCont`, `wrap : KCont -> Request` with `wrap(c) = R(c)`, and `close : KCont -> Config` with
+`close(c) = c`; with `maude_proper` on the sequence element also `ProperConfig < Config`, the configuration
+constructor on a `Proper<E>List` sequence (`heatcool.ml:open_declarations`). There is no `KCont ~> H`: a hole term is
+a `KCont` only when open (`KOpen`), so a configuration whose cooling fails is no driver state. For a hole `H` of a
+rule of R whose premise steps R (`heatcool.ml:open_hole`, `heatcool.ml:hole_stacks`):
+
+- `H` stays open over an open term (`op _~>_ : KOpen H -> KOpen`, `wrap(K-OPEN ~> H) = wrap(K-OPEN) ~> H`,
+  `ceq close(K-OPEN ~> H) = close(C') if c' := close(K-OPEN)`) only if its rule reapplies
+  (`hintd.ml:reapplies_with_block`): the rule output is its input with the premise-input variables replaced by the
+  premise-output variables at the same places; those output variables are fresh, distinct, and of the same declared
+  type as their inputs, and the input variables are distinct; every other premise is an `IfPr` that mentions none of
+  these variables. Otherwise `K-OPEN ~> H = close(K-OPEN) ~> H`.
+- A block hole, whose premise input sequence is by itself a whole constructor argument in the conclusion's
+  configuration sequence (exactly one such argument), stays open only if it also opens over a `ProperConfig`
+  (`heatcool.ml:opens_block`): `maude_proper` exists and no other focus pattern competes for the block (the block
+  constructor with a sequence that may be Proper, or a variable at the first non-value position that may hold the
+  block). Then also `op _~>_ : ProperConfig H -> KOpen`, `wrap(K-PROPER ~> H) = R(K-PROPER) ~> H`, and
+  `ceq close(K-PROPER ~> H) = close(C') if c' := K-PROPER`; the cooling plugs only an inner sequence of sort
+  `NonProper<E>List` (`NPINSTR'*`, `heatcool.ml:nonproper_binding`).
+- A premise of a rule of another relation on R (`Steps/trans` on `Step`) closes the returned term:
+  `ceq K-CONT ~> H = ... if c' := close(K-CONT)`.
 
 Variables keep their source names. A generated variable whose name a statement already uses gets a suffix (`VAL*-1`):
 Maude identifies variables by name.
@@ -687,16 +721,15 @@ Maude identifies variables by name.
 **State correspondence.** Every driver takes one step as one rule application whose condition runs the heating:
 
 ```maude
-crl [step] : exec(C) => exec(C2) if Step(C) => C2 .
+crl [step] : exec(K) => exec(K2) if wrap(K) => K2 .     --- K K2 : KCont (wasm2maude/*-runtime.maude)
 ```
 
 In the Kripke structure of a module, a state is an equivalence class of terms of the state kind modulo the equations,
 and a transition is one application of a rule at some position of a state term (Maude manual §12.2). The argument of
-`exec` is frozen (§5.3), so the only transition from `exec(C)` is `[step]` at the top. The heating, the
+`exec` is frozen (§5.3), so the only transition from `exec(K)` is `[step]` at the top. The heating, the
 `identifyFocus` search, the inner rule, and the cooling happen inside the proof of its rewrite condition (§5.3), so
-they are not transitions. One transition is one source `Step`. For fib(10), the model checker reaches 2,037 states,
-one per Wasm step, the same as the earlier equational K embedding (opt/kstate-embedding). This is a check on a
-deterministic finite input, not a proof.
+they are not transitions. One transition is one `Step` of the innermost configuration of `K`; the open-hole
+conditions above are meant to make it one source `Step` of `close(K)`. This is a design argument, not a proof.
 
 `Steps` and `Eval_expr` call `Step` through their own heating rules inside rewrite conditions of initialization; the
 context rules are rules of `Step`, so expressions with `LABEL_`, `HANDLER_`, `FRAME_` are stepped as well.
@@ -720,13 +753,13 @@ rule Step/pure:
 
 ```maude
 crl [step-pure-heat] : Step(Z ; INSTR*) => Step-pure(INSTR*) ~> hole-Step-pure(Z)
-  if identifyFocusPure(INSTR*) .
+  if identifyFocusStep-pure(INSTR*) .
 eq [step-pure-cool] : INSTR'* ~> hole-Step-pure(Z) = Z ; INSTR'* .
 
-eq [focus-pure-nop] : identifyFocusPure(NOP) = true .
+eq [focus-pure-nop] : identifyFocusStep-pure(NOP) = true .
 ```
 
-`Step_pure` has no sequence context, so the start condition is `identifyFocusPure`, one equation per `Step_pure` rule.
+`Step_pure` has no sequence context, so the start condition is `identifyFocusStep-pure` (relation `Step`, rule `pure`), one equation per `Step_pure` rule.
 
 ### 2. Step/read
 
@@ -739,10 +772,10 @@ rule Step/read:
 
 ```maude
 crl [step-read-heat] : Step(Z ; INSTR*) => Step-read(Z ; INSTR*) ~> hole-Step-read(Z)
-  if identifyFocusRead(Z ; INSTR*) .
+  if identifyFocusStep-read(Z ; INSTR*) .
 eq [step-read-cool] : INSTR'* ~> hole-Step-read(Z) = Z ; INSTR'* .
 
-eq [focus-read-local-get] : identifyFocusRead(Z ; LOCAL.GET(X-4)) = true .
+eq [focus-read-local-get] : identifyFocusStep-read(Z ; LOCAL.GET(X-4)) = true .
 ```
 
 ### 3. Step/ctxt-instrs (sequence context)
@@ -752,30 +785,36 @@ rule Step/ctxt-instrs:
   z; val* instr* instr_1*  ~>  z'; val* instr'* instr_1*
   -- Step: z; instr* ~> z'; instr'*
   -- if (val* =/= eps \/ instr_1* =/= eps)
-  hint(k_heatcool "val* instr* instr_1*")
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)
 ```
 
 ```maude
-op step-ctxt-instrs-filter : InstrList -> Bool .
-eq step-ctxt-instrs-filter(VAL+ (INSTR+ INSTR_1*)) = true .
-eq step-ctxt-instrs-filter(VAL* (INSTR+ INSTR_1+)) = true .
-crl [step-ctxt-instrs-heat] : Step(Z ; INSTRS) => Step(Z ; INSTR*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
-  if step-ctxt-instrs-filter(INSTRS) = true
-    /\ identifyFocus(Z ; INSTRS) => { VAL* | (Z ; INSTR*) | INSTR_1* }
+crl [step-ctxt-instrs-heat-1] : Step(Z ; (VALS+ (PINSTR INSTRS))) => Step(Z ; INSTR*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
+  if identifyFocus(Z, VALS+, PINSTR, INSTRS) => { VAL* | (Z ; INSTR*) | INSTR_1* }
     /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .
+crl [step-ctxt-instrs-heat-2] : Step(Z ; (PINSTR INSTRS+)) => ...   --- VALS = nil, INSTRS nonempty
+crl [step-ctxt-instrs-heat-3] : Step(Z ; PINSTR) => ...             --- VALS = INSTRS = nil
 eq [step-ctxt-instrs-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*) = Z' ; (VAL* (INSTR'* INSTR_1*)) .
+
+op _~>_ : KOpen Hole-Step-ctxt-instrs -> KOpen [frozen (2)] .
+eq wrap(K-OPEN ~> K-HOLE) = wrap(K-OPEN) ~> K-HOLE .
+ceq close(K-OPEN ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)) = close(Z' ; (VAL* (INSTR'* INSTR_1*)))
+  if Z' ; INSTR'* := close(K-OPEN) .
 ```
 
-The group `INSTRS` is a generated variable named after the hole's element type (`instr*` → `INSTRS`). Some `identifyFocus` rules:
+The group is `VALS PINSTR INSTRS` (`k_heatcool_proper`); `multiple_rule` splits the heating rule by the first
+nonempty one of `VALS`, `INSTRS`. The rule reapplies and `instr*` is part of a concatenation (no block), so its hole
+stays open over a `KOpen`. Some `identifyFocus` rules:
 
 ```maude
-rl [focus-nop] : identifyFocus(Z ; (VAL* (NOP INSTR_1*))) => { VAL* | (Z ; NOP) | INSTR_1* } .
-rl [focus-trap-instrs] : identifyFocus(Z ; (VAL*-1 (VAL* (TRAP (INSTR* INSTR_1*)))))
-    => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | INSTR_1* } .
-crl [focus-block] : identifyFocus(Z ; (VAL*-1 (VAL* (BLOCK(BT, INSTR*) INSTR_1*))))
+rl [focus-nop] : identifyFocus(Z, VAL*, NOP, INSTR_1*) => { VAL* | (Z ; NOP) | INSTR_1* } .
+crl [focus-trap-instrs] : identifyFocus(Z, VAL*-1 VAL*, TRAP, INSTR* INSTR_1*)
+    => { VAL*-1 | (Z ; (VAL* (TRAP INSTR*))) | INSTR_1* }
+  if _or_(VAL* =/= nil, INSTR* =/= nil) .
+crl [focus-block] : identifyFocus(Z, VAL*-1 VAL*, BLOCK(BT, INSTR*), INSTR_1*)
     => { VAL*-1 | (Z ; (VAL* BLOCK(BT, INSTR*))) | INSTR_1* }
-  if M-3 := size(VAL*) /\ T_1* ->- nil  T_2* := blocktype-(Z, BT) /\ M-3 = size(T_1*) .
-rl [focus-ctxt-label] : identifyFocus(Z ; (VAL* ((LABEL- N-3 { INSTR_0* } INSTR*) INSTR_1*)))
+  if M-3 := size(VAL*) /\ T_1* ->- nil  T_2* := blocktype-(Z, BT) /\ M-3 = size(T_1*) /\ N-3 := size(T_2*) .
+rl [focus-ctxt-label] : identifyFocus(Z, VAL*, LABEL- N-3 { INSTR_0* } INSTR*, INSTR_1*)
     => { VAL* | (Z ; (LABEL- N-3 { INSTR_0* } INSTR*)) | INSTR_1* } .
 ```
 
@@ -788,21 +827,30 @@ rl [focus-ctxt-label] : identifyFocus(Z ; (VAL* ((LABEL- N-3 { INSTR_0* } INSTR*
 rule Step/ctxt-label:
   z; (LABEL_ n `{instr_0*} instr*)  ~>  z'; (LABEL_ n `{instr_0*} instr'*)
   -- Step: z; instr* ~> z'; instr'*
-  hint(k_heatcool)
+  hint(k_heatcool_proper "instr*")
 ```
 
 ```maude
-crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } INSTR*)) => Step(Z ; INSTR*) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
-  if identifyFocusContext(Z ; INSTR*) .
-eq [step-ctxt-label-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*) .
+crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } (VALS (PINSTR INSTRS))))
+    => Step(Z ; (VALS (PINSTR INSTRS))) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
+  if identifyFocusContext(Z, VALS, PINSTR, INSTRS) .
+eq [step-ctxt-label-cool] : (Z' ; NPINSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } NPINSTR'*) .
+
+op _~>_ : KOpen Hole-Step-ctxt-label -> KOpen [frozen (2)] .
+op _~>_ : ProperConfig Hole-Step-ctxt-label -> KOpen [frozen (2)] .
+eq wrap(K-PROPER ~> K-HOLE-2) = Step(K-PROPER) ~> K-HOLE-2 .
+ceq close(K-PROPER ~> hole-Step-ctxt-label(INSTR_0*, N-3)) = close(Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*))
+  if Z' ; INSTR'* := K-PROPER .
 ```
 
-The label opens on any body. A body that cannot step (label-vals, br-label-zero, ... consume the label itself) leaves
-the request `Step(Z ; INSTR*)` without a result, so that heating only fails the enclosing condition.
+`instr*` is the premise's input sequence, so the hint is no sequence context: it splits `instr*` into
+`VALS PINSTR INSTRS`, and a body of values only is not heated. `instr*` is a whole argument of `LABEL_` (a block), so
+the hole stays open while the body is a `ProperInstrList`, and cools only a `NonProperInstrList` body (`NPINSTR'*`).
+The `KOpen` equations for `wrap` and `close` are as in example 3.
 
 ### 5. Step/ctxt-handler
 
-The same shape as ctxt-label, with the hole `hole-Step-ctxt-handler(CATCH*, N-3)`.
+The same shape as ctxt-label (`k_heatcool_proper "instr*"`), with the hole `hole-Step-ctxt-handler(CATCH*, N-3)`.
 
 ### 6. Step/ctxt-frame
 
@@ -810,16 +858,18 @@ The same shape as ctxt-label, with the hole `hole-Step-ctxt-handler(CATCH*, N-3)
 rule Step/ctxt-frame:
   s; f; (FRAME_ n `{f'} instr*)  ~>  s'; f; (FRAME_ n `{f''} instr'*)
   -- Step: s; f'; instr* ~> s'; f''; instr'*
-  hint(k_heatcool)
+  hint(k_heatcool_proper "instr*")
 ```
 
 ```maude
-crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } INSTR*)) => Step((S-2 ; F') ; INSTR*) ~> hole-Step-ctxt-frame(N-3, F)
-  if identifyFocusContext((S-2 ; F') ; INSTR*) .
-eq [step-ctxt-frame-cool] : ((S' ; F'') ; INSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } INSTR'*) .
+crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } (VALS (PINSTR INSTRS))))
+    => Step((S-2 ; F') ; (VALS (PINSTR INSTRS))) ~> hole-Step-ctxt-frame(N-3, F)
+  if identifyFocusContext(S-2 ; F', VALS, PINSTR, INSTRS) .
+eq [step-ctxt-frame-cool] : ((S' ; F'') ; NPINSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } NPINSTR'*) .
 ```
 
-Heating switches to the inner frame `F'` and keeps the outer frame `F` in the hole.
+Heating switches to the inner frame `F'` and keeps the outer frame `F` in the hole. The hole opens as in ctxt-label:
+`s`, `f'`, `instr*` become `s'`, `f''`, `instr'*` at the same places.
 
 ### 7. Steps/trans
 
@@ -828,19 +878,22 @@ rule Steps/trans:
   z; instr*  ~>*  z''; instr''*
   -- Step: z; instr*  ~>  z'; instr'*
   -- Steps: z'; instr'*  ~>*  z''; instr''*
-  hint(k_heatcool)
+  hint(k_heatcool_proper "instr*")
 ```
 
 ```maude
-crl [steps-trans-heat] : Steps(Z ; INSTR*) => Step(Z ; INSTR*) ~> hole-Steps-trans-Step
-  if identifyFocusContext(Z ; INSTR*) .
-eq [steps-trans-next] : (Z' ; INSTR'*) ~> hole-Steps-trans-Step = Steps(Z' ; INSTR'*) ~> hole-Steps-trans-Steps .
+crl [steps-trans-heat] : Steps(Z ; (VALS (PINSTR INSTRS))) => Step(Z ; (VALS (PINSTR INSTRS))) ~> hole-Steps-trans-Step
+  if identifyFocusContext(Z, VALS, PINSTR, INSTRS) .
+ceq [steps-trans-next] : K-CONT ~> hole-Steps-trans-Step = Steps(Z' ; INSTR'*) ~> hole-Steps-trans-Steps
+  if Z' ; INSTR'* := close(K-CONT) .
 eq [steps-trans-cool] : (Z'' ; INSTR''*) ~> hole-Steps-trans-Steps = Z'' ; INSTR''* .
 
 rl Steps(Z ; INSTR*) => Z ; INSTR* .
 ```
 
-Two execution premises give two holes. `Steps/refl` is a plain rule.
+Two execution premises give two holes. `Step` has a `k_heatcool_proper` sequence context, so the rule needs
+`k_heatcool_proper "instr*"` (`heatcool.ml:start_condition`), and its `Step` premise closes the returned `KCont`.
+`Steps/refl` is a plain rule.
 
 ### 8. Eval_expr
 
@@ -864,7 +917,7 @@ result plugs.
 
 ### Supported scope and verification
 
-Direct execution RulePrs, general conditions and bindings before and after execution, and chaining of multiple execution premises are supported. ElsePr and IterPr inside a hinted rule and rewrite-backed expressions are currently explicitly Unsupported. An unsupported structure is not silently reverted to a plain rule. The supported scope of the existing list contexts is kept.
+Direct execution RulePrs, general conditions and bindings before and after execution, and chaining of multiple execution premises are supported. ElsePr and IterPr inside a hinted rule, rewrite-backed expressions, and a sequence context of a relation with parameters are currently explicitly Unsupported. An unsupported structure is not silently reverted to a plain rule. The supported scope of the existing list contexts is kept.
 
 Wasm 1.0 and 2.0 hint 7 of these rules (they have no `Step/ctxt-handler`).
 
