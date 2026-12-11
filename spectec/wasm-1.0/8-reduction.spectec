@@ -24,7 +24,7 @@ rule Steps/trans:
   z; admininstr*  ~>*  z''; admininstr''*
   -- Step: z; admininstr*  ~>  z'; admininstr'*
   -- Steps: z'; admininstr'*  ~>*  z''; admininstr''*
-  hint(k_heatcool)
+  hint(k_heatcool_proper "admininstr*")
 
 
 ;; Expressions
@@ -163,12 +163,12 @@ rule Step_pure/trap-frame:
 rule Step/ctxt-label:
   z; (LABEL_ n `{instr_0*} admininstr*)  ~>  z'; (LABEL_ n `{instr_0*} admininstr'*)
   -- Step: z; admininstr* ~> z'; admininstr'*
-  hint(k_heatcool)
+  hint(k_heatcool_proper "admininstr*")
 
 rule Step/ctxt-frame:
   s; f; (FRAME_ n `{f'} admininstr*)  ~>  s'; f; (FRAME_ n `{f''} admininstr'*)
   -- Step: s; f'; admininstr* ~> s'; f''; admininstr'*
-  hint(k_heatcool)
+  hint(k_heatcool_proper "admininstr*")
 
 rule Step/ctxt-instrs:
   z; val* admininstr* admininstr_1*  ~>  z'; val* admininstr'* admininstr_1*

@@ -229,6 +229,100 @@ let rec flatten operator = function
   | App (name, args) when name = operator -> List.concat_map (flatten operator) args
   | term -> [term]
 
+(* Variable names from source type names: VALS for a list of val, PINSTR for
+   one element of instr that is not a value, INSTRS for a list of instr. *)
+let type_name name = String.uppercase_ascii (Prescan.sanitize name)
+let list_variable name = type_name name ^ "S"
+let nonvalue_variable name = "P" ^ type_name name
+
+let sequence_variable index typ =
+  match typ.it with
+  | IterT ({it = VarT (id, _); _}, _) -> list_variable id.it
+  | _ -> String.uppercase_ascii (Term.translate_sort index typ)
+
+(* With hint(k_heatcool_proper) on the sequence context, hint(maude_proper
+   "v") on its element type e gives the value type v: (v, e). *)
+let proper_types index (context : Hintd.context) =
+  if not context.proper then None
+  else
+    let metadata = Prescan.sort_metadata index in
+    let fail reason =
+      unsupported context.rule.at ("k_heatcool_proper: " ^ reason)
+    in
+    let element =
+      match Hintd.typed_list_owner metadata context.sequence with
+      | Some element -> element
+      | None -> fail "the group is not a typed list"
+    in
+    match Hintd.proper_value metadata element with
+    | Some value when List.mem value metadata.lists -> Some (value, element)
+    | Some value -> fail ("value type " ^ value ^ " has no typed list")
+    | None -> fail ("requires hint(maude_proper \"v\") on " ^ element)
+
+(* The sort of a sequence part: a variable's, or its constructor's. *)
+let part_sort index term =
+  let metadata = Prescan.sort_metadata index in
+  match term with
+  | Var variable -> Some variable.sort
+  | Const name | App (name, _) ->
+      metadata.owners
+      |> List.find_opt (fun (mixop, _) -> Prescan.mixop_name index mixop = name)
+      |> Option.map (fun (mixop, _) -> Hintd.constructor_sort metadata mixop)
+
+(* A sequence split at its first element that is not a value, by sort: the
+   values before it (each of sort <= v, or a list of such), the element
+   (sort <= <E>NonValue), and the rest. *)
+let split_at_nonvalue index (value, element) at parts =
+  let metadata = Prescan.sort_metadata index in
+  let edges = Hintd.subsort_edges metadata @ Hintd.proper_edges metadata in
+  let below target sort = Hintd.is_subsort edges [] sort target in
+  let value_lists =
+    metadata.lists
+    |> List.filter (below value)
+    |> List.concat_map (fun owner ->
+         let list = (Hintd.typed_sequence_representation owner).sort in
+         [list; "Ne" ^ list])
+  in
+  let is_value sort = below value sort || List.mem sort value_lists in
+  let is_nonvalue = below (Hintd.nonvalue_sort element) in
+  let rec go before = function
+    | part :: rest ->
+        begin match part_sort index part with
+        | Some sort when is_value sort -> go (part :: before) rest
+        | Some sort when is_nonvalue sort -> List.rev before, part, rest
+        | Some sort -> unsupported at
+            ("k_heatcool_proper: a part of sort " ^ sort
+             ^ " before the first element that is not a value")
+        | None -> unsupported at
+            "k_heatcool_proper: a sequence part has no known sort"
+        end
+    | [] -> unsupported at
+        "k_heatcool_proper: the sequence has no element that is not a value"
+  in
+  go [] (List.filter (fun part -> part <> Const "nil") parts)
+
+(* The arguments of identifyFocus and identifyFocusContext for a
+   configuration: with k_heatcool_proper, its other components, then its
+   sequence split at the first element that is not a value; otherwise the
+   configuration itself. *)
+let focus_args index (context : Hintd.context) at config =
+  match proper_types index context, config with
+  | None, _ -> [config]
+  | Some types, App (_, components) ->
+      let sequence = List.nth components context.frame.sequence_position in
+      let concat = (Prescan.sequence_representation index context.sequence).concat in
+      let values, element, rest =
+        split_at_nonvalue index types at (flatten concat sequence)
+      in
+      let others =
+        List.filteri (fun position _ -> position <> context.frame.sequence_position)
+          components
+      in
+      let sequence_of = Term.sequence_of_typ index context.sequence in
+      others @ [sequence_of values; element; sequence_of rest]
+  | Some _, (Var _ | Const _) ->
+      unsupported at "focused input does not match its configuration"
+
 (* The context variables and the hole: the source variables of the sequence
    context rule, e.g. val*, instr*, and instr_1* of z; val* instr* instr_1*. *)
 type slots =
@@ -263,7 +357,8 @@ let focus_target index (context : Hintd.context) slots config =
 let focus_condition index (context : Hintd.context) slots input =
   let _, rebuild = split_config index context.frame input context.rule.at in
   RewriteCond
-    ( App (helper index context "identifyFocus", [input])
+    ( App (helper index context "identifyFocus",
+           focus_args index context context.rule.at input)
     , focus_target index context slots (rebuild (Var slots.focus)) )
 
 (* The one input of a call of an execution relation. *)
@@ -440,11 +535,26 @@ let declarations index (context : Hintd.context) =
   let name = helper index context in
   let sorts = List.map (fun (_, typ) -> Term.translate_sort index typ) in
   let config_sort = Term.translate_sort index context.frame.config_typ in
+  (* identifyFocus arguments: the configuration, or with k_heatcool_proper
+     its other components and the three parts of its split sequence. *)
+  let arguments =
+    match proper_types index context with
+    | None -> [config_sort]
+    | Some (value, element) ->
+        (context.frame.components
+         |> List.filteri (fun position _ ->
+              position <> context.frame.sequence_position)
+         |> List.map (Term.translate_sort index))
+        @ [ (Hintd.typed_sequence_representation value).sort
+          ; Hintd.nonvalue_sort element
+          ; Term.translate_sort index context.sequence ]
+  in
   [ SortDecl (name "FocusSearch")
   ; SortDecl (name "FocusTarget")
   ; SubsortDecl (name "FocusTarget", name "FocusSearch")
-  ; op ~attrs:[Frozen [1]] (name "identifyFocus") [config_sort] (name "FocusSearch")
-  ; op (name "identifyFocusContext") [config_sort] "Bool"
+  ; op ~attrs:[Frozen (List.init (List.length arguments) (fun i -> i + 1))]
+      (name "identifyFocus") arguments (name "FocusSearch")
+  ; op (name "identifyFocusContext") arguments "Bool"
   ; op ~attrs:[Ctor] (name (target_operator context))
       (sorts context.left @ [config_sort] @ sorts context.right)
       (name "FocusTarget")
@@ -476,7 +586,9 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
     Term.sequence_of_typ index hole_typ
       (variable_terms slots.left @ flatten concat focus @ variable_terms slots.right)
   in
-  let left = App (name "identifyFocus", [rebuild sequence]) in
+  let left =
+    App (name "identifyFocus", focus_args index context pattern.rule.at (rebuild sequence))
+  in
   (* identifyFocusContext tests the context rule's whole sequence: the parts
      outside the group, renamed apart from the pattern's variables, around
      the group. *)
@@ -512,7 +624,9 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
   in
   [ rule ~label left right conditions
   ; equation ~attrs:[Label ("context-" ^ label)]
-      (App (name "identifyFocusContext", [rebuild whole])) (Const "true")
+      (App (name "identifyFocusContext",
+            focus_args index context pattern.rule.at (rebuild whole)))
+      (Const "true")
       equation_conditions
   ]
 
@@ -625,34 +739,22 @@ let outside_group index (context : Hintd.context) =
   lowered, rebuild, slots, before, after
 
 (* The group as the heating pattern matches it. With hint(k_heatcool_proper)
-   it is VALS PINSTR GROUP: the values before its first element that is not a
-   value, PINSTR (of sort <E>NonValue, hint(maude_proper "v") on the element
+   it is VALS PINSTR GROUP (names from the types val and instr): the values
+   before its first element that is not a value, PINSTR (of sort <E>NonValue, hint(maude_proper "v") on the element
    type e: proper or hint(maude_result)), and the rest.
    Every sequence with a non-value element has exactly one such split; a
    sequence of values only has nothing to execute and is not heated. *)
 let group_parts index (context : Hintd.context) taken group =
-  if not context.proper then [group]
-  else
-    let metadata = Prescan.sort_metadata index in
-    let fail reason =
-      unsupported context.rule.at ("k_heatcool_proper: " ^ reason)
-    in
-    let element =
-      match Hintd.typed_list_owner metadata context.sequence with
-      | Some element -> element
-      | None -> fail "the group is not a typed list"
-    in
-    let value =
-      match Hintd.proper_value metadata element with
-      | Some value when List.mem value metadata.lists -> value
-      | Some value -> fail ("value type " ^ value ^ " has no typed list")
-      | None -> fail ("requires hint(maude_proper \"v\") on " ^ element)
-    in
-    let fresh name sort = Var (rename_apart taken taken (generated_variable name sort)) in
-    [ fresh "VALS" (Hintd.typed_sequence_representation value).sort
-    ; fresh "PINSTR" (Hintd.nonvalue_sort element)
-    ; group
-    ]
+  match proper_types index context with
+  | None -> [group]
+  | Some (value, element) ->
+      let fresh name sort =
+        Var (rename_apart taken taken (generated_variable name sort))
+      in
+      [ fresh (list_variable value) (Hintd.typed_sequence_representation value).sort
+      ; fresh (nonvalue_variable element) (Hintd.nonvalue_sort element)
+      ; group
+      ]
 
 (* With hint(maude_proper) on the sequence element, the hole of a rule whose
    premise steps a whole nested sequence (a block such as LABEL) is plugged
@@ -732,12 +834,7 @@ let context_transitions index (context : Hintd.context) =
   in
   (* The group, named after the hole's element type: INSTRS for instr*. *)
   let group =
-    let name =
-      match (snd context.hole).it with
-      | IterT ({it = VarT (id, _); _}, _) ->
-          String.uppercase_ascii (Prescan.sanitize id.it) ^ "S"
-      | _ -> "SEQUENCE"
-    in
+    let name = sequence_variable index (snd context.hole) in
     Var (rename_apart taken taken
            (generated_variable name (Term.translate_sort index context.sequence)))
   in
@@ -884,12 +981,89 @@ let identify_statements index (heated : Hintd.heatcool) target args =
 let start_condition index (heated : Hintd.heatcool) target call =
   match sequence_context index target, call with
   | Some context, _ ->
+      if context.proper && not heated.proper then
+        unsupported heated.rule.at
+          "identifyFocusContext of a k_heatcool_proper context needs \
+           hint(k_heatcool_proper) on the premise sequence of this rule";
       let input = call_input index target call heated.rule.at in
       [], [EqCondition (BoolCond
-             (App (helper index context "identifyFocusContext", [input])))]
+             (App (helper index context "identifyFocusContext",
+                   focus_args index context heated.rule.at input)))]
   | None, App (_, args) -> identify_statements index heated target args
   | None, (Var _ | Const _) ->
       unsupported heated.rule.at "execution premise is not a relation call"
+
+(* hint(k_heatcool_proper "x*") on a rule that is not a sequence context: its
+   first execution premise steps x*, the sequence of a configuration of a
+   k_heatcool_proper context. x* becomes VALS PINSTR XS, its split at the
+   first element that is not a value, throughout the rule, so that
+   identifyFocusContext takes the parts; a sequence of values only has
+   nothing to step. *)
+let split_premise_sequence index (heated : Hintd.heatcool) (body : Reld.rule_body) =
+  let at = heated.rule.at in
+  let fail reason = unsupported at ("k_heatcool_proper: " ^ reason) in
+  let RuleD (_, quants, _, _, prems) = heated.rule.it in
+  (* The hinted variable, e.g. instr* of hint(k_heatcool_proper "instr*"). *)
+  let named =
+    match heated.group with
+    | Some [member] ->
+        let id, typ = Hintd.quant_type quants member.it at in
+        Prescan.source_variable index id typ
+    | Some _ | None -> fail "requires one sequence variable"
+  in
+  (* The sequence contexts of the execution premises whose input sequence is
+     the hinted variable. *)
+  let contexts =
+    prems |> List.concat_map (fun prem ->
+      match prem.it with
+      | RulePr (target, _, _, _) ->
+          begin match sequence_context index target with
+          | None -> []
+          | Some context ->
+              body.conditions |> List.filter_map (function
+                | RewriteCond ((App (name, _) as call), _)
+                  when name = Prescan.rel_name index target ->
+                    let input = call_input index target call at in
+                    begin match fst (split_config index context.frame input at) with
+                    | Var variable when variable.name = named.name -> Some (context, variable)
+                    | Var _ | Const _ | App _ -> None
+                    end
+                | RewriteCond _ | EqCondition _ -> None)
+          end
+      | IfPr _ | LetPr _ | ElsePr | IterPr _ -> [])
+  in
+  let context, variable =
+    match contexts with
+    | (context, variable) :: rest
+      when List.for_all (fun ((other : Hintd.context), other_variable) ->
+             other.source.id.it = context.Hintd.source.id.it
+             && other_variable = variable) rest -> context, variable
+    | _ :: _ -> fail "the hinted sequence is stepped by different relations"
+    | [] -> fail ("no execution premise steps `" ^ named.name ^ "` as its sequence")
+  in
+  let value, element =
+    match proper_types index context with
+    | Some types -> types
+    | None -> fail "the premise's sequence context has no hint(k_heatcool_proper)"
+  in
+  let taken =
+    variable_names
+      (List.fold_left condition_variables
+         (term_variables (term_variables [] body.left) body.right) body.conditions)
+  in
+  let fresh name sort = Var (rename_apart taken taken (generated_variable name sort)) in
+  let split =
+    Term.sequence_of_typ index context.sequence
+      [ fresh (list_variable value) (Hintd.typed_sequence_representation value).sort
+      ; fresh (nonvalue_variable element) (Hintd.nonvalue_sort element)
+      ; fresh (sequence_variable index context.sequence)
+          (Term.translate_sort index context.sequence) ]
+  in
+  let bindings = [variable, split] in
+  { body with
+    left = substitute bindings body.left
+  ; right = substitute bindings body.right
+  ; conditions = List.map (map_rule_condition_terms (substitute bindings)) body.conditions }
 
 (* A RulePr suspends this rule. Its result pattern resumes the remaining
    premises in source order; only live, already-bound variables enter a hole. *)
@@ -921,6 +1095,7 @@ let heatcool_rule index (heated : Hintd.heatcool) =
       index source.id source.params policy heated.rule
   in
   if body.otherwise then fail "ElsePr requires an explicit complement";
+  let body = if heated.proper then split_premise_sequence index heated body else body in
   let suffix = rule_name index source heated.ordinal heated.rule in
   let label = stage_label index source heated.ordinal heated.rule in
   let bound_condition variables = function

@@ -1409,6 +1409,26 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
       let names = String.concat " " (List.map (fun name -> name.it) group) in
       let at = (List.hd group).at in
       let fail reason = unsupported at ("group `" ^ names ^ "` " ^ reason) in
+      let subjects owner exps =
+        List.concat_map (sequence_subjects metadata owner) exps
+      in
+      (* A group that is only the input sequence of an execution premise has
+         nothing around it: no sequence context. With k_heatcool_proper the
+         rule only splits that sequence (Heatcool.split_premise_sequence). *)
+      let premise_names =
+        execution_premises execution_input_count premises
+        |> List.concat_map (fun (target, mixop, premise_head, _) ->
+             let target = find_relation metadata.relations target rule.at in
+             let target_inputs =
+               relation_inputs execution_input_count target mixop premise_head rule.at
+             in
+             List.concat_map (fun owner -> subjects owner target_inputs)
+               metadata.annotated)
+        |> List.filter_map source_name
+      in
+      match group with
+      | [member] when heated.proper && List.mem member.it premise_names -> None
+      | _ ->
       let inputs =
         relation_inputs execution_input_count relation relation.mixop head rule.at
       in
@@ -1424,9 +1444,6 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
         match source_name exp with
         | Some name -> List.exists (fun member -> member.it = name) group
         | None -> false
-      in
-      let subjects owner exps =
-        List.concat_map (sequence_subjects metadata owner) exps
       in
       let enclosing owner =
         subjects owner inputs
