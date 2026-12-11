@@ -413,7 +413,7 @@ let declarations index (context : Hintd.context) =
    finds a focus:
      rl identifyFocus(C[l p r]) => {l | C[p] | r} .
      eq identifyFocusContext(C[l p r]) = true .                              *)
-let translate_pattern cache index (context : Hintd.context)
+let translate_pattern cache index (context : Hintd.context) (before, after)
     (pattern : Hintd.focus_pattern) =
   let name = helper index context in
   let call, conditions = outer_call cache index pattern in
@@ -433,6 +433,23 @@ let translate_pattern cache index (context : Hintd.context)
       (variable_terms slots.left @ flatten concat focus @ variable_terms slots.right)
   in
   let left = App (name "identifyFocus", [rebuild sequence]) in
+  (* identifyFocusContext tests the context rule's whole sequence: the parts
+     outside the group, renamed apart from the pattern's variables, around
+     the group. *)
+  let outside = List.fold_left term_variables [] (before @ after) in
+  let pattern_variables =
+    List.fold_left condition_variables (term_variables [] call) conditions
+    @ slots.left @ [slots.focus] @ slots.right
+  in
+  let rename =
+    rename_apart (variable_names pattern_variables)
+      (variable_names (pattern_variables @ outside))
+  in
+  let around parts = List.map (map_term_variables rename) parts in
+  let whole =
+    Term.sequence_of_typ index context.sequence
+      (around before @ flatten concat sequence @ around after)
+  in
   let right = focus_target index context slots (rebuild focus) in
   let conditions =
     try schedule_rule_conditions left conditions with
@@ -451,29 +468,93 @@ let translate_pattern cache index (context : Hintd.context)
   in
   [ rule ~label left right conditions
   ; equation ~attrs:[Label ("context-" ^ label)]
-      (App (name "identifyFocusContext", [rebuild sequence])) (Const "true")
+      (App (name "identifyFocusContext", [rebuild whole])) (Const "true")
       equation_conditions
   ]
+
+(* hint(multiple_rule): the heating rule's instances under substitutions that
+   partition the sequence variables x_1 ... x_k of its heating pattern, in
+   order, by the first nonempty one:
+     theta_i     = {x_1 |-> nil, ..., x_(i-1) |-> nil, x_i |-> x_i+}
+     theta_(k+1) = {x_1 |-> nil, ..., x_k |-> nil} .
+   Every ground instance of the rule is an instance of exactly one of them.
+   Each instance keeps all conditions; none is dropped. *)
+let partition_variables index parts =
+  let metadata = Prescan.sort_metadata index in
+  let list_sorts =
+    "SpectecTerminals"
+    :: List.map (fun owner -> (Hintd.typed_sequence_representation owner).sort)
+         metadata.lists
+  in
+  List.filter_map (function
+      | Var variable when List.mem variable.sort list_sorts -> Some variable
+      | Var _ | Const _ | App _ -> None)
+    parts
+
+let nonempty_variable (variable : variable) =
+  let base =
+    if String.ends_with ~suffix:"*" variable.name
+    then String.sub variable.name 0 (String.length variable.name - 1)
+    else variable.name
+  in
+  let sort =
+    if variable.sort = "SpectecTerminals" then "SpectecNeTerminals"
+    else "Ne" ^ variable.sort
+  in
+  Var (generated_variable (base ^ "+") sort)
+
+let partition variables =
+  let empty = Const "nil" in
+  let rec go before = function
+    | [] -> [List.rev before]
+    | variable :: rest ->
+        List.rev ((variable, nonempty_variable variable) :: before)
+        :: go ((variable, empty) :: before) rest
+  in
+  go [] variables
+
+(* Drops the nil parts that a substitution leaves in a sequence. *)
+let rec without_nil = function
+  | App ("_ _", args) ->
+      begin match List.filter (fun arg -> arg <> Const "nil")
+                    (List.map without_nil args) with
+      | [] -> Const "nil"
+      | [arg] -> arg
+      | args -> App ("_ _", args)
+      end
+  | App (name, args) -> App (name, List.map without_nil args)
+  | (Var _ | Const _) as term -> term
+
+let heat_rules index (context : Hintd.context) label parts left right conditions =
+  if not context.multiple then [rule ~label:(label "heat") left right conditions]
+  else
+    match partition_variables index parts with
+    | [] -> unsupported context.rule.at
+        "multiple_rule: the heating pattern has no sequence variable"
+    | variables ->
+        partition variables
+        |> List.mapi (fun position bindings ->
+             let apply term = without_nil (substitute bindings term) in
+             rule ~label:(label ("heat-" ^ string_of_int (position + 1)))
+               (apply left) (apply right)
+               (List.map (fun condition ->
+                    map_rule_condition_terms apply condition)
+                  conditions))
 
 (* The sequence context rule itself: match the group as one sequence GROUP,
    heat at the focus that identifyFocus finds in it, and plug the inner result
    back between the context variables.
      crl R(C[a GROUP b]) => R'(C[x]) ~> hole-R-r(a, l, r, b)
-       if filter(GROUP) = true /\ identifyFocus(C[GROUP]) => {l | C[x] | r}
-          /\ ... .
+       if identifyFocus(C[GROUP]) => {l | C[x] | r} /\ ... .
      eq c' ~> hole-R-r(a, l, r, b) = C'[a l x' r b] .
-   The filter has one equation per alternative of the premises -- if x =/= eps,
-   with those group variables nonempty; the premises stay in the rule. Since a
-   filter equation only says that some split of GROUP may satisfy them, the
-   hole is nonempty in it only when every focus pattern has an element. *)
-let context_transitions index (context : Hintd.context) =
+   The premises stay in the rule. *)
+(* The context rule lowered, with its sequence, the configuration around it,
+   and the sequence parts before and after the group, which is a run of slot
+   variables: a and b of C[a l x r b]. *)
+let outside_group index (context : Hintd.context) =
   let lowered =
     Reld.lower_execution_rule index context.source.id context.source.params
       (execution_policy index context.source.id) [] context.ordinal context.rule
-  in
-  let (inner_call, inner_result), remaining =
-    delegated_condition context.rule.at
-      (Prescan.rel_name index context.inner_relation) lowered.conditions
   in
   let sequence, rebuild =
     split_config index context.frame (relation_input index context lowered.left)
@@ -481,7 +562,6 @@ let context_transitions index (context : Hintd.context) =
   in
   let slots = slots index context in
   let concat = (Prescan.sequence_representation index context.sequence).concat in
-  (* The parts before and after the group, which is a run of slot variables. *)
   let group_slots = slots.left @ [slots.focus] @ slots.right in
   let rec run slots parts =
     match slots, parts with
@@ -498,6 +578,43 @@ let context_transitions index (context : Hintd.context) =
         "the group is not a run of its translated sequence"
   in
   let before, after = split [] (flatten concat sequence) in
+  lowered, rebuild, slots, before, after
+
+(* The group as the heating pattern matches it. With hint(k_heatcool_proper)
+   it is VALS P GROUP: the values before its first proper element P (of sort
+   <E>Proper, hint(maude_proper "v") on the element type e), and the rest.
+   Every sequence with a proper element has exactly one such split; a
+   sequence of values only has nothing to execute and is not heated. *)
+let group_parts index (context : Hintd.context) taken group =
+  if not context.proper then [group]
+  else
+    let metadata = Prescan.sort_metadata index in
+    let fail reason =
+      unsupported context.rule.at ("k_heatcool_proper: " ^ reason)
+    in
+    let element =
+      match Hintd.typed_list_owner metadata context.sequence with
+      | Some element -> element
+      | None -> fail "the group is not a typed list"
+    in
+    let value =
+      match Hintd.proper_value metadata element with
+      | Some value when List.mem value metadata.lists -> value
+      | Some value -> fail ("value type " ^ value ^ " has no typed list")
+      | None -> fail ("requires hint(maude_proper \"v\") on " ^ element)
+    in
+    let fresh name sort = Var (rename_apart taken taken (generated_variable name sort)) in
+    [ fresh "VALS" (Hintd.typed_sequence_representation value).sort
+    ; fresh "PINSTR" (Hintd.proper_sort element)
+    ; group
+    ]
+
+let context_transitions index (context : Hintd.context) =
+  let lowered, rebuild, slots, before, after = outside_group index context in
+  let (inner_call, inner_result), remaining =
+    delegated_condition context.rule.at
+      (Prescan.rel_name index context.inner_relation) lowered.conditions
+  in
   let taken =
     variable_names
       (List.fold_left condition_variables
@@ -515,58 +632,15 @@ let context_transitions index (context : Hintd.context) =
     Var (rename_apart taken taken
            (generated_variable name (Term.translate_sort index context.sequence)))
   in
+  let parts = group_parts index context taken group in
+  let sequence parts = Term.sequence_of_typ index context.sequence parts in
   let left =
-    relation_call index context.source
-      [rebuild (Term.sequence_of_typ index context.sequence
-                  (before @ [group] @ after))]
+    relation_call index context.source [rebuild (sequence (before @ parts @ after))]
   in
   let label = stage_label index context.source context.ordinal context.rule in
-  let filter_name = label "filter" in
-  (* x* as VAL* and, when nonempty, as VAL+ of the nonempty list sort. *)
-  let filter_variable nonempty (id, typ) =
-    let variable = Prescan.source_variable index id typ in
-    if not nonempty then Var variable
-    else
-      let base =
-        if String.ends_with ~suffix:"*" variable.name
-        then String.sub variable.name 0 (String.length variable.name - 1)
-        else variable.name
-      in
-      Var (generated_variable (base ^ "+") ("Ne" ^ variable.sort))
-  in
-  let filter_equation alternative =
-    let focus_nonempty =
-      (Prescan.sequence_representation index (snd context.hole)).typed
-      && List.for_all (Hintd.has_element index.Prescan.sort_metadata)
-           context.patterns
-    in
-    let member variables (id, _) =
-      List.exists (fun ((other : id), _) -> other.it = id.it) variables
-    in
-    let part variable =
-      filter_variable
-        (member alternative variable
-         || (focus_nonempty && member [context.hole] variable))
-        variable
-    in
-    Eq (App (filter_name,
-             [Term.sequence_of_typ index context.sequence
-                (List.map part (context.left @ [context.hole] @ context.right))]),
-        Const "true", [])
-  in
-  let filter_statements, filter_conditions =
-    match context.filters with
-    | [[]] -> [], []
-    | filters ->
-        op filter_name [Term.translate_sort index context.sequence] "Bool"
-        :: List.map filter_equation filters,
-        [EqCondition (EqCond (App (filter_name, [group]), Const "true"))]
-  in
   (* The context rule's own variables are the slots: nothing to rename. *)
-  let identify = focus_condition index context slots (rebuild group) in
-  let conditions =
-    filter_conditions @ schedule_rule_conditions left (identify :: remaining)
-  in
+  let identify = focus_condition index context slots (rebuild (sequence parts)) in
+  let conditions = schedule_rule_conditions left (identify :: remaining) in
   let needed = term_variables [] lowered.right in
   let captures =
     List.fold_left term_variables [] before
@@ -583,10 +657,9 @@ let context_transitions index (context : Hintd.context) =
   ; op ~attrs:[Ctor] name (List.map (fun variable -> variable.sort) captures) hole_sort
   ; op ~attrs:[Frozen [2]] "_~>_" [request_sort; hole_sort] request_sort
   ]
-  @ filter_statements
-  @ [ rule ~label:(label "heat") left (App ("_~>_", [inner_call; hole])) conditions
-    ; Eq (App ("_~>_", [inner_result; hole]), lowered.right, [Label (label "cool")])
-    ]
+  @ heat_rules index context label (before @ parts @ after)
+      left (App ("_~>_", [inner_call; hole])) conditions
+  @ [ Eq (App ("_~>_", [inner_result; hole]), lowered.right, [Label (label "cool")]) ]
 
 let unlabeled attrs =
   List.filter (function Label _ -> false | Owise -> true) attrs
@@ -798,6 +871,10 @@ let heatcool_rule index (heated : Hintd.heatcool) =
 
 (* The statements for the hint(k_heatcool) rules of one relation. *)
 let translate_relation index id =
+  let outside context =
+    let _, _, _, before, after = outside_group index context in
+    before, after
+  in
   let cache = Hashtbl.create 4 in
   let sequence =
     match sequence_context index id with
@@ -805,7 +882,8 @@ let translate_relation index id =
     | Some context ->
         declarations index context
         @ (context.patterns
-           |> List.concat_map (translate_pattern cache index context)
+           |> List.concat_map
+                (translate_pattern cache index context (outside context))
            |> unique_candidates)
         @ context_transitions index context
   in

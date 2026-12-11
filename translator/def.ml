@@ -37,7 +37,14 @@ let sort_metadata_declarations metadata =
     Hintd.subsort_edges metadata
     |> List.map (fun (subsort, supersort) -> SubsortDecl (subsort, supersort))
   in
-  annotated @ edges
+  let proper_edges = Hintd.proper_edges metadata in
+  let proper =
+    List.sort_uniq compare (List.map fst proper_edges)
+    |> List.map (fun sort -> SortDecl sort)
+  in
+  annotated @ edges @ proper
+  @ List.map (fun (subsort, supersort) -> SubsortDecl (subsort, supersort))
+      proper_edges
 
 type script_translation =
   { sort_statements : statement list

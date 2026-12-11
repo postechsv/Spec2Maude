@@ -48,6 +48,7 @@ type t =
   ; edges : (maude_sort * maude_sort) list
   ; owners : (constructor * maude_sort list) list
   ; lists : maude_sort list
+  ; proper : (maude_sort * maude_sort) list
   ; stored : stored_fields
   }
 
@@ -610,6 +611,29 @@ let validate_list_families hints lists edges =
         lists)
     lists
 
+(* hint(maude_proper "v") on syntax e: the values of e are the terms of its
+   subsort v. Every other constructor of e or of a sort below e (not below v)
+   gets the subsort <C>Proper of its own sort C, and each <C>Proper is below
+   <E>Proper: a term of sort <E>Proper is an element of e that is not a value. *)
+let proper_of hints annotated edges =
+  hints
+  |> List.concat_map (fun (source, values) ->
+       hint_values "maude_proper" values
+       |> List.map (fun hint ->
+            let value =
+              match hint.hintexp.it with
+              | El.Ast.TextE value -> value
+              | _ -> unsupported_sort hint.hintid.at
+                  "maude_proper must name the value syntax type"
+            in
+            if not (List.mem source annotated) then
+              unsupported_sort hint.hintid.at "maude_proper requires maude_sort";
+            if not (List.mem value annotated
+                    && is_subsort edges [] value source) then
+              unsupported_sort hint.hintid.at
+                "maude_proper must name a maude_sort subsort of its type";
+            source, value))
+
 let scan_sorts script =
   let source = scan_source script in
   let definitions = source.definitions in
@@ -633,6 +657,7 @@ let scan_sorts script =
   let owners = constructor_owners_of definitions annotated in
   let annotated, edges, lists = add_meets definitions owners annotated edges lists in
   validate_list_families hints lists edges;
+  let proper = proper_of hints annotated edges in
   let type_env = Il.Env.env_of_script script in
   { type_env
   ; type_definitions = definitions
@@ -643,12 +668,44 @@ let scan_sorts script =
   ; edges
   ; owners
   ; lists
+  ; proper
   ; stored = stored_of type_env definitions hints
   }
 
 let annotated_sorts metadata = metadata.annotated
 
 let subsort_edges metadata = metadata.edges
+
+let proper_sort sort = String.capitalize_ascii sort ^ "Proper"
+
+(* The sorts whose own constructors are proper, each with the hinted type. *)
+let proper_owners metadata =
+  metadata.proper
+  |> List.concat_map (fun (top, value) ->
+       metadata.annotated
+       |> List.filter (fun sort ->
+            is_subsort metadata.edges [] sort top
+            && not (is_subsort metadata.edges [] sort value)
+            && (sort = top
+                || List.exists (fun (constructor, _) ->
+                       constructor_result_sort metadata constructor = sort)
+                     metadata.owners))
+       |> List.map (fun sort -> sort, top))
+
+let proper_edges metadata =
+  proper_owners metadata
+  |> List.concat_map (fun (sort, top) ->
+       (proper_sort sort, sort)
+       :: (if sort = top then [] else [proper_sort sort, proper_sort top]))
+
+(* The sort of a constructor's declaration: <C>Proper for a proper one. *)
+let constructor_sort metadata constructor =
+  let sort = constructor_result_sort metadata constructor in
+  if List.mem_assoc sort (proper_owners metadata) then proper_sort sort
+  else sort
+
+(* The value sort of a maude_proper type. *)
+let proper_value metadata sort = List.assoc_opt sort metadata.proper
 let typed_list_sorts metadata = metadata.lists
 
 let typed_parents metadata sort =
@@ -792,9 +849,7 @@ type focus_pattern =
    sequence that the heating matches as one variable; identifyFocus splits it.
    The hole x* is the group variable that is the premise's input sequence;
    l_i and r_j are the other group variables. The parts a and b outside the
-   group stay in the heating pattern. filters are the alternatives of the
-   premises -- if x =/= eps (combined by /\ and \/) as sets of nonempty
-   group variables; the premises themselves stay in the heating rule. *)
+   group stay in the heating pattern; the premises stay in the heating rule. *)
 type context =
   { source : relation
   ; ordinal : int
@@ -805,8 +860,9 @@ type context =
   ; right : (id * typ) list
   ; sequence : typ
   ; frame : frame
-  ; filters : (id * typ) list list
   ; patterns : focus_pattern list
+  ; multiple : bool
+  ; proper : bool
   }
 
 type heatcool =
@@ -814,6 +870,8 @@ type heatcool =
   ; ordinal : int
   ; rule : rule
   ; group : id list option  (* the variables of hint(k_heatcool "...") *)
+  ; multiple : bool  (* hint(multiple_rule) *)
+  ; proper : bool  (* hint(k_heatcool_proper) *)
   }
 
 let unsupported at reason =
@@ -825,7 +883,8 @@ let unique at absent ambiguous = function
   | _ -> unsupported at ambiguous
 
 let context_hint values =
-  values |> List.filter (fun hint -> hint.hintid.it = "k_heatcool")
+  values |> List.filter (fun hint ->
+    hint.hintid.it = "k_heatcool" || hint.hintid.it = "k_heatcool_proper")
 
 (* hint(k_heatcool) or hint(k_heatcool "v_1 ... v_k"), where v_1 ... v_k name
    the group: consecutive variables of the conclusion's input sequence. *)
@@ -1113,16 +1172,40 @@ let focus_patterns (metadata : t) execution_input_count contexts
   in
   visit [] [] context.inner_relation
 
-(* Whether every sequence that a focus pattern matches has an element: one of
-   its parts is not of an iteration type. *)
-let has_element (metadata : t) (pattern : focus_pattern) =
-  pattern.parts
-  |> List.exists (fun part ->
-       match (reduce_typ metadata.type_env part.note).it with
-       | IterT _ -> false
-       | _ -> true)
+(* hint(multiple_rule) on a rule with hint(k_heatcool "v_1 ... v_k"): its
+   heating rule is split into instances whose substitutions partition the
+   sequence variables of its heating pattern. *)
+let multiple_hint values =
+  values |> List.filter (fun hint -> hint.hintid.it = "multiple_rule")
+
+let rule_hint_values (metadata : t) relation_id rule_id =
+  metadata.context_hints
+  |> List.concat_map (fun (relation, rule, values, _) ->
+       if relation.it = relation_id.it && rule.it = rule_id.it then values
+       else [])
+
+let check_multiple (metadata : t) =
+  metadata.context_hints
+  |> List.iter (fun (relation_id, rule_id, values, (hintdef : hintdef)) ->
+       multiple_hint values |> List.iter (fun hint ->
+         let fail reason =
+           Util.Error.error hintdef.at "translation"
+             ("Unsupported: multiple_rule on " ^ relation_id.it ^ "/"
+              ^ rule_id.it ^ ": " ^ reason)
+         in
+         begin match hint.hintexp.it with
+         | El.Ast.SeqE [] -> ()
+         | _ -> fail "expects no argument"
+         end;
+         let groups =
+           context_hint (rule_hint_values metadata relation_id rule_id)
+           |> List.filter_map heatcool_group
+         in
+         if groups = [] then
+           fail "requires hint(k_heatcool \"v_1 ... v_k\") on the rule"))
 
 let scan_heatcool (metadata : t) execution_input_count =
+  check_multiple metadata;
   metadata.context_hints
   |> List.filter_map (fun (relation_id, rule_id, values, hintdef) ->
        match context_hint values with
@@ -1146,28 +1229,13 @@ let scan_heatcool (metadata : t) execution_input_count =
              | IterPr _ -> fail "IterPr is not supported in a heated rule") premises;
            if execution_premises execution_input_count premises = [] then
              fail "hint requires a direct execution RulePr";
-           Some ({source; ordinal; rule; group} : heatcool))
-
-(* The nonempty alternatives of a premise
-     -- if x_1 =/= eps \/ (x_2 =/= eps /\ x_3 =/= eps) ...
-   over context variables: [[x_1]; [x_2; x_3]]. None for any other premise. *)
-let rec nonempty_alternatives context_variable exp =
-  let both combine left right =
-    match nonempty_alternatives context_variable left,
-          nonempty_alternatives context_variable right with
-    | Some left, Some right -> Some (combine left right)
-    | _ -> None
-  in
-  match exp.it with
-  | CmpE (`NeOp, _, variable, {it = ListE []; _})
-  | CmpE (`NeOp, _, {it = ListE []; _}, variable) ->
-      Option.map (fun variable -> [[variable]]) (context_variable variable)
-  | BinE (`OrOp, _, left, right) -> both (@) left right
-  | BinE (`AndOp, _, left, right) ->
-      both (fun left right ->
-          List.concat_map (fun l -> List.map (fun r -> l @ r) right) left)
-        left right
-  | _ -> None
+           let multiple =
+             multiple_hint (rule_hint_values metadata relation_id rule_id) <> []
+           in
+           let proper = hint.hintid.it = "k_heatcool_proper" in
+           if proper && Option.is_none group then
+             fail "k_heatcool_proper requires a group of variables";
+           Some ({source; ordinal; rule; group; multiple; proper} : heatcool))
 
 (* The sequence context of a rule with hint(k_heatcool "v_1 ... v_k"): the
    conclusion input sequence that contains the group v_1 ... v_k as
@@ -1226,7 +1294,7 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
         | None, [] -> fail "is not a run of consecutive parts of its sequence"
       in
       let parts = sequence_parts subject in
-      let before, after = split [] parts in
+      ignore (split [] parts);
       if List.length (List.filter in_group parts) <> List.length group then
         fail "names a part more than once";
       let premise_sequences =
@@ -1242,39 +1310,6 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
       in
       let left, hole, right = around [] group in
       let variable name = quant_type quants name.it rule.at in
-      (* Context variables: the sequence parts that are typed-list variables. *)
-      let context_variables =
-        before @ after
-        |> List.filter_map source_name
-        |> List.map (fun name -> name $ at)
-        |> (@) group
-        |> List.map variable
-        |> List.filter (fun (_, typ) ->
-             match typ.it with
-             | IterT (_, List) -> (sequence_representation metadata typ).typed
-             | _ -> false)
-      in
-      let context_variable exp =
-        match exp.it, source_name exp with
-        | (VarE _ | IterE _), Some name ->
-            List.find_opt (fun (id, _) -> id.it = name) context_variables
-        | _ -> None
-      in
-      (* Each premise's alternatives combined with those of the earlier ones. *)
-      let filters =
-        List.fold_left
-          (fun filters premise ->
-            match premise.it with
-            | IfPr exp ->
-                begin match nonempty_alternatives context_variable exp with
-                | Some these ->
-                    List.concat_map (fun filter -> List.map (( @ ) filter) these)
-                      filters
-                | None -> filters
-                end
-            | RulePr _ | LetPr _ | ElsePr | IterPr _ -> filters)
-          [[]] premises
-      in
       Some
         ({ source = relation; ordinal; rule; inner_relation
          ; left = List.map variable left
@@ -1282,8 +1317,9 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
          ; right = List.map variable right
          ; sequence = subject.note
          ; frame = sequence_frame subject inputs rule.at
-         ; filters
          ; patterns = []
+         ; multiple = heated.multiple
+         ; proper = heated.proper
          }, owner)
 
 let scan_contexts metadata execution_input_count heated =

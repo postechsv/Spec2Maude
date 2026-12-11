@@ -192,8 +192,7 @@ let translate_union index target case_conditions typ =
 let translate_constructor index target case_conditions mixop typ =
   let constructor_name = Prescan.mixop_name index mixop in
   let constructor_sort =
-    Hintd.constructor_result_sort
-      (Prescan.sort_metadata index) mixop
+    Hintd.constructor_sort (Prescan.sort_metadata index) mixop
   in
   let components = Term.translate_components index typ in
   let values = components |> List.map (fun (value, _, _) -> value) in
