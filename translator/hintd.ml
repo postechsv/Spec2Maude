@@ -1317,6 +1317,52 @@ let check_multiple (metadata : t) =
          if groups = [] then
            fail "requires hint(k_heatcool \"v_1 ... v_k\") on the rule"))
 
+(* Whether the execution premise of a rule steps a block: its input sequence
+   is, by itself, a whole argument of a constructor inside the configuration
+   sequence of the rule input, as instr* in
+     z; (LABEL_ n `{instr_0*} instr* )  -- Step: z; instr* ~> z'; instr'*
+   and not a part of a concatenation, as instr* in
+     z; val* instr* instr_1*  -- Step: z; instr* ~> z'; instr'*
+   The values and instructions around a part can take part in its next step
+   (val^n and CALL_REF), so only the hole of a block may stay open while its
+   sequence is Proper. *)
+let steps_block (metadata : t) execution_input_count (frame : frame)
+    (source : relation) rule premise =
+  match premise.it with
+  | RulePr (target, _, mixop, head) ->
+      let RuleD (_, _, rule_mixop, rule_head, _) = rule.it in
+      let inputs =
+        relation_inputs execution_input_count source rule_mixop rule_head rule.at
+      in
+      let target = find_relation metadata.relations target premise.at in
+      let inner =
+        relation_inputs execution_input_count target mixop head premise.at
+      in
+      begin match source_name (framed_subject frame inner premise.at) with
+      | None -> false
+      | Some name ->
+          let whole exp =
+            match sequence_parts exp with
+            | [part] -> source_name part = Some name
+            | _ -> false
+          in
+          let rec occurs exp =
+            match exp.it with
+            | CaseE (mixop, {it = TupE components; _}, _) ->
+                List.exists (fun component ->
+                    (mixop <> frame.mixop && whole component) || occurs component)
+                  components
+            | CaseE (mixop, argument, _) ->
+                (mixop <> frame.mixop && whole argument) || occurs argument
+            | TupE exps | ListE exps -> List.exists occurs exps
+            | CatE (left, right) -> occurs left || occurs right
+            | SubE (exp, _, _) | LiftE exp -> occurs exp
+            | _ -> false
+          in
+          List.exists occurs inputs
+      end
+  | IfPr _ | LetPr _ | ElsePr | IterPr _ -> false
+
 let scan_heatcool (metadata : t) execution_input_count =
   check_multiple metadata;
   metadata.context_hints

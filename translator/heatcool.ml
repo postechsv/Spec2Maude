@@ -676,6 +676,23 @@ let nonproper_binding index (context : Hintd.context) result at =
 (* The KCont declarations of a hole of a sequence-context relation. With
    [opens], a hole around a ProperConfig is open (KOpen), and wrap steps
    inside it; a hole around a KOpen is always open. close plugs the hole. *)
+(* Whether the premise of rule [rule] of [source] that steps [target] steps
+   a block (Hintd.steps_block): then its hole stays open while Proper. *)
+let opens_block index (context : Hintd.context) (source : Hintd.relation) rule target =
+  let execution_input_count name =
+    match Prescan.relation_policy index (name $ no_region) with
+    | Ok (Prescan.Execution {input_count; _}) -> Some input_count
+    | Ok (Prescan.Compute _ | Prescan.Check _) | Error _ -> None
+  in
+  let RuleD (_, _, _, _, prems) = rule.it in
+  prems
+  |> List.exists (fun premise ->
+       match premise.it with
+       | RulePr (id, _, _, _) when id.it = target.it ->
+           Hintd.steps_block (Prescan.sort_metadata index) execution_input_count
+             context.frame source rule premise
+       | RulePr _ | IfPr _ | LetPr _ | ElsePr | IterPr _ -> false)
+
 let open_hole ~opens index (context : Hintd.context) hole_sort hole result right =
   let name = helper index context in
   let kopen = Var (generated_variable "K-OPEN" (name "KOpen")) in
@@ -749,7 +766,10 @@ let context_transitions index (context : Hintd.context) =
   ; op ~attrs:[Ctor] name (List.map (fun variable -> variable.sort) captures) hole_sort
   ; op ~attrs:[Frozen [2]] "_~>_" [request_sort; hole_sort] request_sort
   ]
-  @ open_hole ~opens:false index context hole_sort hole inner_result lowered.right
+  @ open_hole
+      ~opens:(opens_block index context context.source context.rule
+                context.inner_relation)
+      index context hole_sort hole inner_result lowered.right
   @ heat_rules index context label (before @ parts @ after)
       left (App ("_~>_", [inner_call; hole])) conditions
   @ [ Eq (App ("_~>_", [inner_result; hole]), lowered.right, [Label (label "cool")]) ]
@@ -949,8 +969,12 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         let opened, returned, right, rest =
           match sequence_context index target with
           | Some context when target.it = source.id.it ->
-              let np = nonproper_binding index context result heated.rule.at in
-              open_hole ~opens:true index context sort hole result right,
+              let opens = opens_block index context source heated.rule target in
+              let np =
+                if opens then nonproper_binding index context result heated.rule.at
+                else []
+              in
+              open_hole ~opens index context sort hole result right,
               App ("_~>_", [substitute np result; hole]), substitute np right,
               List.map (map_rule_condition_terms (substitute np)) rest
           | Some context ->
