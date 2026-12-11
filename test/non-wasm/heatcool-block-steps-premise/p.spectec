@@ -1,0 +1,33 @@
+;; Step/box steps the inside of BOX with the transitive Steps (config variable c): it is a block rule of its own, not a bridge to Steps.
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax config = nat; instr*
+
+relation Step: config ~> config
+relation Steps: config ~>* config
+
+rule Steps/refl:
+  c ~>* c
+
+rule Steps/trans:
+  c ~>* c''
+  -- Step: c ~> c'
+  -- Steps: c' ~>* c''
+
+rule Step/a:
+  z; A ~> z; B
+
+rule Step/b:
+  z; B ~> 7; V
+
+rule Step/box:
+  z; (BOX instr*) ~> z'; (BOX instr'*)
+  -- Steps: z; instr* ~>* z'; instr'*
+  hint(k_heatcool)
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)

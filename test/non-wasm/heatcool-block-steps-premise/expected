@@ -1,0 +1,6 @@
+search in DRV : exec(0 ; A BOX(A)) =>* exec(K) .
+K --> 0 ; A BOX(A)
+K --> 0 ; B BOX(A)
+K --> 7 ; V BOX(A)
+K --> 7 ; V BOX(B)
+K --> 7 ; V BOX(V)

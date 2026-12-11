@@ -1260,20 +1260,31 @@ let focus_patterns (metadata : t) execution_input_count contexts
     |> List.concat_map (fun (ordinal, rule) ->
          let RuleD (_, _, mixop, head, premises) = rule.it in
          let execution = execution_premises execution_input_count premises in
+         let inputs () =
+           relation_inputs execution_input_count relation mixop head rule.at
+         in
+         let subject () =
+           if relation.id.it = context.source.id.it then
+             framed_subject context.frame (inputs ()) rule.at
+           else sequence_subject metadata owner (inputs ()) rule.at
+         in
+         (* A bridge passes its whole sequence x* on to the premise; a rule
+            that steps a part of it (z; BOX instr* -- Steps: z; instr* ... )
+            is a pattern of its own. *)
+         let passes_whole_sequence premise =
+           match source_name (subject ()), premise.it with
+           | Some name, RulePr (_, _, _, premise_head) ->
+               Il.Free.Set.mem name (Il.Free.free_exp premise_head).varid
+           | None, _ | Some _, (IfPr _ | LetPr _ | ElsePr | IterPr _) -> false
+         in
          match execution, premises with
          | _ when is_context rule -> []
-         | [(target, _, _, premise)], [_] when target.it <> relation.id.it ->
+         | [(target, _, _, premise)], [_]
+           when target.it <> relation.id.it && passes_whole_sequence premise ->
              let bridge = {source = relation; ordinal; rule; premise} in
              visit (relation.id.it :: seen) (bridge :: bridges) target
          | _ ->
-             let inputs =
-               relation_inputs execution_input_count relation mixop head rule.at
-             in
-             let subject =
-               if relation.id.it = context.source.id.it then
-                 framed_subject context.frame inputs rule.at
-               else sequence_subject metadata owner inputs rule.at
-             in
+             let subject = subject () in
              [{ source = relation
               ; ordinal
               ; rule
