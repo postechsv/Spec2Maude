@@ -373,10 +373,72 @@ module Lists = struct
     ; eq (app sequence.lift [app "_?" [term element]]) (term element)
     ]
 
+  (* hint(maude_proper "v") on a typed list element e (K's KProper and
+     KResult): a list of e is ProperEList if its first element that is not a
+     value is proper, and NonProperEList otherwise: values only (VList), or
+     EResultList, whose first element that is not a value is an
+     hint(maude_result) constructor. Values are skipped, so every list has
+     exactly one of these sorts, whatever its association. *)
+  let k_sorts = [SortDecl "K"; SortDecl "KProper"; SortDecl "KResult";
+                 SubsortDecl ("KProper", "K"); SubsortDecl ("KResult", "K")]
+
+  let proper_name list = "Proper" ^ list_sort list
+  let result_name list = title list ^ "ResultList"
+  let nonproper_name list = "NonProper" ^ list_sort list
+  let ne_nonproper_name list = "Ne" ^ nonproper_name list
+
+  let proper_list (list, value, _) =
+    let lists = list_sort list and values = list_sort value in
+    let proper = proper_name list and result = result_name list in
+    let nonproper = nonproper_name list in
+    (* The nonempty ones, below both NonProperL and NeL. *)
+    let ne_nonproper = ne_nonproper_name list in
+    (* One element that is not proper: a value or an hint(maude_result) one. *)
+    let element = Hintd.nonproper_sort list in
+    [ SortDecl proper; SortDecl result; SortDecl nonproper; SortDecl ne_nonproper
+    ; SortDecl element
+    ; SubsortDecl (value, element)
+    ; SubsortDecl (Hintd.result_sort list, element)
+    ; SubsortDecl (element, list)
+    ; SubsortDecl (element, ne_nonproper)
+    ; SubsortDecl (Hintd.proper_sort list, proper)
+    ; SubsortDecl (Hintd.result_sort list, result)
+    ; SubsortDecl (nonempty_sort value, ne_nonproper)
+    ; SubsortDecl (result, ne_nonproper)
+    ; SubsortDecl (values, nonproper)
+    ; SubsortDecl (ne_nonproper, nonproper)
+    ; SubsortDecl (ne_nonproper, nonempty_sort list)
+    ; SubsortDecl (proper, nonempty_sort list)
+    ; SubsortDecl (nonproper, lists)
+    ; SubsortDecl (proper, "KProper")
+    ; SubsortDecl (nonproper, "KResult")
+    ; SubsortDecl (lists, "K")
+    ; op ~attrs:[Ctor; Ditto] "__" [values; proper] proper
+    ; op ~attrs:[Ctor; Ditto] "__" [proper; lists] proper
+    ; op ~attrs:[Ctor; Ditto] "__" [values; result] result
+    ; op ~attrs:[Ctor; Ditto] "__" [result; lists] result
+    ]
+
+  let family_edge (a, b) =
+    [ SubsortDecl (proper_name a, proper_name b)
+    ; SubsortDecl (result_name a, result_name b)
+    ; SubsortDecl (nonproper_name a, nonproper_name b)
+    ; SubsortDecl (ne_nonproper_name a, ne_nonproper_name b)
+    ; SubsortDecl (Hintd.nonproper_sort a, Hintd.nonproper_sort b)
+    ]
+
+  let proper_lists metadata =
+    match Hintd.proper_families metadata with
+    | [] -> []
+    | families ->
+        k_sorts @ List.concat_map proper_list families
+        @ List.concat_map family_edge (Hintd.proper_family_edges metadata)
+
   let statements metadata =
     let sorts = Hintd.typed_list_sorts metadata in
     root_edges metadata @ list_edges metadata
     @ List.concat_map lower_list sorts
+    @ proper_lists metadata
     @ List.concat_map repeat sorts
 
   let generated_statements metadata =

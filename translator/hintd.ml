@@ -49,6 +49,7 @@ type t =
   ; owners : (constructor * maude_sort list) list
   ; lists : maude_sort list
   ; proper : (maude_sort * maude_sort) list
+  ; results : (constructor * region) list
   ; stored : stored_fields
   }
 
@@ -634,6 +635,25 @@ let proper_of hints annotated edges =
                 "maude_proper must name a maude_sort subsort of its type";
             source, value))
 
+(* hint(maude_result) on a variant case: its constructor is not a value, yet
+   has no step inside an evaluation context; an enclosing context consumes it
+   (a jump or a trap). Like a value, it ends the work of a context. *)
+let results_of definitions =
+  definitions
+  |> List.concat_map (fun (_, insts) ->
+       insts
+       |> List.concat_map (fun inst ->
+            match inst.it with
+            | InstD (_, _, {it = VariantT cases; _}) ->
+                cases
+                |> List.filter_map (fun (mixop, _, hints) ->
+                     match hint_values "maude_result" hints with
+                     | [] -> None
+                     | (hint :: _) as markers ->
+                         require_flags "maude_result" markers;
+                         Some (mixop, hint.hintid.at))
+            | _ -> []))
+
 let scan_sorts script =
   let source = scan_source script in
   let definitions = source.definitions in
@@ -669,6 +689,7 @@ let scan_sorts script =
   ; owners
   ; lists
   ; proper
+  ; results = results_of definitions
   ; stored = stored_of type_env definitions hints
   }
 
@@ -677,6 +698,17 @@ let annotated_sorts metadata = metadata.annotated
 let subsort_edges metadata = metadata.edges
 
 let proper_sort sort = String.capitalize_ascii sort ^ "Proper"
+let result_sort sort = String.capitalize_ascii sort ^ "Result"
+let nonproper_sort sort = String.capitalize_ascii sort ^ "NonProper"
+let nonvalue_sort sort = String.capitalize_ascii sort ^ "NonValue"
+
+(* The maude_proper type above a sort that is not a value. *)
+let proper_top metadata sort =
+  metadata.proper
+  |> List.find_opt (fun (top, value) ->
+       is_subsort metadata.edges [] sort top
+       && not (is_subsort metadata.edges [] sort value))
+  |> Option.map fst
 
 (* The sorts whose own constructors are proper, each with the hinted type. *)
 let proper_owners metadata =
@@ -692,20 +724,98 @@ let proper_owners metadata =
                      metadata.owners))
        |> List.map (fun sort -> sort, top))
 
-let proper_edges metadata =
-  proper_owners metadata
-  |> List.concat_map (fun (sort, top) ->
-       (proper_sort sort, sort)
-       :: (if sort = top then [] else [proper_sort sort, proper_sort top]))
+let is_result metadata constructor =
+  List.exists (fun (constructor', _) -> Il.Eq.eq_mixop constructor constructor')
+    metadata.results
 
-(* The sort of a constructor's declaration: <C>Proper for a proper one. *)
+(* The sorts of the maude_result constructors, each with its proper type. *)
+let result_owners metadata =
+  metadata.results
+  |> List.map (fun (constructor, at) ->
+       let sort = constructor_result_sort metadata constructor in
+       match proper_top metadata sort with
+       | Some top -> sort, top
+       | None -> unsupported_sort at
+           "maude_result needs hint(maude_proper) on a type above its \
+            constructor, and the constructor must not be a value")
+  |> List.sort_uniq compare
+
+let proper_families_of metadata =
+  let below a b = is_subsort metadata.edges [] a b in
+  metadata.proper
+  |> List.concat_map (fun (top, value) ->
+       metadata.lists
+       |> List.filter (fun list -> below list top && not (below list value))
+       |> List.map (fun list -> list, value, top))
+
+(* <C>Proper < C and <C>Result < C, each below <E>Proper or <E>Result of
+   the maude_proper type e. *)
+let proper_edges metadata =
+  let below name (sort, top) =
+    (name sort, sort) :: (if sort = top then [] else [name sort, name top])
+  in
+  List.concat_map (below proper_sort) (proper_owners metadata)
+  @ List.concat_map (fun (top, _) -> [result_sort top, top]) metadata.proper
+  @ List.concat_map (fun (list, _, top) ->
+        below proper_sort (list, top) @ below result_sort (list, top)
+        @ below nonvalue_sort (list, top)
+        @ [proper_sort list, nonvalue_sort list; result_sort list, nonvalue_sort list])
+      (proper_families_of metadata)
+  @ List.concat_map (below result_sort) (result_owners metadata)
+  |> List.sort_uniq compare
+
+(* The sort of a constructor's declaration: <C>Result for a maude_result one,
+   <C>Proper for another proper one. *)
 let constructor_sort metadata constructor =
   let sort = constructor_result_sort metadata constructor in
-  if List.mem_assoc sort (proper_owners metadata) then proper_sort sort
+  if is_result metadata constructor then result_sort sort
+  else if List.mem_assoc sort (proper_owners metadata) then proper_sort sort
   else sort
 
 (* The value sort of a maude_proper type. *)
 let proper_value metadata sort = List.assoc_opt sort metadata.proper
+
+(* The typed lists that get the proper-list sorts of hint(maude_proper "v")
+   on e: every typed list l <= e that is not a list of values, with the
+   greatest typed list of values below l. A list sort between two of them
+   (a list of instr below a list of admininstr) needs its own sorts: the shared list
+   constructor needs a least sort. *)
+let proper_families metadata =
+  let below a b = is_subsort metadata.edges [] a b in
+  metadata.proper
+  |> List.concat_map (fun (top, value) ->
+       metadata.lists
+       |> List.filter (fun list -> below list top && not (below list value))
+       |> List.map (fun list ->
+            let values =
+              List.filter (fun v -> below v value && below v list) metadata.lists
+            in
+            match List.filter (fun v -> List.for_all (fun w -> below w v) values) values with
+            | [greatest] -> (list, greatest, top)
+            | _ -> unsupported_sort (sort_origin metadata.origins top)
+                ("maude_proper: the typed list of " ^ list
+                 ^ " has no greatest typed list of values below it")))
+
+(* NonProperEList, K's KResult, for a typed list element e with proper-list
+   sorts: a list of e with nothing left to heat. *)
+let nonproper_list metadata element =
+  if List.exists (fun (list, _, _) -> list = element) (proper_families metadata)
+  then Some ("NonProper" ^ String.capitalize_ascii element ^ "List")
+  else None
+
+(* ProperEList, K's KProper: a list of e with something left to heat. *)
+let proper_list metadata element =
+  Option.map (fun _ -> "Proper" ^ String.capitalize_ascii element ^ "List")
+    (nonproper_list metadata element)
+
+(* Pairs of proper-list families, the first below the second. *)
+let proper_family_edges metadata =
+  let families = List.map (fun (list, _, _) -> list) (proper_families metadata) in
+  List.concat_map (fun a ->
+      List.filter_map (fun b ->
+          if a <> b && is_subsort metadata.edges [] a b then Some (a, b) else None)
+        families)
+    families
 let typed_list_sorts metadata = metadata.lists
 
 let typed_parents metadata sort =
@@ -819,6 +929,7 @@ let sequence_element_wrappers metadata typ =
 type frame =
   { mixop : mixop
   ; config_typ : typ
+  ; components : typ list
   ; sequence_position : int
   }
 
@@ -994,7 +1105,9 @@ let sequence_frame subject inputs at =
           |> List.filter (fun (_, component) -> component == subject)
         with
         | [sequence_position, _] ->
-            Some {mixop; config_typ = exp.note; sequence_position}
+            Some {mixop; config_typ = exp.note;
+                  components = List.map (fun (component : exp) -> component.note) components;
+                  sequence_position}
         | [] -> None
         | _ -> unsupported exp.at
             "focused sequence occurs more than once in its configuration"

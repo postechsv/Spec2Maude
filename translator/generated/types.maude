@@ -8,6 +8,22 @@ fmod SPEC2MAUDE-SORTS is
   subsort val < instr .
 
   subsort instr < SpectecTerminal .
+
+  sort InstrNonValue .
+
+  sort InstrProper .
+
+  sort InstrResult .
+
+  subsort InstrNonValue < instr .
+
+  subsort InstrProper < InstrNonValue .
+
+  subsort InstrProper < instr .
+
+  subsort InstrResult < InstrNonValue .
+
+  subsort InstrResult < instr .
 endfm
 
 fmod SPEC2MAUDE-TYPES is
@@ -37,6 +53,58 @@ fmod SPEC2MAUDE-TYPES is
 
   subsort NeInstrList < InstrList .
 
+  sort K .
+
+  sort KProper .
+
+  sort KResult .
+
+  subsort KProper < K .
+
+  subsort KResult < K .
+
+  sort ProperInstrList .
+
+  sort InstrResultList .
+
+  sort NonProperInstrList .
+
+  sort NeNonProperInstrList .
+
+  sort InstrNonProper .
+
+  subsort val < InstrNonProper .
+
+  subsort InstrResult < InstrNonProper .
+
+  subsort InstrNonProper < instr .
+
+  subsort InstrNonProper < NeNonProperInstrList .
+
+  subsort InstrProper < ProperInstrList .
+
+  subsort InstrResult < InstrResultList .
+
+  subsort NeValList < NeNonProperInstrList .
+
+  subsort InstrResultList < NeNonProperInstrList .
+
+  subsort ValList < NonProperInstrList .
+
+  subsort NeNonProperInstrList < NonProperInstrList .
+
+  subsort NeNonProperInstrList < NeInstrList .
+
+  subsort ProperInstrList < NeInstrList .
+
+  subsort NonProperInstrList < InstrList .
+
+  subsort ProperInstrList < KProper .
+
+  subsort NonProperInstrList < KResult .
+
+  subsort InstrList < K .
+
   op nil : -> ValList [ctor] .
 
   op __ : ValList ValList -> ValList [ctor ditto] .
@@ -52,6 +120,14 @@ fmod SPEC2MAUDE-TYPES is
   op __ : NeInstrList InstrList -> NeInstrList [ctor ditto] .
 
   op __ : InstrList NeInstrList -> NeInstrList [ctor ditto] .
+
+  op __ : ValList ProperInstrList -> ProperInstrList [ctor ditto] .
+
+  op __ : ProperInstrList InstrList -> ProperInstrList [ctor ditto] .
+
+  op __ : ValList InstrResultList -> InstrResultList [ctor ditto] .
+
+  op __ : InstrResultList InstrList -> InstrResultList [ctor ditto] .
 
   op valRepeat : Nat val -> ValList .
 

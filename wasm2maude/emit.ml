@@ -25,7 +25,7 @@ let instantiate_term store module_ imports =
 let invoke store address arguments =
   T.app "invoke" [store; address; arguments]
 
-let step config = T.app "Step" [config]
+let step config = T.app "wrap" [config]
 
 type runtime_terms = {
   function_export : string;
@@ -118,7 +118,7 @@ let runtime_terms name =
       (variable (name "inputModule")) empty
     |> render
   in
-  let step = step (variable "C") |> render in
+  let step = step (variable "K") |> render in
   let initialized = pair z empty |> render in
   let finished = pair z (variable "RESULT") |> render in
   let store = T.app "spectec-store" [z] in
@@ -190,9 +190,9 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "mod %s is\n  protecting WASM-BUILTINS .\n\n" module_name;
   emit "  sort %s .\n" state;
   emit "  op %s : ValList -> %s [ctor] .\n" (name "call") state;
-  emit "  op %s : SpectecTerminal ValList -> %s [ctor frozen (1)] .\n"
+  emit "  op %s : KCont ValList -> %s [ctor frozen (1)] .\n"
     (name "init") state;
-  emit "  op %s : SpectecTerminal -> %s [ctor frozen (1)] .\n"
+  emit "  op %s : KCont -> %s [ctor frozen (1)] .\n"
     (name "exec") state;
   emit "  op %s : ValList -> %s [ctor] .\n\n" (name "result") state;
   emit "  op %s : -> SpectecTerminal .\n" (name "inputModule");
@@ -202,7 +202,7 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "  op %s : SpectecTerminals SpectecTerminals -> Bool .\n" (name "hasExport");
   emit "  op %s : SpectecTerminals ~> SpectecTerminals .\n" (name "exports");
   emit "  op %s : SpectecTerminal Nat ~> SpectecTerminals .\n\n" (name "exportsFrom");
-  emit "  vars C C2 Z XA : SpectecTerminal .\n";
+  emit "  vars C Z XA : SpectecTerminal .\n  vars K K2 : KCont .\n";
   emit "  vars NAME EXPORT-PREFIX EXPORTS : SpectecTerminals .\n";
   emit "  vars ARGS RESULT : ValList .\n  vars ADDR MAP-SIZE MAP-INDEX : Nat .\n";
   emit "  var MAP : TerminalMap .\n\n";
@@ -212,15 +212,15 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "%s" (exports_sequence name);
   emit "%s\n" (export_lookup name runtime);
   (* One rewrite of init or exec is one source step: the condition
-     Step(C) => C2 runs the heating, the inner rule, and the cooling of
-     hint(k_heatcool) rules. *)
+     wrap(K) => K2 runs Step on the innermost configuration of K, with the
+     heating, the inner rule, and the cooling of hint(k_heatcool) rules. *)
   emit "  crl [%s] : %s(ARGS) => %s(C, ARGS)\n    if %s => C .\n"
     (name "instantiate") (name "call") (name "init") runtime.instantiate;
-  emit "  crl [%s] : %s(C, ARGS) => %s(C2, ARGS)\n    if %s => C2 .\n"
+  emit "  crl [%s] : %s(K, ARGS) => %s(K2, ARGS)\n    if %s => K2 .\n"
     (name "init-step") (name "init") (name "init") runtime.step;
   emit "  rl [%s] : %s(%s, ARGS) => %s(%s) .\n"
     (name "invoke") (name "init") runtime.initialized (name "exec") runtime.invocation;
-  emit "  crl [%s] : %s(C) => %s(C2)\n    if %s => C2 .\n"
+  emit "  crl [%s] : %s(K) => %s(K2)\n    if %s => K2 .\n"
     (name "step") (name "exec") (name "exec") runtime.step;
   emit "  rl [%s] : %s(%s) => %s(RESULT) .\nendm\n"
     (name "finished") (name "exec") runtime.finished (name "result");

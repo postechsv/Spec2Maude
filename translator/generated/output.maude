@@ -28,6 +28,20 @@ mod SPEC2MAUDE-GENERATED is
 
   subsort FocusTarget < FocusSearch .
 
+  sort KCont .
+
+  sort KOpen .
+
+  subsort SpectecTerminal < KCont .
+
+  subsort KOpen < KCont .
+
+  subsort KCont < Step-Request .
+
+  sort ProperConfig .
+
+  subsort ProperConfig < SpectecTerminal .
+
   sort Hole-Step-ctxt-instrs .
 
   sort Hole-Step-pure .
@@ -972,217 +986,217 @@ mod SPEC2MAUDE-GENERATED is
 
   op instr : -> SpectecType .
 
-  op NOP : -> instr [ctor] .
+  op NOP : -> InstrProper [ctor] .
 
-  op UNREACHABLE : -> instr [ctor] .
+  op UNREACHABLE : -> InstrProper [ctor] .
 
-  op DROP : -> instr [ctor] .
+  op DROP : -> InstrProper [ctor] .
 
-  op SELECT : SpectecTerminals -> instr [ctor] .
+  op SELECT : SpectecTerminals -> InstrProper [ctor] .
 
-  op BLOCK : SpectecTerminal InstrList -> instr [ctor] .
+  op BLOCK : SpectecTerminal InstrList -> InstrProper [ctor] .
 
-  op LOOP : SpectecTerminal InstrList -> instr [ctor] .
+  op LOOP : SpectecTerminal InstrList -> InstrProper [ctor] .
 
-  op IF__ELSE_ : SpectecTerminal InstrList InstrList -> instr [ctor] .
+  op IF__ELSE_ : SpectecTerminal InstrList InstrList -> InstrProper [ctor] .
 
-  op BR : Nat -> instr [ctor] .
+  op BR : Nat -> InstrResult [ctor] .
 
-  op BR-IF : Nat -> instr [ctor] .
+  op BR-IF : Nat -> InstrProper [ctor] .
 
-  op BR-TABLE : SpectecTerminals Nat -> instr [ctor] .
+  op BR-TABLE : SpectecTerminals Nat -> InstrProper [ctor] .
 
-  op BR-ON-NULL : Nat -> instr [ctor] .
+  op BR-ON-NULL : Nat -> InstrProper [ctor] .
 
-  op BR-ON-NON-NULL : Nat -> instr [ctor] .
+  op BR-ON-NON-NULL : Nat -> InstrProper [ctor] .
 
-  op BR-ON-CAST : Nat SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op BR-ON-CAST : Nat SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op BR-ON-CAST-FAIL : Nat SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op BR-ON-CAST-FAIL : Nat SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op CALL : Nat -> instr [ctor] .
+  op CALL : Nat -> InstrProper [ctor] .
 
-  op CALL-REF : SpectecTerminal -> instr [ctor] .
+  op CALL-REF : SpectecTerminal -> InstrProper [ctor] .
 
-  op CALL-INDIRECT : Nat SpectecTerminal -> instr [ctor] .
+  op CALL-INDIRECT : Nat SpectecTerminal -> InstrProper [ctor] .
 
-  op RETURN : -> instr [ctor] .
+  op RETURN : -> InstrResult [ctor] .
 
-  op RETURN-CALL : Nat -> instr [ctor] .
+  op RETURN-CALL : Nat -> InstrProper [ctor] .
 
-  op RETURN-CALL-REF : SpectecTerminal -> instr [ctor] .
+  op RETURN-CALL-REF : SpectecTerminal -> InstrResult [ctor] .
 
-  op RETURN-CALL-INDIRECT : Nat SpectecTerminal -> instr [ctor] .
+  op RETURN-CALL-INDIRECT : Nat SpectecTerminal -> InstrProper [ctor] .
 
-  op THROW : Nat -> instr [ctor] .
+  op THROW : Nat -> InstrProper [ctor] .
 
-  op THROW-REF : -> instr [ctor] .
+  op THROW-REF : -> InstrResult [ctor] .
 
-  op TRY-TABLE : SpectecTerminal SpectecTerminals InstrList -> instr [ctor] .
+  op TRY-TABLE : SpectecTerminal SpectecTerminals InstrList -> InstrProper [ctor] .
 
-  op LOCAL.GET : Nat -> instr [ctor] .
+  op LOCAL.GET : Nat -> InstrProper [ctor] .
 
-  op LOCAL.SET : Nat -> instr [ctor] .
+  op LOCAL.SET : Nat -> InstrProper [ctor] .
 
-  op LOCAL.TEE : Nat -> instr [ctor] .
+  op LOCAL.TEE : Nat -> InstrProper [ctor] .
 
-  op GLOBAL.GET : Nat -> instr [ctor] .
+  op GLOBAL.GET : Nat -> InstrProper [ctor] .
 
-  op GLOBAL.SET : Nat -> instr [ctor] .
+  op GLOBAL.SET : Nat -> InstrProper [ctor] .
 
-  op TABLE.GET : Nat -> instr [ctor] .
+  op TABLE.GET : Nat -> InstrProper [ctor] .
 
-  op TABLE.SET : Nat -> instr [ctor] .
+  op TABLE.SET : Nat -> InstrProper [ctor] .
 
-  op TABLE.SIZE : Nat -> instr [ctor] .
+  op TABLE.SIZE : Nat -> InstrProper [ctor] .
 
-  op TABLE.GROW : Nat -> instr [ctor] .
+  op TABLE.GROW : Nat -> InstrProper [ctor] .
 
-  op TABLE.FILL : Nat -> instr [ctor] .
+  op TABLE.FILL : Nat -> InstrProper [ctor] .
 
-  op TABLE.COPY : Nat Nat -> instr [ctor] .
+  op TABLE.COPY : Nat Nat -> InstrProper [ctor] .
 
-  op TABLE.INIT : Nat Nat -> instr [ctor] .
+  op TABLE.INIT : Nat Nat -> InstrProper [ctor] .
 
-  op ELEM.DROP : Nat -> instr [ctor] .
+  op ELEM.DROP : Nat -> InstrProper [ctor] .
 
-  op LOAD : SpectecTerminal SpectecTerminals Nat SpectecTerminal -> instr [ctor] .
+  op LOAD : SpectecTerminal SpectecTerminals Nat SpectecTerminal -> InstrProper [ctor] .
 
-  op STORE : SpectecTerminal SpectecTerminals Nat SpectecTerminal -> instr [ctor] .
+  op STORE : SpectecTerminal SpectecTerminals Nat SpectecTerminal -> InstrProper [ctor] .
 
-  op VLOAD : SpectecTerminal SpectecTerminals Nat SpectecTerminal -> instr [ctor] .
+  op VLOAD : SpectecTerminal SpectecTerminals Nat SpectecTerminal -> InstrProper [ctor] .
 
-  op VLOAD-LANE : SpectecTerminal Nat Nat SpectecTerminal Nat -> instr [ctor] .
+  op VLOAD-LANE : SpectecTerminal Nat Nat SpectecTerminal Nat -> InstrProper [ctor] .
 
-  op VSTORE : SpectecTerminal Nat SpectecTerminal -> instr [ctor] .
+  op VSTORE : SpectecTerminal Nat SpectecTerminal -> InstrProper [ctor] .
 
-  op VSTORE-LANE : SpectecTerminal Nat Nat SpectecTerminal Nat -> instr [ctor] .
+  op VSTORE-LANE : SpectecTerminal Nat Nat SpectecTerminal Nat -> InstrProper [ctor] .
 
-  op MEMORY.SIZE : Nat -> instr [ctor] .
+  op MEMORY.SIZE : Nat -> InstrProper [ctor] .
 
-  op MEMORY.GROW : Nat -> instr [ctor] .
+  op MEMORY.GROW : Nat -> InstrProper [ctor] .
 
-  op MEMORY.FILL : Nat -> instr [ctor] .
+  op MEMORY.FILL : Nat -> InstrProper [ctor] .
 
-  op MEMORY.COPY : Nat Nat -> instr [ctor] .
+  op MEMORY.COPY : Nat Nat -> InstrProper [ctor] .
 
-  op MEMORY.INIT : Nat Nat -> instr [ctor] .
+  op MEMORY.INIT : Nat Nat -> InstrProper [ctor] .
 
-  op DATA.DROP : Nat -> instr [ctor] .
+  op DATA.DROP : Nat -> InstrProper [ctor] .
 
-  op REF.NULL : SpectecTerminal -> instr [ctor] .
+  op REF.NULL : SpectecTerminal -> InstrProper [ctor] .
 
-  op REF.IS-NULL : -> instr [ctor] .
+  op REF.IS-NULL : -> InstrProper [ctor] .
 
-  op REF.AS-NON-NULL : -> instr [ctor] .
+  op REF.AS-NON-NULL : -> InstrProper [ctor] .
 
-  op REF.EQ : -> instr [ctor] .
+  op REF.EQ : -> InstrProper [ctor] .
 
-  op REF.TEST : SpectecTerminal -> instr [ctor] .
+  op REF.TEST : SpectecTerminal -> InstrProper [ctor] .
 
-  op REF.CAST : SpectecTerminal -> instr [ctor] .
+  op REF.CAST : SpectecTerminal -> InstrProper [ctor] .
 
-  op REF.FUNC : Nat -> instr [ctor] .
+  op REF.FUNC : Nat -> InstrProper [ctor] .
 
-  op REF.I31 : -> instr [ctor] .
+  op REF.I31 : -> InstrProper [ctor] .
 
-  op I31.GET : SpectecTerminal -> instr [ctor] .
+  op I31.GET : SpectecTerminal -> InstrProper [ctor] .
 
-  op STRUCT.NEW : Nat -> instr [ctor] .
+  op STRUCT.NEW : Nat -> InstrProper [ctor] .
 
-  op STRUCT.NEW-DEFAULT : Nat -> instr [ctor] .
+  op STRUCT.NEW-DEFAULT : Nat -> InstrProper [ctor] .
 
-  op STRUCT.GET : SpectecTerminals Nat Nat -> instr [ctor] .
+  op STRUCT.GET : SpectecTerminals Nat Nat -> InstrProper [ctor] .
 
-  op STRUCT.SET : Nat Nat -> instr [ctor] .
+  op STRUCT.SET : Nat Nat -> InstrProper [ctor] .
 
-  op ARRAY.NEW : Nat -> instr [ctor] .
+  op ARRAY.NEW : Nat -> InstrProper [ctor] .
 
-  op ARRAY.NEW-DEFAULT : Nat -> instr [ctor] .
+  op ARRAY.NEW-DEFAULT : Nat -> InstrProper [ctor] .
 
-  op ARRAY.NEW-FIXED : Nat Nat -> instr [ctor] .
+  op ARRAY.NEW-FIXED : Nat Nat -> InstrProper [ctor] .
 
-  op ARRAY.NEW-DATA : Nat Nat -> instr [ctor] .
+  op ARRAY.NEW-DATA : Nat Nat -> InstrProper [ctor] .
 
-  op ARRAY.NEW-ELEM : Nat Nat -> instr [ctor] .
+  op ARRAY.NEW-ELEM : Nat Nat -> InstrProper [ctor] .
 
-  op ARRAY.GET : SpectecTerminals Nat -> instr [ctor] .
+  op ARRAY.GET : SpectecTerminals Nat -> InstrProper [ctor] .
 
-  op ARRAY.SET : Nat -> instr [ctor] .
+  op ARRAY.SET : Nat -> InstrProper [ctor] .
 
-  op ARRAY.LEN : -> instr [ctor] .
+  op ARRAY.LEN : -> InstrProper [ctor] .
 
-  op ARRAY.FILL : Nat -> instr [ctor] .
+  op ARRAY.FILL : Nat -> InstrProper [ctor] .
 
-  op ARRAY.COPY : Nat Nat -> instr [ctor] .
+  op ARRAY.COPY : Nat Nat -> InstrProper [ctor] .
 
-  op ARRAY.INIT-DATA : Nat Nat -> instr [ctor] .
+  op ARRAY.INIT-DATA : Nat Nat -> InstrProper [ctor] .
 
-  op ARRAY.INIT-ELEM : Nat Nat -> instr [ctor] .
+  op ARRAY.INIT-ELEM : Nat Nat -> InstrProper [ctor] .
 
-  op EXTERN.CONVERT-ANY : -> instr [ctor] .
+  op EXTERN.CONVERT-ANY : -> InstrProper [ctor] .
 
-  op ANY.CONVERT-EXTERN : -> instr [ctor] .
+  op ANY.CONVERT-EXTERN : -> InstrProper [ctor] .
 
-  op UNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op UNOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op BINOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op BINOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op TESTOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op TESTOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op RELOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op RELOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VVUNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VVUNOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VVBINOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VVBINOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VVTERNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VVTERNOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VVTESTOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VVTESTOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VUNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VUNOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VBINOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VBINOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VTERNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VTERNOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VTESTOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VTESTOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VRELOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VRELOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VSHIFTOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VSHIFTOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VBITMASK : SpectecTerminal -> instr [ctor] .
+  op VBITMASK : SpectecTerminal -> InstrProper [ctor] .
 
-  op VSWIZZLOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VSWIZZLOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VSHUFFLE : SpectecTerminal SpectecTerminals -> instr [ctor] .
+  op VSHUFFLE : SpectecTerminal SpectecTerminals -> InstrProper [ctor] .
 
-  op VEXTUNOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VEXTUNOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VEXTBINOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VEXTBINOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VEXTTERNOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VEXTTERNOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VNARROW : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VNARROW : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VCVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op VCVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op VSPLAT : SpectecTerminal -> instr [ctor] .
+  op VSPLAT : SpectecTerminal -> InstrProper [ctor] .
 
-  op VEXTRACT-LANE : SpectecTerminal SpectecTerminals Nat -> instr [ctor] .
+  op VEXTRACT-LANE : SpectecTerminal SpectecTerminals Nat -> InstrProper [ctor] .
 
-  op VREPLACE-LANE : SpectecTerminal Nat -> instr [ctor] .
+  op VREPLACE-LANE : SpectecTerminal Nat -> InstrProper [ctor] .
 
-  op LABEL-_{_}_ : Nat InstrList InstrList -> instr [ctor] .
+  op LABEL-_{_}_ : Nat InstrList InstrList -> InstrProper [ctor] .
 
-  op FRAME-_{_}_ : Nat SpectecTerminal InstrList -> instr [ctor] .
+  op FRAME-_{_}_ : Nat SpectecTerminal InstrList -> InstrProper [ctor] .
 
-  op HANDLER-_{_}_ : Nat SpectecTerminals InstrList -> instr [ctor] .
+  op HANDLER-_{_}_ : Nat SpectecTerminals InstrList -> InstrProper [ctor] .
 
-  op TRAP : -> instr [ctor] .
+  op TRAP : -> InstrResult [ctor] .
 
   op expr : -> SpectecType .
 
@@ -1792,9 +1806,19 @@ mod SPEC2MAUDE-GENERATED is
 
   op {_|_|_} : ValList SpectecTerminal InstrList -> FocusTarget [ctor] .
 
+  op wrap : KCont -> Step-Request .
+
+  op close : KCont -> SpectecTerminal .
+
+  op _;_ : SpectecTerminal ProperInstrList -> ProperConfig [ctor] .
+
   op hole-Step-ctxt-instrs : ValList InstrList -> Hole-Step-ctxt-instrs [ctor] .
 
   op _~>_ : Step-Request Hole-Step-ctxt-instrs -> Step-Request [frozen (2)] .
+
+  op _~>_ : KCont Hole-Step-ctxt-instrs -> KCont [frozen (2)] .
+
+  op _~>_ : KOpen Hole-Step-ctxt-instrs -> KOpen [frozen (2)] .
 
   op hole-Step-pure : SpectecTerminal -> Hole-Step-pure [ctor] .
 
@@ -1812,13 +1836,31 @@ mod SPEC2MAUDE-GENERATED is
 
   op _~>_ : Step-Request Hole-Step-ctxt-label -> Step-Request [frozen (2)] .
 
+  op _~>_ : KCont Hole-Step-ctxt-label -> KCont [frozen (2)] .
+
+  op _~>_ : KOpen Hole-Step-ctxt-label -> KOpen [frozen (2)] .
+
+  op _~>_ : ProperConfig Hole-Step-ctxt-label -> KOpen [frozen (2)] .
+
   op hole-Step-ctxt-handler : SpectecTerminals Nat -> Hole-Step-ctxt-handler [ctor] .
 
   op _~>_ : Step-Request Hole-Step-ctxt-handler -> Step-Request [frozen (2)] .
 
+  op _~>_ : KCont Hole-Step-ctxt-handler -> KCont [frozen (2)] .
+
+  op _~>_ : KOpen Hole-Step-ctxt-handler -> KOpen [frozen (2)] .
+
+  op _~>_ : ProperConfig Hole-Step-ctxt-handler -> KOpen [frozen (2)] .
+
   op hole-Step-ctxt-frame : Nat SpectecTerminal -> Hole-Step-ctxt-frame [ctor] .
 
   op _~>_ : Step-Request Hole-Step-ctxt-frame -> Step-Request [frozen (2)] .
+
+  op _~>_ : KCont Hole-Step-ctxt-frame -> KCont [frozen (2)] .
+
+  op _~>_ : KOpen Hole-Step-ctxt-frame -> KOpen [frozen (2)] .
+
+  op _~>_ : ProperConfig Hole-Step-ctxt-frame -> KOpen [frozen (2)] .
 
   op Steps : SpectecTerminal -> Steps-Request [frozen (1)] .
 
@@ -2230,7 +2272,7 @@ mod SPEC2MAUDE-GENERATED is
 
   var X : SpectecType .
 
-  vars W W_1 VALUE-3 EXTERNIDX FREE RECTYPE HEAPTYPE STORAGETYPE COMPTYPE VALTYPE ADDRTYPE LIMITS REFTYPE NUMTYPE PACKTYPE VECTYPE INN JNN FNN NT VT PT LT-2 CONSTTYPE LANETYPE AT_1 AT_2 HT_1 HT_2 DT JT EXTERNTYPE GT-2 MT TT TV TV_1 TU_1 TV'-2 HT RT T ZT FT CT QT AT TU'-2 LIM XT-2 MMT DT_1 ABSHEAPTYPE TYPEUSE TYPEVAR DEFTYPE FIELDTYPE TAGTYPE GLOBALTYPE MEMTYPE TABLETYPE PNN VNN INN_1 INN_2 FNN_2 FNN_1 LNN SHAPE SX JNN_1 JNN_2 HALF VALUE2 BLOCKTYPE REFTYPE-3 MEMARG NUMTYPE_1 NUMTYPE_2 VALUE3 VVUNOP-2 VVBINOP-2 VVTERNOP-2 VVTESTOP-2 ISHAPE BSHAPE ISHAPE_1 ISHAPE_2 SHAPE_1 SHAPE_2 FRAME C-2 REFTYPE_1 REFTYPE_2 NUMLIT UNOP-2 BINOP-2 TESTOP-2 RELOP-2 CVTOP-2 VUNOP-2 VBINOP-2 VTERNOP-2 VTESTOP-2 VRELOP-2 VSHIFTOP-2 VSWIZZLOP-2 VEXTUNOP-2 VEXTBINOP-2 VEXTTERNOP-2 VCVTOP-2 DATAMODE ELEMMODE MODULE-2 INIT C LCT_1 DT_N DEFTYPE_1 DEFTYPE_2 INDEX-ELEMENT REL-ARG1 REL-ARG2 REL-ARG3 HEAPTYPE' HEAPTYPE_1 HEAPTYPE_2 REL-INPUT3 REL-INPUT2 CASE-PART2 X_1 X_2 X_3 X_4 F F_1 F_2 ZERO-3 C_1-3 LNN_1 LNN_2 SX_1 SX_2 VALUE-21 VALUE-22 STORE-2 STATE EXTERNADDR S-2 Z TI MI FV SI AI EXN-2 TABLEINST TABLEINST' MEMINST MEMINST' RESULT RT' MODULEINST BT YY-2 C_2-3 NT_1 NT_2 SH SWIZZLOP INPUT-FIELD SH_1 SH_2 ENABLED-INPUT1 RT_2 RT_1 CATCH-2 AT' AO REL-OUTPUT1 ZT_2 FI HF S' RESULT-3 F' Z' F'' Z'' TYPE-2 TAGINST S_1 S_2 GLOBALINST FUNCCODE FUNCINST DATAINST OK-3 ELEMTYPE ELEMINST S_3 S_4 S_5 S_6 S_7 MODULEINST_0 Z''' S''' S'''' T_1-2 ST-2 XT_1-2 SUBTYPE EXTERNTYPE_1-2 LOCAL-2 TAG-2 GLOBAL-2 MEM-2 TABLE-2 FUNC-2 DATA-2 ELEM-2 START-2 IMPORT-2 EXPORT-2 C_3-3 : SpectecTerminal .
+  vars W W_1 VALUE-3 EXTERNIDX FREE RECTYPE HEAPTYPE STORAGETYPE COMPTYPE VALTYPE ADDRTYPE LIMITS REFTYPE NUMTYPE PACKTYPE VECTYPE INN JNN FNN NT VT PT LT-2 CONSTTYPE LANETYPE AT_1 AT_2 HT_1 HT_2 DT JT EXTERNTYPE GT-2 MT TT TV TV_1 TU_1 TV'-2 HT RT T ZT FT CT QT AT TU'-2 LIM XT-2 MMT DT_1 ABSHEAPTYPE TYPEUSE TYPEVAR DEFTYPE FIELDTYPE TAGTYPE GLOBALTYPE MEMTYPE TABLETYPE PNN VNN INN_1 INN_2 FNN_2 FNN_1 LNN SHAPE SX JNN_1 JNN_2 HALF VALUE2 BLOCKTYPE REFTYPE-3 MEMARG NUMTYPE_1 NUMTYPE_2 VALUE3 VVUNOP-2 VVBINOP-2 VVTERNOP-2 VVTESTOP-2 ISHAPE BSHAPE ISHAPE_1 ISHAPE_2 SHAPE_1 SHAPE_2 FRAME C-2 REFTYPE_1 REFTYPE_2 NUMLIT UNOP-2 BINOP-2 TESTOP-2 RELOP-2 CVTOP-2 VUNOP-2 VBINOP-2 VTERNOP-2 VTESTOP-2 VRELOP-2 VSHIFTOP-2 VSWIZZLOP-2 VEXTUNOP-2 VEXTBINOP-2 VEXTTERNOP-2 VCVTOP-2 DATAMODE ELEMMODE MODULE-2 INIT C LCT_1 DT_N DEFTYPE_1 DEFTYPE_2 INDEX-ELEMENT REL-ARG1 REL-ARG2 REL-ARG3 HEAPTYPE' HEAPTYPE_1 HEAPTYPE_2 REL-INPUT3 REL-INPUT2 CASE-PART2 X_1 X_2 X_3 X_4 F F_1 F_2 ZERO-3 C_1-3 LNN_1 LNN_2 SX_1 SX_2 VALUE-21 VALUE-22 STORE-2 STATE EXTERNADDR S-2 Z TI MI FV SI AI EXN-2 TABLEINST TABLEINST' MEMINST MEMINST' RESULT RT' MODULEINST BT YY-2 C_2-3 NT_1 NT_2 SH SWIZZLOP INPUT-FIELD SH_1 SH_2 ENABLED-INPUT1 RT_2 RT_1 CATCH-2 AT' AO REL-OUTPUT1 ZT_2 FI HF S' RESULT-3 K-CONFIG F' Z' F'' Z'' TYPE-2 TAGINST S_1 S_2 GLOBALINST FUNCCODE FUNCINST DATAINST OK-3 ELEMTYPE ELEMINST S_3 S_4 S_5 S_6 S_7 MODULEINST_0 Z''' S''' S'''' T_1-2 ST-2 XT_1-2 SUBTYPE EXTERNTYPE_1-2 LOCAL-2 TAG-2 GLOBAL-2 MEM-2 TABLE-2 FUNC-2 DATA-2 ELEM-2 START-2 IMPORT-2 EXPORT-2 C_3-3 : SpectecTerminal .
 
   vars I-2 VALUE-2 EXP EXP-1 J_1 J_2 : Int .
 
@@ -2239,6 +2281,28 @@ mod SPEC2MAUDE-GENERATED is
   vars INSTR* INSTR*-2 VALUE-16 INSTR_1* INSTR_2* EXPR INSTR'* RESULT-2 CASE-PART3 INSTR_1*-1 INSTR_0* INSTRS INSTR''* INSTR_D* INSTR_E* INSTR*-REST EXPR_G-2 EXPR_T-2 EXPR_F-2 : InstrList .
 
   vars VALUE-20 VAL* VAL'* VAL*-1 VAL_G* VAL*-REST : ValList .
+
+  var K-OPEN : KOpen .
+
+  var K-HOLE : Hole-Step-ctxt-instrs .
+
+  var K-CONT : KCont .
+
+  var VALS+ : NeValList .
+
+  var PINSTR : InstrNonValue .
+
+  var INSTRS+ : NeInstrList .
+
+  var K-HOLE-2 : Hole-Step-ctxt-label .
+
+  var K-PROPER : ProperConfig .
+
+  var NPINSTR'* : NonProperInstrList .
+
+  var K-HOLE-3 : Hole-Step-ctxt-handler .
+
+  var K-HOLE-4 : Hole-Step-ctxt-frame .
 
   eq valLift(nil) = nil .
 
@@ -7428,6 +7492,10 @@ mod SPEC2MAUDE-GENERATED is
       /\ size(MUT?) <= 1
       /\ RESULT-3 := with-array(Z, A, I, packfield-(ZT, VAL)) ; nil .
 
+  eq wrap(K-CONFIG) = Step(K-CONFIG) .
+
+  eq close(K-CONFIG) = K-CONFIG .
+
   rl [focus-unreachable] : identifyFocus(Z ; (VAL* (UNREACHABLE INSTR_1*))) => { VAL* | (Z ; UNREACHABLE) | INSTR_1* } .
 
   eq [context-focus-unreachable] : identifyFocusContext(Z ; (VAL* (UNREACHABLE INSTR_1*))) = true .
@@ -8230,8 +8298,21 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-array-set-oob] : identifyFocusContext(Z ; (VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (ARRAY.SET(X-4) INSTR_1*)))))) = true
     if typecheck(VAL, val) .
 
-  crl [step-ctxt-instrs-heat] : Step(Z ; INSTRS) => Step(Z ; INSTR*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
-    if identifyFocus(Z ; INSTRS) => { VAL* | (Z ; INSTR*) | INSTR_1* }
+  eq wrap(K-OPEN ~> K-HOLE) = wrap(K-OPEN) ~> K-HOLE .
+
+  ceq close(K-CONT ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)) = close(Z' ; (VAL* (INSTR'* INSTR_1*)))
+    if Z' ; INSTR'* := close(K-CONT) .
+
+  crl [step-ctxt-instrs-heat-1] : Step(Z ; (VALS+ (PINSTR INSTRS))) => Step(Z ; INSTR*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
+    if identifyFocus(Z ; (VALS+ (PINSTR INSTRS))) => { VAL* | (Z ; INSTR*) | INSTR_1* }
+      /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .
+
+  crl [step-ctxt-instrs-heat-2] : Step(Z ; (PINSTR INSTRS+)) => Step(Z ; INSTR*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
+    if identifyFocus(Z ; (PINSTR INSTRS+)) => { VAL* | (Z ; INSTR*) | INSTR_1* }
+      /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .
+
+  crl [step-ctxt-instrs-heat-3] : Step(Z ; PINSTR) => Step(Z ; INSTR*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
+    if identifyFocus(Z ; PINSTR) => { VAL* | (Z ; INSTR*) | INSTR_1* }
       /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .
 
   eq [step-ctxt-instrs-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*) = Z' ; (VAL* (INSTR'* INSTR_1*)) .
@@ -8561,27 +8642,49 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [step-read-cool] : INSTR'* ~> hole-Step-read(Z) = Z ; INSTR'* .
 
+  eq wrap(K-OPEN ~> K-HOLE-2) = wrap(K-OPEN) ~> K-HOLE-2 .
+
+  ceq close(K-CONT ~> hole-Step-ctxt-label(INSTR_0*, N-3)) = close(Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*))
+    if Z' ; INSTR'* := close(K-CONT) .
+
+  eq wrap(K-PROPER ~> K-HOLE-2) = Step(K-PROPER) ~> K-HOLE-2 .
+
   crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } INSTR*)) => Step(Z ; INSTR*) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
     if identifyFocusContext(Z ; INSTR*) .
 
-  eq [step-ctxt-label-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*) .
+  eq [step-ctxt-label-cool] : (Z' ; NPINSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } NPINSTR'*) .
+
+  eq wrap(K-OPEN ~> K-HOLE-3) = wrap(K-OPEN) ~> K-HOLE-3 .
+
+  ceq close(K-CONT ~> hole-Step-ctxt-handler(CATCH*, N-3)) = close(Z' ; (HANDLER- N-3 { CATCH* } INSTR'*))
+    if Z' ; INSTR'* := close(K-CONT) .
+
+  eq wrap(K-PROPER ~> K-HOLE-3) = Step(K-PROPER) ~> K-HOLE-3 .
 
   crl [step-ctxt-handler-heat] : Step(Z ; (HANDLER- N-3 { CATCH* } INSTR*)) => Step(Z ; INSTR*) ~> hole-Step-ctxt-handler(CATCH*, N-3)
     if identifyFocusContext(Z ; INSTR*) .
 
-  eq [step-ctxt-handler-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-handler(CATCH*, N-3) = Z' ; (HANDLER- N-3 { CATCH* } INSTR'*) .
+  eq [step-ctxt-handler-cool] : (Z' ; NPINSTR'*) ~> hole-Step-ctxt-handler(CATCH*, N-3) = Z' ; (HANDLER- N-3 { CATCH* } NPINSTR'*) .
+
+  eq wrap(K-OPEN ~> K-HOLE-4) = wrap(K-OPEN) ~> K-HOLE-4 .
+
+  ceq close(K-CONT ~> hole-Step-ctxt-frame(N-3, F)) = close((S' ; F) ; (FRAME- N-3 { F'' } INSTR'*))
+    if (S' ; F'') ; INSTR'* := close(K-CONT) .
+
+  eq wrap(K-PROPER ~> K-HOLE-4) = Step(K-PROPER) ~> K-HOLE-4 .
 
   crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } INSTR*)) => Step((S-2 ; F') ; INSTR*) ~> hole-Step-ctxt-frame(N-3, F)
     if identifyFocusContext((S-2 ; F') ; INSTR*) .
 
-  eq [step-ctxt-frame-cool] : ((S' ; F'') ; INSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } INSTR'*) .
+  eq [step-ctxt-frame-cool] : ((S' ; F'') ; NPINSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } NPINSTR'*) .
 
   rl Steps(Z ; INSTR*) => Z ; INSTR* .
 
   crl [steps-trans-heat] : Steps(Z ; INSTR*) => Step(Z ; INSTR*) ~> hole-Steps-trans-Step
     if identifyFocusContext(Z ; INSTR*) .
 
-  eq [steps-trans-next] : (Z' ; INSTR'*) ~> hole-Steps-trans-Step = Steps(Z' ; INSTR'*) ~> hole-Steps-trans-Steps .
+  ceq [steps-trans-next] : K-CONT ~> hole-Steps-trans-Step = Steps(Z' ; INSTR'*) ~> hole-Steps-trans-Steps
+    if Z' ; INSTR'* := close(K-CONT) .
 
   eq [steps-trans-cool] : (Z'' ; INSTR''*) ~> hole-Steps-trans-Steps = Z'' ; INSTR''* .
 

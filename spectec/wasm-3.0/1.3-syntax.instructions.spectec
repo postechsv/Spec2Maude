@@ -220,7 +220,7 @@ var bt : blocktype
 
 ;; Instructions
 
-syntax instr hint(desc "instruction") hint(maude_sort)
+syntax instr hint(desc "instruction") hint(maude_sort) hint(maude_proper "val")
 
 syntax instr/parametric hint(desc "parametric instruction") =
   | NOP
@@ -236,7 +236,7 @@ syntax instr/block hint(desc "block instruction") = ...
   | ...
 
 syntax instr/br hint(desc "branch instruction") = ...
-  | BR labelidx
+  | BR labelidx hint(maude_result)
   | BR_IF labelidx
   | BR_TABLE labelidx* labelidx
   | BR_ON_NULL labelidx
@@ -249,15 +249,15 @@ syntax instr/call hint(desc "function instruction") = ...
   | CALL funcidx
   | CALL_REF typeuse
   | CALL_INDIRECT tableidx typeuse
-  | RETURN
+  | RETURN hint(maude_result)
   | RETURN_CALL funcidx
-  | RETURN_CALL_REF typeuse
+  | RETURN_CALL_REF typeuse hint(maude_result)
   | RETURN_CALL_INDIRECT tableidx typeuse
   | ...
 
 syntax instr/exn hint(desc "exception instructions") = ...
   | THROW tagidx
-  | THROW_REF
+  | THROW_REF hint(maude_result)
   | TRY_TABLE blocktype list(catch) instr*
   | ...
 

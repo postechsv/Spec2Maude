@@ -42,25 +42,28 @@ mod WASM-RUN-DRIVER is
   including WASM-INVOCATION .
 
   --- One rewrite of init or exec is one source step: the condition
-  --- Step(C) => C2 runs the heating, the inner rule, and the cooling of
-  --- hint(k_heatcool) rules, so only configurations are states.
+  --- wrap(K) => K2 runs Step on the innermost configuration of K, with the
+  --- heating, the inner rule, and the cooling of hint(k_heatcool) rules.
+  --- A state is a configuration, possibly in sequence-context holes that
+  --- stay open while their inner sequence has something left to heat (KCont).
   sort RunState .
   op boot : -> RunState [ctor] .
-  op init : SpectecTerminal -> RunState [ctor frozen (1)] .
-  op exec : SpectecTerminal -> RunState [ctor frozen (1)] .
+  op init : KCont -> RunState [ctor frozen (1)] .
+  op exec : KCont -> RunState [ctor frozen (1)] .
   --- $invoke is undefined unless the arguments satisfy Val_ok.
   op invalid-invocation : -> RunState [ctor] .
 
-  vars C C2 Z : SpectecTerminal .
+  vars C Z : SpectecTerminal .
+  vars K K2 : KCont .
 
   crl [instantiate] : boot => init(C)
     if instantiate(emptyStore, inputModule, nil) => C .
-  crl [init-step] : init(C) => init(C2)
-    if Step(C) => C2 .
-  crl [invoke] : init(Z ; nil) => exec(C2)
-    if C2 := invocation(Z) /\ isConfig(C2) .
+  crl [init-step] : init(K) => init(K2)
+    if wrap(K) => K2 .
+  crl [invoke] : init(Z ; nil) => exec(C)
+    if C := invocation(Z) /\ isConfig(C) .
   crl [invalid-invocation] : init(Z ; nil) => invalid-invocation
     if not isConfig(invocation(Z)) .
-  crl [step] : exec(C) => exec(C2)
-    if Step(C) => C2 .
+  crl [step] : exec(K) => exec(K2)
+    if wrap(K) => K2 .
 endm

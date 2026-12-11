@@ -136,7 +136,7 @@ syntax instr/admin hint(desc "administrative instruction") =
   | LABEL_ n `{instr*} instr*   hint(show LABEL_%#% %%)
   | FRAME_ n `{frame} instr*    hint(show FRAME_%#% %%)
   | HANDLER_ n `{catch*} instr* hint(show HANDLER_%#% %%)
-  | TRAP
+  | TRAP hint(maude_result)
 
 
 ;; Configurations

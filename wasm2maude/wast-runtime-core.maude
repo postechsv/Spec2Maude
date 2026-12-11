@@ -82,9 +82,11 @@ mod WASM-WAST-CORE is
 
   op script.ready : SpectecTerminal InstanceEnv Commands
     -> ScriptState [ctor] .
-  --- run(C) holds the configuration C of a running command. One rewrite of
-  --- run is one source step: the condition Step(C) => C2 runs the heating,
-  --- the inner rule, and the cooling of hint(k_heatcool) rules, and takes the
+  --- run(K) holds the configuration of a running command, possibly in
+  --- sequence-context holes that stay open (KCont). One rewrite of run is one
+  --- source step: the condition wrap(K) => K2 runs Step on the innermost
+  --- configuration, with the heating, the inner rule, and the cooling of
+  --- hint(k_heatcool) rules, and takes the
   --- first successor in Maude's search order, the rule declared first. Where
   --- memory.grow or table.grow can both succeed and fail, that is the success
   --- rule, as in the reference interpreter. The command's completion rules
@@ -92,7 +94,7 @@ mod WASM-WAST-CORE is
   --- execution like the reference interpreter, so this driver is meant for
   --- rew, not for search or model checking.
   sort Run .
-  op run : SpectecTerminal -> Run [ctor frozen (1)] .
+  op run : KCont -> Run [ctor frozen (1)] .
   op script.module : Nat InstanceEnv Commands Run -> ScriptState [ctor] .
   op script.return : Nat InstanceEnv ResultPatterns Commands Run
     -> ScriptState [ctor] .
@@ -114,12 +116,13 @@ mod WASM-WAST-CORE is
 
   op runtimeResults : ValList -> Bool .
 
-  vars WSHC WSHC2 WSHM WSHS WSHF WSHMI WSHCURRENT WSHXA WSHHEAD : SpectecTerminal .
+  vars WSHC WSHM WSHS WSHF WSHMI WSHCURRENT WSHXA WSHHEAD : SpectecTerminal .
   var WSHVALUE : SpectecTerminal .
   vars WSHNAME WSHEXPORTPREFIX WSHLOCALS WSHEXPORTS : SpectecTerminals .
   vars WSHARGS WSHACTUAL : ValList .
   var WSHINSTRS : InstrList .
   var WSHCMDS : Commands .
+  vars WSHK WSHK2 : KCont .
   vars WSHIMPORTS WSHIMPORTS2 : ImportRefs .
   var WSHREQUIREMENT : ImportRequirement .
   var WSHLINK : LinkResult .
@@ -223,8 +226,8 @@ mod WASM-WAST-CORE is
     if match.value(WSHVALUE, WSHPATTERN) = match.yes .
   eq match.any(WSHVALUE, WSHALTERNATIVES) = match.no [owise] .
 
-  crl [step] : run(WSHC) => run(WSHC2)
-    if Step(WSHC) => WSHC2 .
+  crl [step] : run(WSHK) => run(WSHK2)
+    if wrap(WSHK) => WSHK2 .
 
   crl [module-start] :
     script.ready(WSHS, WSHENV,

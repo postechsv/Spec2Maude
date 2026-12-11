@@ -12,6 +12,44 @@ fmod SPEC2MAUDE-SORTS is
   subsort val < instr .
 
   subsort admininstr < SpectecTerminal .
+
+  sort AdmininstrNonValue .
+
+  sort AdmininstrProper .
+
+  sort AdmininstrResult .
+
+  sort InstrNonValue .
+
+  sort InstrProper .
+
+  sort InstrResult .
+
+  subsort AdmininstrNonValue < admininstr .
+
+  subsort AdmininstrProper < AdmininstrNonValue .
+
+  subsort AdmininstrProper < admininstr .
+
+  subsort AdmininstrResult < AdmininstrNonValue .
+
+  subsort AdmininstrResult < admininstr .
+
+  subsort InstrNonValue < AdmininstrNonValue .
+
+  subsort InstrNonValue < instr .
+
+  subsort InstrProper < AdmininstrProper .
+
+  subsort InstrProper < InstrNonValue .
+
+  subsort InstrProper < instr .
+
+  subsort InstrResult < AdmininstrResult .
+
+  subsort InstrResult < InstrNonValue .
+
+  subsort InstrResult < instr .
 endfm
 
 fmod SPEC2MAUDE-TYPES is
@@ -53,6 +91,110 @@ fmod SPEC2MAUDE-TYPES is
 
   subsort NeAdmininstrList < AdmininstrList .
 
+  sort K .
+
+  sort KProper .
+
+  sort KResult .
+
+  subsort KProper < K .
+
+  subsort KResult < K .
+
+  sort ProperInstrList .
+
+  sort InstrResultList .
+
+  sort NonProperInstrList .
+
+  sort NeNonProperInstrList .
+
+  sort InstrNonProper .
+
+  subsort val < InstrNonProper .
+
+  subsort InstrResult < InstrNonProper .
+
+  subsort InstrNonProper < instr .
+
+  subsort InstrNonProper < NeNonProperInstrList .
+
+  subsort InstrProper < ProperInstrList .
+
+  subsort InstrResult < InstrResultList .
+
+  subsort NeValList < NeNonProperInstrList .
+
+  subsort InstrResultList < NeNonProperInstrList .
+
+  subsort ValList < NonProperInstrList .
+
+  subsort NeNonProperInstrList < NonProperInstrList .
+
+  subsort NeNonProperInstrList < NeInstrList .
+
+  subsort ProperInstrList < NeInstrList .
+
+  subsort NonProperInstrList < InstrList .
+
+  subsort ProperInstrList < KProper .
+
+  subsort NonProperInstrList < KResult .
+
+  subsort InstrList < K .
+
+  sort ProperAdmininstrList .
+
+  sort AdmininstrResultList .
+
+  sort NonProperAdmininstrList .
+
+  sort NeNonProperAdmininstrList .
+
+  sort AdmininstrNonProper .
+
+  subsort val < AdmininstrNonProper .
+
+  subsort AdmininstrResult < AdmininstrNonProper .
+
+  subsort AdmininstrNonProper < admininstr .
+
+  subsort AdmininstrNonProper < NeNonProperAdmininstrList .
+
+  subsort AdmininstrProper < ProperAdmininstrList .
+
+  subsort AdmininstrResult < AdmininstrResultList .
+
+  subsort NeValList < NeNonProperAdmininstrList .
+
+  subsort AdmininstrResultList < NeNonProperAdmininstrList .
+
+  subsort ValList < NonProperAdmininstrList .
+
+  subsort NeNonProperAdmininstrList < NonProperAdmininstrList .
+
+  subsort NeNonProperAdmininstrList < NeAdmininstrList .
+
+  subsort ProperAdmininstrList < NeAdmininstrList .
+
+  subsort NonProperAdmininstrList < AdmininstrList .
+
+  subsort ProperAdmininstrList < KProper .
+
+  subsort NonProperAdmininstrList < KResult .
+
+  subsort AdmininstrList < K .
+
+  subsort ProperInstrList < ProperAdmininstrList .
+
+  subsort InstrResultList < AdmininstrResultList .
+
+  subsort NonProperInstrList < NonProperAdmininstrList .
+
+  subsort NeNonProperInstrList < NeNonProperAdmininstrList .
+
+  subsort InstrNonProper < AdmininstrNonProper .
+
   op nil : -> ValList [ctor] .
 
   op __ : ValList ValList -> ValList [ctor ditto] .
@@ -76,6 +218,22 @@ fmod SPEC2MAUDE-TYPES is
   op __ : NeAdmininstrList AdmininstrList -> NeAdmininstrList [ctor ditto] .
 
   op __ : AdmininstrList NeAdmininstrList -> NeAdmininstrList [ctor ditto] .
+
+  op __ : ValList ProperInstrList -> ProperInstrList [ctor ditto] .
+
+  op __ : ProperInstrList InstrList -> ProperInstrList [ctor ditto] .
+
+  op __ : ValList InstrResultList -> InstrResultList [ctor ditto] .
+
+  op __ : InstrResultList InstrList -> InstrResultList [ctor ditto] .
+
+  op __ : ValList ProperAdmininstrList -> ProperAdmininstrList [ctor ditto] .
+
+  op __ : ProperAdmininstrList AdmininstrList -> ProperAdmininstrList [ctor ditto] .
+
+  op __ : ValList AdmininstrResultList -> AdmininstrResultList [ctor ditto] .
+
+  op __ : AdmininstrResultList AdmininstrList -> AdmininstrResultList [ctor ditto] .
 
   op valRepeat : Nat val -> ValList .
 

@@ -20,6 +20,20 @@ mod SPEC2MAUDE-GENERATED is
 
   subsort FocusTarget < FocusSearch .
 
+  sort KCont .
+
+  sort KOpen .
+
+  subsort SpectecTerminal < KCont .
+
+  subsort KOpen < KCont .
+
+  subsort KCont < Step-Request .
+
+  sort ProperConfig .
+
+  subsort ProperConfig < SpectecTerminal .
+
   sort Hole-Step-ctxt-instrs .
 
   sort Hole-Step-pure .
@@ -330,61 +344,61 @@ mod SPEC2MAUDE-GENERATED is
 
   op instr : -> SpectecType .
 
-  op NOP : -> instr [ctor] .
+  op NOP : -> InstrProper [ctor] .
 
-  op UNREACHABLE : -> instr [ctor] .
+  op UNREACHABLE : -> InstrProper [ctor] .
 
-  op DROP : -> instr [ctor] .
+  op DROP : -> InstrProper [ctor] .
 
-  op SELECT : -> instr [ctor] .
+  op SELECT : -> InstrProper [ctor] .
 
-  op BLOCK : SpectecTerminals InstrList -> instr [ctor] .
+  op BLOCK : SpectecTerminals InstrList -> InstrProper [ctor] .
 
-  op LOOP : SpectecTerminals InstrList -> instr [ctor] .
+  op LOOP : SpectecTerminals InstrList -> InstrProper [ctor] .
 
-  op IF__ELSE_ : SpectecTerminals InstrList InstrList -> instr [ctor] .
+  op IF__ELSE_ : SpectecTerminals InstrList InstrList -> InstrProper [ctor] .
 
-  op BR : Nat -> instr [ctor] .
+  op BR : Nat -> InstrResult [ctor] .
 
-  op BR-IF : Nat -> instr [ctor] .
+  op BR-IF : Nat -> InstrProper [ctor] .
 
-  op BR-TABLE : SpectecTerminals Nat -> instr [ctor] .
+  op BR-TABLE : SpectecTerminals Nat -> InstrProper [ctor] .
 
-  op CALL : Nat -> instr [ctor] .
+  op CALL : Nat -> InstrProper [ctor] .
 
-  op CALL-INDIRECT : Nat -> instr [ctor] .
+  op CALL-INDIRECT : Nat -> InstrProper [ctor] .
 
-  op RETURN : -> instr [ctor] .
+  op RETURN : -> InstrResult [ctor] .
 
   op CONST : SpectecTerminal SpectecTerminal -> val [ctor] .
 
-  op UNOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op UNOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op BINOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op BINOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op TESTOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op TESTOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op RELOP : SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op RELOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> instr [ctor] .
+  op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
 
-  op LOCAL.GET : Nat -> instr [ctor] .
+  op LOCAL.GET : Nat -> InstrProper [ctor] .
 
-  op LOCAL.SET : Nat -> instr [ctor] .
+  op LOCAL.SET : Nat -> InstrProper [ctor] .
 
-  op LOCAL.TEE : Nat -> instr [ctor] .
+  op LOCAL.TEE : Nat -> InstrProper [ctor] .
 
-  op GLOBAL.GET : Nat -> instr [ctor] .
+  op GLOBAL.GET : Nat -> InstrProper [ctor] .
 
-  op GLOBAL.SET : Nat -> instr [ctor] .
+  op GLOBAL.SET : Nat -> InstrProper [ctor] .
 
-  op LOAD : SpectecTerminal SpectecTerminals SpectecTerminal -> instr [ctor] .
+  op LOAD : SpectecTerminal SpectecTerminals SpectecTerminal -> InstrProper [ctor] .
 
-  op STORE : SpectecTerminal SpectecTerminals SpectecTerminal -> instr [ctor] .
+  op STORE : SpectecTerminal SpectecTerminals SpectecTerminal -> InstrProper [ctor] .
 
-  op MEMORY.SIZE : -> instr [ctor] .
+  op MEMORY.SIZE : -> InstrProper [ctor] .
 
-  op MEMORY.GROW : -> instr [ctor] .
+  op MEMORY.GROW : -> InstrProper [ctor] .
 
   op expr : -> SpectecType .
 
@@ -514,7 +528,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op -VALS : ValList -> SpectecTerminal [ctor] .
 
-  op TRAP : -> admininstr [ctor] .
+  op TRAP : -> AdmininstrResult [ctor] .
 
   op exportinst : -> SpectecType .
 
@@ -538,11 +552,11 @@ mod SPEC2MAUDE-GENERATED is
 
   op admininstr : -> SpectecType .
 
-  op CALL-ADDR : Nat -> admininstr [ctor] .
+  op CALL-ADDR : Nat -> AdmininstrProper [ctor] .
 
-  op LABEL-_{_}_ : Nat InstrList AdmininstrList -> admininstr [ctor] .
+  op LABEL-_{_}_ : Nat InstrList AdmininstrList -> AdmininstrProper [ctor] .
 
-  op FRAME-_{_}_ : Nat SpectecTerminal AdmininstrList -> admininstr [ctor] .
+  op FRAME-_{_}_ : Nat SpectecTerminal AdmininstrList -> AdmininstrProper [ctor] .
 
   op config : -> SpectecType .
 
@@ -618,9 +632,19 @@ mod SPEC2MAUDE-GENERATED is
 
   op {_|_|_} : ValList SpectecTerminal AdmininstrList -> FocusTarget [ctor] .
 
+  op wrap : KCont -> Step-Request .
+
+  op close : KCont -> SpectecTerminal .
+
+  op _;_ : SpectecTerminal ProperAdmininstrList -> ProperConfig [ctor] .
+
   op hole-Step-ctxt-instrs : ValList AdmininstrList -> Hole-Step-ctxt-instrs [ctor] .
 
   op _~>_ : Step-Request Hole-Step-ctxt-instrs -> Step-Request [frozen (2)] .
+
+  op _~>_ : KCont Hole-Step-ctxt-instrs -> KCont [frozen (2)] .
+
+  op _~>_ : KOpen Hole-Step-ctxt-instrs -> KOpen [frozen (2)] .
 
   op hole-Step-pure : SpectecTerminal -> Hole-Step-pure [ctor] .
 
@@ -638,9 +662,21 @@ mod SPEC2MAUDE-GENERATED is
 
   op _~>_ : Step-Request Hole-Step-ctxt-label -> Step-Request [frozen (2)] .
 
+  op _~>_ : KCont Hole-Step-ctxt-label -> KCont [frozen (2)] .
+
+  op _~>_ : KOpen Hole-Step-ctxt-label -> KOpen [frozen (2)] .
+
+  op _~>_ : ProperConfig Hole-Step-ctxt-label -> KOpen [frozen (2)] .
+
   op hole-Step-ctxt-frame : Nat SpectecTerminal -> Hole-Step-ctxt-frame [ctor] .
 
   op _~>_ : Step-Request Hole-Step-ctxt-frame -> Step-Request [frozen (2)] .
+
+  op _~>_ : KCont Hole-Step-ctxt-frame -> KCont [frozen (2)] .
+
+  op _~>_ : KOpen Hole-Step-ctxt-frame -> KOpen [frozen (2)] .
+
+  op _~>_ : ProperConfig Hole-Step-ctxt-frame -> KOpen [frozen (2)] .
 
   op Steps : SpectecTerminal -> Steps-Request [frozen (1)] .
 
@@ -758,7 +794,7 @@ mod SPEC2MAUDE-GENERATED is
 
   var X : SpectecType .
 
-  vars W VALUE-3 VALTYPE INN FNN INN_1 INN_2 FNN_2 FNN_1 SX VALUE2 VALTYPE_1 VALTYPE_2 VALUE3 MEMARG GLOBALTYPE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FN FN_1 FN_2 VALUE-13 VALUE-14 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI FIELD-PART1 TI' I'-2 MI' T UNOP-2 C_1 C-2 BINOP-2 C_2 TESTOP-2 RELOP-2 T_1-2 T_2-2 CVTOP-2 Z ENABLED-INPUT1 MM FUNC-3 AO RESULT-2 F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE MODULE-2 S_3 S_4 MODULEINST_INIT F_INIT EXPORT-3 : SpectecTerminal .
+  vars W VALUE-3 VALTYPE INN FNN INN_1 INN_2 FNN_2 FNN_1 SX VALUE2 VALTYPE_1 VALTYPE_2 VALUE3 MEMARG GLOBALTYPE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FN FN_1 FN_2 VALUE-13 VALUE-14 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI FIELD-PART1 TI' I'-2 MI' T UNOP-2 C_1 C-2 BINOP-2 C_2 TESTOP-2 RELOP-2 T_1-2 T_2-2 CVTOP-2 Z ENABLED-INPUT1 MM FUNC-3 AO RESULT-2 K-CONFIG F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE MODULE-2 S_3 S_4 MODULEINST_INIT F_INIT EXPORT-3 : SpectecTerminal .
 
   vars I-2 VALUE-2 EXP EXP-1 J_1 J_2 : Int .
 
@@ -768,7 +804,27 @@ mod SPEC2MAUDE-GENERATED is
 
   vars LEFT RIGHT : Record .
 
-  vars ADMININSTR* RESULT ADMININSTR_1* ADMININSTRS ADMININSTR'* ADMININSTR''* : AdmininstrList .
+  vars ADMININSTR* RESULT ADMININSTR_1* ADMININSTR'* ADMININSTRS ADMININSTR''* : AdmininstrList .
+
+  var K-OPEN : KOpen .
+
+  var K-HOLE : Hole-Step-ctxt-instrs .
+
+  var K-CONT : KCont .
+
+  var VALS+ : NeValList .
+
+  var PINSTR : AdmininstrNonValue .
+
+  var ADMININSTRS+ : NeAdmininstrList .
+
+  var K-HOLE-2 : Hole-Step-ctxt-label .
+
+  var K-PROPER : ProperConfig .
+
+  var NPADMININSTR'* : NonProperAdmininstrList .
+
+  var K-HOLE-3 : Hole-Step-ctxt-frame .
 
   eq valLift(nil) = nil .
 
@@ -2041,6 +2097,10 @@ mod SPEC2MAUDE-GENERATED is
     if _and_(inv-signed-(32, -1) >= 0, inv-signed-(32, -1) <= 4294967295)
       /\ RESULT-2 := Z ; CONST(I32, # inv-signed-(32, -1)) .
 
+  eq wrap(K-CONFIG) = Step(K-CONFIG) .
+
+  eq close(K-CONFIG) = K-CONFIG .
+
   rl [focus-unreachable] : identifyFocus(Z ; (VAL* (UNREACHABLE ADMININSTR_1*))) => { VAL* | (Z ; UNREACHABLE) | ADMININSTR_1* } .
 
   eq [context-focus-unreachable] : identifyFocusContext(Z ; (VAL* (UNREACHABLE ADMININSTR_1*))) = true .
@@ -2235,8 +2295,21 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [context-focus-memory-grow-succeed] : identifyFocusContext(Z ; (VAL* (CONST(I32, # N-3) ((MEMORY.GROW) ADMININSTR_1*)))) = true .
 
-  crl [step-ctxt-instrs-heat] : Step(Z ; ADMININSTRS) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
-    if identifyFocus(Z ; ADMININSTRS) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
+  eq wrap(K-OPEN ~> K-HOLE) = wrap(K-OPEN) ~> K-HOLE .
+
+  ceq close(K-CONT ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)) = close(Z' ; (VAL* (ADMININSTR'* ADMININSTR_1*)))
+    if Z' ; ADMININSTR'* := close(K-CONT) .
+
+  crl [step-ctxt-instrs-heat-1] : Step(Z ; (VALS+ (PINSTR ADMININSTRS))) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
+    if identifyFocus(Z ; (VALS+ (PINSTR ADMININSTRS))) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
+      /\ _or_(VAL* =/= nil, ADMININSTR_1* =/= nil) .
+
+  crl [step-ctxt-instrs-heat-2] : Step(Z ; (PINSTR ADMININSTRS+)) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
+    if identifyFocus(Z ; (PINSTR ADMININSTRS+)) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
+      /\ _or_(VAL* =/= nil, ADMININSTR_1* =/= nil) .
+
+  crl [step-ctxt-instrs-heat-3] : Step(Z ; PINSTR) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
+    if identifyFocus(Z ; PINSTR) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
       /\ _or_(VAL* =/= nil, ADMININSTR_1* =/= nil) .
 
   eq [step-ctxt-instrs-cool] : (Z' ; ADMININSTR'*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*) = Z' ; (VAL* (ADMININSTR'* ADMININSTR_1*)) .
@@ -2332,22 +2405,37 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [step-read-cool] : ADMININSTR'* ~> hole-Step-read(Z) = Z ; ADMININSTR'* .
 
+  eq wrap(K-OPEN ~> K-HOLE-2) = wrap(K-OPEN) ~> K-HOLE-2 .
+
+  ceq close(K-CONT ~> hole-Step-ctxt-label(INSTR_0*, N-3)) = close(Z' ; (LABEL- N-3 { INSTR_0* } ADMININSTR'*))
+    if Z' ; ADMININSTR'* := close(K-CONT) .
+
+  eq wrap(K-PROPER ~> K-HOLE-2) = Step(K-PROPER) ~> K-HOLE-2 .
+
   crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } ADMININSTR*)) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
     if identifyFocusContext(Z ; ADMININSTR*) .
 
-  eq [step-ctxt-label-cool] : (Z' ; ADMININSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } ADMININSTR'*) .
+  eq [step-ctxt-label-cool] : (Z' ; NPADMININSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } NPADMININSTR'*) .
+
+  eq wrap(K-OPEN ~> K-HOLE-3) = wrap(K-OPEN) ~> K-HOLE-3 .
+
+  ceq close(K-CONT ~> hole-Step-ctxt-frame(N-3, F)) = close((S' ; F) ; (FRAME- N-3 { F'' } ADMININSTR'*))
+    if (S' ; F'') ; ADMININSTR'* := close(K-CONT) .
+
+  eq wrap(K-PROPER ~> K-HOLE-3) = Step(K-PROPER) ~> K-HOLE-3 .
 
   crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } ADMININSTR*)) => Step((S-2 ; F') ; ADMININSTR*) ~> hole-Step-ctxt-frame(N-3, F)
     if identifyFocusContext((S-2 ; F') ; ADMININSTR*) .
 
-  eq [step-ctxt-frame-cool] : ((S' ; F'') ; ADMININSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } ADMININSTR'*) .
+  eq [step-ctxt-frame-cool] : ((S' ; F'') ; NPADMININSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } NPADMININSTR'*) .
 
   rl Steps(Z ; ADMININSTR*) => Z ; ADMININSTR* .
 
   crl [steps-trans-heat] : Steps(Z ; ADMININSTR*) => Step(Z ; ADMININSTR*) ~> hole-Steps-trans-Step
     if identifyFocusContext(Z ; ADMININSTR*) .
 
-  eq [steps-trans-next] : (Z' ; ADMININSTR'*) ~> hole-Steps-trans-Step = Steps(Z' ; ADMININSTR'*) ~> hole-Steps-trans-Steps .
+  ceq [steps-trans-next] : K-CONT ~> hole-Steps-trans-Step = Steps(Z' ; ADMININSTR'*) ~> hole-Steps-trans-Steps
+    if Z' ; ADMININSTR'* := close(K-CONT) .
 
   eq [steps-trans-cool] : (Z'' ; ADMININSTR''*) ~> hole-Steps-trans-Steps = Z'' ; ADMININSTR''* .
 

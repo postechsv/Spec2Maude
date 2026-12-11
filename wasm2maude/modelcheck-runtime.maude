@@ -10,9 +10,9 @@ mod WASM-MODELCHECK-DRIVER is
   sort ModelState .
   subsort ModelState < State .
   op boot : -> ModelState [ctor] .
-  op init : SpectecTerminal -> ModelState [ctor frozen (1)] .
+  op init : KCont -> ModelState [ctor frozen (1)] .
   op ready : SpectecTerminal -> ModelState [ctor] .
-  op exec : SpectecTerminal -> ModelState [ctor frozen (1)] .
+  op exec : KCont -> ModelState [ctor frozen (1)] .
   op finished : ValList -> ModelState [ctor] .
   --- $invoke is undefined unless the arguments satisfy Val_ok.
   op invalid-invocation : -> ModelState [ctor] .
@@ -21,7 +21,8 @@ mod WASM-MODELCHECK-DRIVER is
   op rejected : -> ValList .
   op returned : ValList -> Prop [ctor] .
 
-  vars C C2 Z : SpectecTerminal .
+  vars C Z : SpectecTerminal .
+  vars K K2 : KCont .
   var RESULT : ValList .
   var ST : ModelState .
   var P : Prop .
@@ -29,16 +30,16 @@ mod WASM-MODELCHECK-DRIVER is
   --- One rewrite of init or exec is one source step (run-runtime.maude).
   crl [instantiate] : boot => init(C)
     if instantiate(emptyStore, inputModule, nil) => C .
-  crl [init-step] : init(C) => init(C2)
-    if Step(C) => C2 .
+  crl [init-step] : init(K) => init(K2)
+    if wrap(K) => K2 .
   rl [initialize] : init(Z ; nil) => ready(Z) .
 
-  crl [invoke] : ready(Z) => exec(C2)
-    if C2 := invocation(Z) /\ isConfig(C2) .
+  crl [invoke] : ready(Z) => exec(C)
+    if C := invocation(Z) /\ isConfig(C) .
   crl [invalid-invocation] : ready(Z) => invalid-invocation
     if not isConfig(invocation(Z)) .
-  crl [step] : exec(C) => exec(C2)
-    if Step(C) => C2 .
+  crl [step] : exec(K) => exec(K2)
+    if wrap(K) => K2 .
   rl [finished] : exec(Z ; RESULT) => finished(RESULT) .
 
   eq finished(RESULT) |= returned(RESULT) = true .

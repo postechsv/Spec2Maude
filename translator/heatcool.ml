@@ -393,6 +393,49 @@ let request_sort index (context : Hintd.context) =
 let context_hole index (context : Hintd.context) =
   "hole-" ^ rule_name index context.source context.ordinal context.rule
 
+(* ProperConfig: a configuration whose sequence is a Proper list (K's
+   KProper), with hint(maude_proper) on the sequence element. *)
+let proper_config index (context : Hintd.context) =
+  let metadata = Prescan.sort_metadata index in
+  Option.bind (Hintd.typed_list_owner metadata context.sequence)
+    (Hintd.proper_list metadata)
+  |> Option.map (fun list -> helper index context "ProperConfig", list)
+
+(* A configuration in sequence-context holes, KCont: C ~> H1 ~> ... denotes
+   C plugged into H1, ...; with maude_proper a block hole stays open while
+   its inner sequence is Proper. KOpen is such an open term: its innermost
+   configuration is a ProperConfig. wrap steps the innermost configuration
+   of a KOpen, and close plugs every hole, where a premise needs the
+   configuration itself. *)
+let open_declarations index (context : Hintd.context) =
+  let name = helper index context in
+  let config_sort = Term.translate_sort index context.frame.config_typ in
+  let config = Var (generated_variable "K-CONFIG" config_sort) in
+  [ SortDecl (name "KCont")
+  ; SortDecl (name "KOpen")
+  ; SubsortDecl (config_sort, name "KCont")
+  ; SubsortDecl (name "KOpen", name "KCont")
+  ; SubsortDecl (name "KCont", request_sort index context)
+  ; op (name "wrap") [name "KCont"] (request_sort index context)
+  ; op (name "close") [name "KCont"] config_sort
+  ; Eq (App (name "wrap", [config]),
+        App (Prescan.rel_name index context.source.id, [config]), [])
+  ; Eq (App (name "close", [config]), config, [])
+  ]
+  @ match proper_config index context with
+    | None -> []
+    | Some (proper, list) ->
+        let sorts =
+          List.mapi (fun position typ ->
+              if position = context.frame.sequence_position then list
+              else Term.translate_sort index typ)
+            context.frame.components
+        in
+        [ SortDecl proper
+        ; SubsortDecl (proper, config_sort)
+        ; op ~attrs:[Ctor] (Prescan.mixop_name index context.frame.mixop) sorts proper
+        ]
+
 let declarations index (context : Hintd.context) =
   let name = helper index context in
   let sorts = List.map (fun (_, typ) -> Term.translate_sort index typ) in
@@ -406,6 +449,7 @@ let declarations index (context : Hintd.context) =
       (sorts context.left @ [config_sort] @ sorts context.right)
       (name "FocusTarget")
   ]
+  @ open_declarations index context
 
 (* One identifyFocus rule per focus pattern: the pattern's input sequence
    anywhere in the context's sequence, and an identifyFocusContext equation
@@ -581,9 +625,10 @@ let outside_group index (context : Hintd.context) =
   lowered, rebuild, slots, before, after
 
 (* The group as the heating pattern matches it. With hint(k_heatcool_proper)
-   it is VALS P GROUP: the values before its first proper element P (of sort
-   <E>Proper, hint(maude_proper "v") on the element type e), and the rest.
-   Every sequence with a proper element has exactly one such split; a
+   it is VALS PINSTR GROUP: the values before its first element that is not a
+   value, PINSTR (of sort <E>NonValue, hint(maude_proper "v") on the element
+   type e: proper or hint(maude_result)), and the rest.
+   Every sequence with a non-value element has exactly one such split; a
    sequence of values only has nothing to execute and is not heated. *)
 let group_parts index (context : Hintd.context) taken group =
   if not context.proper then [group]
@@ -605,9 +650,56 @@ let group_parts index (context : Hintd.context) taken group =
     in
     let fresh name sort = Var (rename_apart taken taken (generated_variable name sort)) in
     [ fresh "VALS" (Hintd.typed_sequence_representation value).sort
-    ; fresh "PINSTR" (Hintd.proper_sort element)
+    ; fresh "PINSTR" (Hintd.nonvalue_sort element)
     ; group
     ]
+
+(* With hint(maude_proper) on the sequence element, the hole of a rule whose
+   premise steps a whole nested sequence (a block such as LABEL) is plugged
+   back only when that sequence has nothing left to heat, a NonProper list
+   (K's KResult): the inner result's sequence variable x becomes NPx of that
+   sort. [] without maude_proper. The hole of the sequence context itself is
+   always plugged: its focus is a redex whose result may need the values
+   around it, e.g. the arguments of the CALL_REF that CALL steps to. *)
+let nonproper_binding index (context : Hintd.context) result at =
+  let metadata = Prescan.sort_metadata index in
+  match Option.bind (Hintd.typed_list_owner metadata context.sequence)
+          (Hintd.nonproper_list metadata) with
+  | None -> []
+  | Some sort ->
+      match fst (split_config index context.frame result at) with
+      | Var variable ->
+          [variable, Var (generated_variable ("NP" ^ variable.name) sort)]
+      | Const _ | App _ ->
+          unsupported at "the inner result's sequence is not a variable"
+
+(* The KCont declarations of a hole of a sequence-context relation. With
+   [opens], a hole around a ProperConfig is open (KOpen), and wrap steps
+   inside it; a hole around a KOpen is always open. close plugs the hole. *)
+let open_hole ~opens index (context : Hintd.context) hole_sort hole result right =
+  let name = helper index context in
+  let kopen = Var (generated_variable "K-OPEN" (name "KOpen")) in
+  let open_hole = Var (generated_variable "K-HOLE" hole_sort) in
+  let wrap term = App (name "wrap", [term]) in
+  let close term = App (name "close", [term]) in
+  let kcont = Var (generated_variable "K-CONT" (name "KCont")) in
+  [ op ~attrs:[Frozen [2]] "_~>_" [name "KCont"; hole_sort] (name "KCont")
+  ; op ~attrs:[Frozen [2]] "_~>_" [name "KOpen"; hole_sort] (name "KOpen")
+  ; Eq (wrap (App ("_~>_", [kopen; open_hole])),
+        App ("_~>_", [wrap kopen; open_hole]), [])
+  ; Ceq (close (App ("_~>_", [kcont; hole])), close right,
+         [MatchCond (result, close kcont)], [])
+  ]
+  @ match opens, proper_config index context with
+    | true, Some (proper, _) ->
+        let config = Var (generated_variable "K-PROPER" proper) in
+        [ op ~attrs:[Frozen [2]] "_~>_" [proper; hole_sort] (name "KOpen")
+        ; Eq (wrap (App ("_~>_", [config; open_hole])),
+              App ("_~>_",
+                   [App (Prescan.rel_name index context.source.id, [config]);
+                    open_hole]), [])
+        ]
+    | _ -> []
 
 let context_transitions index (context : Hintd.context) =
   let lowered, rebuild, slots, before, after = outside_group index context in
@@ -657,6 +749,7 @@ let context_transitions index (context : Hintd.context) =
   ; op ~attrs:[Ctor] name (List.map (fun variable -> variable.sort) captures) hole_sort
   ; op ~attrs:[Frozen [2]] "_~>_" [request_sort; hole_sort] request_sort
   ]
+  @ open_hole ~opens:false index context hole_sort hole inner_result lowered.right
   @ heat_rules index context label (before @ parts @ after)
       left (App ("_~>_", [inner_call; hole])) conditions
   @ [ Eq (App ("_~>_", [inner_result; hole]), lowered.right, [Label (label "cool")]) ]
@@ -819,16 +912,16 @@ let heatcool_rule index (heated : Hintd.heatcool) =
     | EqCondition condition :: rest -> before_execution (condition :: equations) rest
     | rest -> List.rev equations, rest
   in
-  let rec resume initial stage left conditions remaining =
+  let rec resume initial stage left right conditions remaining =
     let guards, pending = before_execution [] conditions in
     let bound = List.fold_left bound_condition (term_variables [] left)
         (List.map (fun guard -> EqCondition guard) guards) in
     match pending, remaining with
     | [], [] ->
         if initial then fail "hint has no execution condition";
-        if not (variables_bound bound body.right) then
+        if not (variables_bound bound right) then
           fail "plug has an unbound output";
-        [equation ~attrs:[Label (label "cool")] left body.right guards]
+        [equation ~attrs:[Label (label "cool")] left right guards]
     | RewriteCond (call, result) :: rest, (target, inner_sort) :: targets ->
         if not (variables_bound bound call) then
           fail "RulePr input is not bound before split";
@@ -849,7 +942,28 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         let sort = "Hole-" ^ suffix ^ stage_suffix in
         let hole = App (name, List.map (fun variable -> Var variable) captures) in
         let suspended = App ("_~>_", [call; hole]) in
-        let returned = App ("_~>_", [result; hole]) in
+        (* A premise of a relation with a sequence context may return an open
+           configuration (KCont). In a context rule of that relation it stays
+           open until its sequence is NonProper; elsewhere the rest needs it
+           plugged: close. *)
+        let opened, returned, right, rest =
+          match sequence_context index target with
+          | Some context when target.it = source.id.it ->
+              let np = nonproper_binding index context result heated.rule.at in
+              open_hole ~opens:true index context sort hole result right,
+              App ("_~>_", [substitute np result; hole]), substitute np right,
+              List.map (map_rule_condition_terms (substitute np)) rest
+          | Some context ->
+              let open_term =
+                Var (generated_variable "K-CONT" (helper index context "KCont"))
+              in
+              [],
+              App ("_~>_", [open_term; hole]), right,
+              EqCondition (MatchCond
+                (result, App (helper index context "close", [open_term])))
+              :: rest
+          | None -> [], App ("_~>_", [result; hole]), right, rest
+        in
         let transition =
           if initial then
             let statements, start =
@@ -863,11 +977,11 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         [ SortDecl sort
         ; op ~attrs:[Ctor] name (List.map (fun variable -> variable.sort) captures) sort
         ; op ~attrs:[Frozen [2]] "_~>_" [inner_sort; sort] outer_sort
-        ] @ transition
-        @ resume false (stage + 1) returned rest targets
+        ] @ opened @ transition
+        @ resume false (stage + 1) returned right rest targets
     | _ -> fail "lowered execution conditions do not match direct RulePr premises"
   in
-  resume true 1 body.left body.conditions executions
+  resume true 1 body.left body.right body.conditions executions
 
 (* The statements for the hint(k_heatcool) rules of one relation. *)
 let translate_relation index id =

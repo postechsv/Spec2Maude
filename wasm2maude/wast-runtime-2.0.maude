@@ -15,6 +15,7 @@ mod WASM-WAST-DRIVER is
   var WSHINSTRS : InstrList .
   vars WSHBODY WSHREST : AdmininstrList .
   var WSHCMDS : Commands .
+  var WSHK : KCont .
   var WSHENV : InstanceEnv .
   vars WSHID WSHADDR WSHN WSHMIN WSHREQUIRED : Nat .
 
@@ -39,7 +40,8 @@ mod WASM-WAST-DRIVER is
   --- depth of the configuration exceeds the bound (--call-depth), so a PASS is
   --- relative to that bound.
   crl [exhaustion-done] :
-    script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS, run((WSHS ; WSHF) ; WSHBODY))
+    script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS, run(WSHK))
     => script.ready(WSHS, WSHENV, WSHCMDS)
-    if activeFrameDepth(WSHBODY) > WSHREQUIRED = true .
+    if (WSHS ; WSHF) ; WSHBODY := close(WSHK)
+       /\ activeFrameDepth(WSHBODY) > WSHREQUIRED = true .
 endm
