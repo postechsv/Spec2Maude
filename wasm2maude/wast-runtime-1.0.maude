@@ -12,7 +12,7 @@ mod WASM-WAST-DRIVER is
 
   vars WSHC WSHS WSHF WSHM WSHNT WSHVALUE WSHAT : SpectecTerminal .
   vars WSHMAX WSHEXPORTS : SpectecTerminals .
-  vars WSHACTUAL WSHPREFIX : ValList .
+  var WSHACTUAL : ValList .
   var WSHINSTRS : InstrList .
   vars WSHBODY WSHREST : AdmininstrList .
   var WSHCMDS : Commands .
@@ -29,12 +29,15 @@ mod WASM-WAST-DRIVER is
     if typecheck(WSHNT, valtype)
        /\ typecheck(WSHVALUE, val-(WSHNT)) .
 
-  ceq activeFrameDepth(WSHPREFIX ((FRAME- WSHN { WSHC } WSHBODY) WSHREST)) =
-    1 + activeFrameDepth(WSHBODY)
-    if runtimeResults(WSHPREFIX) .
-  ceq activeFrameDepth(WSHPREFIX ((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST)) =
-    activeFrameDepth(WSHBODY)
-    if runtimeResults(WSHPREFIX) .
+  --- The frames around the running instruction: leading values are skipped
+  --- one by one, then the first other instruction decides.
+  var WSHV : val .
+  ceq activeFrameDepth(WSHV WSHREST) = activeFrameDepth(WSHREST)
+    if runtimeResults(WSHV) .
+  eq activeFrameDepth((FRAME- WSHN { WSHC } WSHBODY) WSHREST) =
+    1 + activeFrameDepth(WSHBODY) .
+  eq activeFrameDepth((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST) =
+    activeFrameDepth(WSHBODY) .
   eq activeFrameDepth(WSHBODY) = 0 [owise] .
 
   --- SpecTec has no call-stack limit: assert_exhaustion passes once the frame

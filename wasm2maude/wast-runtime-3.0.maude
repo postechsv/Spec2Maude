@@ -14,7 +14,7 @@ mod WASM-WAST-DRIVER is
 
   vars WSHC WSHS WSHF WSHCURRENT WSHVALUE WSHAT WSHRT WSHNT : SpectecTerminal .
   vars WSHLOCALS WSHNAME WSHMAX WSHCATCHES : SpectecTerminals .
-  vars WSHARGS WSHACTUAL WSHPREFIX : ValList .
+  vars WSHARGS WSHACTUAL : ValList .
   vars WSHBODY WSHINSTRS WSHREST : InstrList .
   var WSHCMDS : Commands .
   var WSHK : KCont .
@@ -24,15 +24,17 @@ mod WASM-WAST-DRIVER is
   eq memoryMin(__PAGE(WSHAT, [WSHMIN .. WSHMAX])) = WSHMIN .
   eq tableMin(tuple(WSHAT [WSHMIN .. WSHMAX] WSHRT)) = WSHMIN .
 
-  ceq activeFrameDepth(WSHPREFIX ((FRAME- WSHN { WSHC } WSHBODY) WSHREST)) =
-    1 + activeFrameDepth(WSHBODY)
-    if runtimeResults(WSHPREFIX) .
-  ceq activeFrameDepth(WSHPREFIX ((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST)) =
-    activeFrameDepth(WSHBODY)
-    if runtimeResults(WSHPREFIX) .
-  ceq activeFrameDepth(WSHPREFIX ((HANDLER- WSHN { WSHCATCHES } WSHBODY) WSHREST)) =
-    activeFrameDepth(WSHBODY)
-    if runtimeResults(WSHPREFIX) .
+  --- The frames around the running instruction: leading values are skipped
+  --- one by one, then the first other instruction decides.
+  var WSHV : val .
+  ceq activeFrameDepth(WSHV WSHREST) = activeFrameDepth(WSHREST)
+    if runtimeResults(WSHV) .
+  eq activeFrameDepth((FRAME- WSHN { WSHC } WSHBODY) WSHREST) =
+    1 + activeFrameDepth(WSHBODY) .
+  eq activeFrameDepth((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST) =
+    activeFrameDepth(WSHBODY) .
+  eq activeFrameDepth((HANDLER- WSHN { WSHCATCHES } WSHBODY) WSHREST) =
+    activeFrameDepth(WSHBODY) .
   eq activeFrameDepth(WSHINSTRS) = 0 [owise] .
 
   eq match.value(REF.NULL-ADDR, result.null-ref(WSHNT)) = match.yes .
@@ -81,7 +83,7 @@ mod WASM-WAST-DRIVER is
     script.ready(WSHS, WSHENV, commands.cons(command.exception(WSHID,
       action.invoke(WSHTARGET, WSHNAME, WSHARGS)), WSHCMDS))
     => script.exception(WSHID, WSHENV, WSHCMDS,
-      run(invoke(WSHS, findFunc(storedList(findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS))) .
+      run(invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS))) .
   rl [exception-done] :
     script.exception(WSHID, WSHENV, WSHCMDS,
       run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;

@@ -7,250 +7,119 @@ load core.maude
 mod WASM-BUILTINS-VECTOR is
   inc WASM-BUILTINS-CORE .
 
-  vars BI_N BI_I BI_ACC BI_BIT BI_RESULT : Nat .
-  var BI_BITS : SpectecTerminals .
-  vars BT_N BT_I BT_J BT_K : Nat .
-  var NW_N : Nat .
-  vars NW_M NW_I : Nat .
-  vars AV_N AV_I AV_J : Nat .
-  vars Q15_N Q15_I Q15_J : Nat .
-  vars FI_M FI_N FI_FRAC : Nat .
-  var FC_N : Nat .
-  var FI_R : Rat .
-  var FI_X : Int .
-  var FI_F : SpectecTerminal .
-  vars FC_F1 FC_F2 : SpectecTerminal .
-  vars FB_N FB_RAW : Nat .
-  var FB_MAG : SpectecTerminal .
-  var FB_BITS : SpectecTerminals .
-  var NB_PAYLOAD : SpectecTerminal .
-  var NB_BYTES : SpectecTerminals .
-  vars LN_W LN_COUNT LN_RAW LN_SCALE LN_ACC : Nat .
-  var LN_LT : SpectecTerminal .
-  var LN_HEAD : SpectecTerminal .
-  var LN_MAG : SpectecTerminal .
-  vars LN_LANES LN_TAIL : SpectecTerminals .
-  var BDI_T : SpectecType .
-  var BDI_X : SpectecTerminal .
-  vars BDI_XS BDI_REST : SpectecTerminals .
-  var BDI_Y : SpectecTerminal .
-  var BDI_N : NzNat .
+  vars W W2 I J B C RAW SCALE ACC : Nat .
+  vars F F1 F2 T HEAD : SpectecTerminal .
+  var BS : SpectecTerminals .
+  var TY : SpectecType .
+
+  --- Bits, MSB first.
   op inv-ibits-aux : SpectecTerminals Nat -> Nat .
-  eq inv-ibits-aux(nil, BI_ACC) = BI_ACC .
-  ceq inv-ibits-aux((# BI_BIT) BI_BITS, BI_ACC) =
-      inv-ibits-aux(BI_BITS, _+_(_*_(BI_ACC, 2), BI_BIT))
-    if typecheck(# BI_BIT, bit) .
-  eq lane-width(I8) = 8 .
-  eq lane-width(I16) = 16 .
-  ceq lane-from-bits(I8, LN_RAW) = # LN_RAW
-    if _<_(LN_RAW, _^_(2, 8)) .
-  ceq lane-from-bits(I16, LN_RAW) = # LN_RAW
-    if _<_(LN_RAW, _^_(2, 16)) .
-  ceq lane-to-bits(I8, # LN_RAW) = LN_RAW
-    if _<_(LN_RAW, _^_(2, 8)) .
-  ceq lane-to-bits(I16, # LN_RAW) = LN_RAW
-    if _<_(LN_RAW, _^_(2, 16)) .
+  eq inv-ibits-aux(nil, ACC) = ACC .
+  ceq inv-ibits-aux((# B) BS, ACC) = inv-ibits-aux(BS, ACC * 2 + B) if typecheck(# B, bit) .
 
-  ceq ibits-(BI_N, (BI_I)) =
-      ibits-aux(BI_N, BI_I)
-    if _<_(BI_I, _^_(2, BI_N)) .
+  ceq ibits-(W, I) = ibits-aux(W, I) if I < 2 ^ W .
+  ceq inv-ibits-(W, BS) = RAW
+    if size(BS) == W /\ typecheck(BS, bit) /\ RAW := inv-ibits-aux(BS, 0) .
+  ceq fbits-(W, F) = ibits-aux(W, RAW) if RAW := float-to-bits(W, F) .
+  ceq inv-fbits-(W, BS) = float-from-bits(W, RAW)
+    if size(BS) == W /\ typecheck(BS, bit) /\ RAW := inv-ibits-aux(BS, 0) .
 
-  ceq inv-ibits-(BI_N, BI_BITS) = (BI_RESULT)
-    if size(BI_BITS) = BI_N
-       /\ typecheck(BI_BITS, bit)
-       /\ BI_RESULT := inv-ibits-aux(BI_BITS, 0) .
+  --- Bytes of numbers and reinterpretation through them.
+  eq nbytes-(I32, F) = nbytes-int(32, F) .
+  eq nbytes-(I64, F) = nbytes-int(64, F) .
+  eq nbytes-(F32, F) = nbytes-float(32, F) .
+  eq nbytes-(F64, F) = nbytes-float(64, F) .
 
-  ceq fbits-(FB_N, POS(FB_MAG)) =
-      ibits-aux(FB_N, FB_RAW)
-    if (fnmag-valid(FB_N, FB_MAG)) = true
-       /\ FB_RAW := float-to-bits(FB_N, POS(FB_MAG)) .
-  ceq fbits-(FB_N, NEG(FB_MAG)) =
-      ibits-aux(FB_N, FB_RAW)
-    if (fnmag-valid(FB_N, FB_MAG)) = true
-       /\ FB_RAW := float-to-bits(FB_N, NEG(FB_MAG)) .
+  eq inv-nbytes-(I32, BS) = inv-nbytes-int(32, BS) .
+  eq inv-nbytes-(I64, BS) = inv-nbytes-int(64, BS) .
+  eq inv-nbytes-(F32, BS) = inv-nbytes-float(32, BS) .
+  eq inv-nbytes-(F64, BS) = inv-nbytes-float(64, BS) .
 
-  ceq inv-fbits-(FB_N, FB_BITS) = float-from-bits(FB_N, FB_RAW)
-    if size(FB_BITS) = FB_N
-       /\ typecheck(FB_BITS, bit)
-       /\ FB_RAW := inv-ibits-aux(FB_BITS, 0) .
+  eq reinterpret--(I32, I32, F) = F .
+  eq reinterpret--(I64, I64, F) = F .
+  eq reinterpret--(F32, F32, F) = F .
+  eq reinterpret--(F64, F64, F) = F .
+  eq reinterpret--(I32, F32, F) = inv-nbytes-(F32, nbytes-(I32, F)) .
+  eq reinterpret--(F32, I32, F) = inv-nbytes-(I32, nbytes-(F32, F)) .
+  eq reinterpret--(I64, F64, F) = inv-nbytes-(F64, nbytes-(I64, F)) .
+  eq reinterpret--(F64, I64, F) = inv-nbytes-(I64, nbytes-(F64, F)) .
 
-  eq nbytes-(I32, NB_PAYLOAD) = nbytes-int(32, NB_PAYLOAD) .
-  eq nbytes-(I64, NB_PAYLOAD) = nbytes-int(64, NB_PAYLOAD) .
-  eq nbytes-(F32, NB_PAYLOAD) = nbytes-float(32, NB_PAYLOAD) .
-  eq nbytes-(F64, NB_PAYLOAD) = nbytes-float(64, NB_PAYLOAD) .
-
-  eq inv-nbytes-(I32, NB_BYTES) = inv-nbytes-int(32, NB_BYTES) .
-  eq inv-nbytes-(I64, NB_BYTES) = inv-nbytes-int(64, NB_BYTES) .
-  eq inv-nbytes-(F32, NB_BYTES) = inv-nbytes-float(32, NB_BYTES) .
-  eq inv-nbytes-(F64, NB_BYTES) = inv-nbytes-float(64, NB_BYTES) .
-
-  eq reinterpret--(I32, I32, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(I64, I64, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(F32, F32, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(F64, F64, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(I32, F32, NB_PAYLOAD) =
-      inv-nbytes-(F32, nbytes-(I32, NB_PAYLOAD)) .
-  eq reinterpret--(F32, I32, NB_PAYLOAD) =
-      inv-nbytes-(I32, nbytes-(F32, NB_PAYLOAD)) .
-  eq reinterpret--(I64, F64, NB_PAYLOAD) =
-      inv-nbytes-(F64, nbytes-(I64, NB_PAYLOAD)) .
-  eq reinterpret--(F64, I64, NB_PAYLOAD) =
-      inv-nbytes-(I64, nbytes-(F64, NB_PAYLOAD)) .
-
-  ceq lanes-(LN_LT X LN_COUNT, LN_RAW) =
-      lanes-aux(LN_LT, LN_W, LN_COUNT, LN_RAW)
-    if LN_W := lane-width(LN_LT)
-       /\ _*_(LN_W, LN_COUNT) = 128
-       /\ _<_(LN_RAW, _^_(2, 128)) .
-
-  ceq inv-lanes-(LN_LT X LN_COUNT, LN_LANES) =
-      (inv-lanes-aux(LN_LT, LN_W, LN_LANES, 1, 0))
-    if LN_W := lane-width(LN_LT)
-       /\ _*_(LN_W, LN_COUNT) = 128
-       /\ size(LN_LANES) = LN_COUNT .
-
-  ceq irev-(BT_N, (BT_I)) = (inv-ibits-aux(irev-bits(ibits-aux(BT_N, BT_I)), 0))
-    if _<_(BT_I, _^_(2, BT_N)) .
-
-  ceq iandnot-(BT_N, (BT_I), (BT_J)) = (_&_(BT_I, _-_( _-_(2 ^ BT_N, 1), BT_J)))
-    if _<_(BT_I, _^_(2, BT_N))
-       /\ _<_(BT_J, _^_(2, BT_N)) .
-
-  ceq ibitselect-(BT_N, (BT_I), (BT_J), (BT_K)) =
-      _|_(_&_(BT_I, BT_K), _&_(BT_J, _-_( _-_(2 ^ BT_N, 1), BT_K)))
-    if _<_(BT_I, _^_(2, BT_N))
-       /\ _<_(BT_J, _^_(2, BT_N))
-       /\ _<_(BT_K, _^_(2, BT_N)) .
-
-  --- narrow_M,N(i) = sat_N(signed_M(i)), signed again for S (inv_signed_N):
-  --- below 2^(M-1) the signed value is i, from it on i - 2^M.
-  ceq narrow--(NW_M, NW_N, U, (NW_I)) = (NW_I)
-    if _>_(NW_M, 0)
-       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _<_(NW_I, _^_(2, NW_N)) .
-  ceq narrow--(NW_M, NW_N, U, (NW_I)) = (sd(1, _^_(2, NW_N)))
-    if _>_(NW_M, 0)
-       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _>=_(NW_I, _^_(2, NW_N)) .
-  ceq narrow--(NW_M, NW_N, U, (NW_I)) = (0)
-    if _>_(NW_M, 0)
-       /\ _>=_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _<_(NW_I, _^_(2, NW_M)) .
-  ceq narrow--(NW_M, NW_N, S, (NW_I)) = (NW_I)
-    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
-       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _<_(NW_I, _^_(2, sd(1, NW_N))) .
-  ceq narrow--(NW_M, NW_N, S, (NW_I)) = (sd(1, _^_(2, sd(1, NW_N))))
-    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
-       /\ _<_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _>=_(NW_I, _^_(2, sd(1, NW_N))) .
-  ceq narrow--(NW_M, NW_N, S, (NW_I)) = (_^_(2, sd(1, NW_N)))
-    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
-       /\ _>=_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _<_(_+_(NW_I, _^_(2, sd(1, NW_N))), _^_(2, NW_M)) .
-  ceq narrow--(NW_M, NW_N, S, (NW_I)) = (sd(_+_(NW_I, _^_(2, NW_N)), _^_(2, NW_M)))
-    if _>_(NW_M, 0) /\ _>_(NW_N, 0)
-       /\ _>=_(NW_I, _^_(2, sd(1, NW_M)))
-       /\ _>=_(_+_(NW_I, _^_(2, sd(1, NW_N))), _^_(2, NW_M))
-       /\ _<_(NW_I, _^_(2, NW_M)) .
-
-  ceq iavgr-(AV_N, U, (AV_I), (AV_J)) =
-      (_quo_(_+_(_+_(AV_I, AV_J), 1), 2))
-    if _<_(AV_I, _^_(2, AV_N))
-       /\ _<_(AV_J, _^_(2, AV_N)) .
-
-  ceq iq15mulr-sat-(Q15_N, S, (Q15_I), (Q15_J)) =
-      (wrap-s-int(Q15_N,
-        sat-s-int(Q15_N,
-          floor-div-pow2-int(
-            _+_(_*_(signed-nat(Q15_N, Q15_I), signed-nat(Q15_N, Q15_J)), 16384),
-            32768))))
-    if Q15_N = 16
-       /\ _<_(Q15_I, _^_(2, Q15_N))
-       /\ _<_(Q15_J, _^_(2, Q15_N)) .
-  eq fpmin-(FC_N, FC_F1, FC_F2) =
-      float-pmin(FC_N, FC_F1, FC_F2) .
-  eq fpmax-(FC_N, FC_F1, FC_F2) =
-      float-pmax(FC_N, FC_F1, FC_F2) .
-
-  ceq trunc-sat--(FI_M, FI_N, U, FI_F) = (# saturate-u-int(FI_N, FI_X)) ?
-    if (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R) .
-  ceq trunc-sat--(FI_M, FI_N, S, FI_F) = (# saturate-s-int(FI_N, FI_X)) ?
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R) .
-  eq trunc-sat--(FI_M, FI_N, U, POS(INF)) = (# _-_(_^_(2, FI_N), 1)) ? .
-  eq trunc-sat--(FI_M, FI_N, U, NEG(INF)) = (# 0) ? .
-  ceq trunc-sat--(FI_M, FI_N, U, POS(NAN(FI_FRAC))) = (# 0) ?
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  ceq trunc-sat--(FI_M, FI_N, U, NEG(NAN(FI_FRAC))) = (# 0) ?
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  ceq trunc-sat--(FI_M, FI_N, S, POS(INF)) = (# _-_(_^_(2, _-_(FI_N, 1)), 1)) ?
-    if _>_(FI_N, 0) .
-  ceq trunc-sat--(FI_M, FI_N, S, NEG(INF)) = (# int-to-iN(FI_N, - _^_(2, _-_(FI_N, 1)))) ?
-    if _>_(FI_N, 0) .
-  ceq trunc-sat--(FI_M, FI_N, S, POS(NAN(FI_FRAC))) = (# 0) ?
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  ceq trunc-sat--(FI_M, FI_N, S, NEG(NAN(FI_FRAC))) = (# 0) ?
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  ceq inv-concat-(BDI_T, BDI_XS) = pair-chunks(BDI_XS)
-    if _==_(_rem_(size(BDI_XS), 2), 0) .
-
-  --- Implemented builtin family: vector lane splitting/reassembly.
+  --- Lanes of a 128-bit vector, lowest lane first.
   op lane-width : SpectecTerminal -> Nat .
   op lane-from-bits : SpectecTerminal Nat -> SpectecTerminal .
   op lane-to-bits : SpectecTerminal SpectecTerminal -> Nat .
+  --- lane type, lane width, lane count, bits
   op lanes-aux : SpectecTerminal Nat Nat Nat -> SpectecTerminals .
+  --- lane type, lane width, lanes, scale of the next lane, value so far
   op inv-lanes-aux : SpectecTerminal Nat SpectecTerminals Nat Nat -> Nat .
+  eq lane-width(I8) = 8 .
+  eq lane-width(I16) = 16 .
   eq lane-width(I32) = 32 .
   eq lane-width(I64) = 64 .
   eq lane-width(F32) = 32 .
   eq lane-width(F64) = 64 .
-  ceq lane-from-bits(I32, LN_RAW) = # LN_RAW
-    if _<_(LN_RAW, _^_(2, 32)) .
-  ceq lane-from-bits(I64, LN_RAW) = # LN_RAW
-    if _<_(LN_RAW, _^_(2, 64)) .
-  ceq lane-from-bits(F32, LN_RAW) = float-from-bits(32, LN_RAW)
-    if _<_(LN_RAW, _^_(2, 32)) .
-  ceq lane-from-bits(F64, LN_RAW) = float-from-bits(64, LN_RAW)
-    if _<_(LN_RAW, _^_(2, 64)) .
-  ceq lane-to-bits(I32, # LN_RAW) = LN_RAW
-    if _<_(LN_RAW, _^_(2, 32)) .
-  ceq lane-to-bits(I64, # LN_RAW) = LN_RAW
-    if _<_(LN_RAW, _^_(2, 64)) .
-  ceq lane-to-bits(F32, POS(LN_MAG)) = float-to-bits(32, POS(LN_MAG))
-    if (fnmag-valid(32, LN_MAG)) = true .
-  ceq lane-to-bits(F32, NEG(LN_MAG)) = float-to-bits(32, NEG(LN_MAG))
-    if (fnmag-valid(32, LN_MAG)) = true .
-  ceq lane-to-bits(F64, POS(LN_MAG)) = float-to-bits(64, POS(LN_MAG))
-    if (fnmag-valid(64, LN_MAG)) = true .
-  ceq lane-to-bits(F64, NEG(LN_MAG)) = float-to-bits(64, NEG(LN_MAG))
-    if (fnmag-valid(64, LN_MAG)) = true .
-  eq lanes-aux(LN_LT, LN_W, 0, LN_RAW) = nil .
-  ceq lanes-aux(LN_LT, LN_W, LN_COUNT, LN_RAW) =
-      lane-from-bits(LN_LT, _rem_(LN_RAW, _^_(2, LN_W)))
-      lanes-aux(LN_LT, LN_W, _-_(LN_COUNT, 1), _quo_(LN_RAW, _^_(2, LN_W)))
-    if _>_(LN_COUNT, 0) .
-  eq inv-lanes-aux(LN_LT, LN_W, nil, LN_SCALE, LN_ACC) = LN_ACC .
-  ceq inv-lanes-aux(LN_LT, LN_W, LN_HEAD LN_TAIL, LN_SCALE, LN_ACC) =
-      inv-lanes-aux(LN_LT, LN_W, LN_TAIL, _*_(LN_SCALE, _^_(2, LN_W)), _+_(LN_ACC, _*_(LN_RAW, LN_SCALE)))
-    if LN_RAW := lane-to-bits(LN_LT, LN_HEAD)
-       /\ _<_(LN_RAW, _^_(2, LN_W)) .
+  ceq lane-from-bits(I8, RAW) = # RAW if RAW < 2 ^ 8 .
+  ceq lane-from-bits(I16, RAW) = # RAW if RAW < 2 ^ 16 .
+  ceq lane-from-bits(I32, RAW) = # RAW if RAW < 2 ^ 32 .
+  ceq lane-from-bits(I64, RAW) = # RAW if RAW < 2 ^ 64 .
+  ceq lane-from-bits(F32, RAW) = float-from-bits(32, RAW) if RAW < 2 ^ 32 .
+  ceq lane-from-bits(F64, RAW) = float-from-bits(64, RAW) if RAW < 2 ^ 64 .
+  ceq lane-to-bits(I8, # RAW) = RAW if RAW < 2 ^ 8 .
+  ceq lane-to-bits(I16, # RAW) = RAW if RAW < 2 ^ 16 .
+  ceq lane-to-bits(I32, # RAW) = RAW if RAW < 2 ^ 32 .
+  ceq lane-to-bits(I64, # RAW) = RAW if RAW < 2 ^ 64 .
+  ceq lane-to-bits(F32, F) = RAW if RAW := float-to-bits(32, F) .
+  ceq lane-to-bits(F64, F) = RAW if RAW := float-to-bits(64, F) .
+  eq lanes-aux(T, W, 0, RAW) = nil .
+  eq lanes-aux(T, W, s C, RAW) =
+      lane-from-bits(T, RAW rem 2 ^ W) lanes-aux(T, W, C, RAW quo 2 ^ W) .
+  eq inv-lanes-aux(T, W, nil, SCALE, ACC) = ACC .
+  ceq inv-lanes-aux(T, W, HEAD BS, SCALE, ACC) =
+      inv-lanes-aux(T, W, BS, SCALE * 2 ^ W, ACC + RAW * SCALE)
+    if RAW := lane-to-bits(T, HEAD) /\ RAW < 2 ^ W .
 
-  --- Fixed-width inverse contracts: pair groups / positive-width groups.
-  --- These are not inverses over all possible list partitions. See docs/TRANSLATION.md.
+  ceq lanes-(T X C, RAW) = lanes-aux(T, W, C, RAW)
+    if W := lane-width(T) /\ W * C == 128 /\ RAW < 2 ^ 128 .
+  ceq inv-lanes-(T X C, BS) = inv-lanes-aux(T, W, BS, 1, 0)
+    if W := lane-width(T) /\ W * C == 128 /\ size(BS) == C .
+
+  --- Integer operations.
+  ceq irev-(W, I) = inv-ibits-aux(reverse(ibits-aux(W, I)), 0) if I < 2 ^ W .
+  ceq iandnot-(W, I, J) = I & ((2 ^ W - 1) - J) if I < 2 ^ W /\ J < 2 ^ W .
+  ceq ibitselect-(W, I, J, C) = (I & C) | (J & ((2 ^ W - 1) - C))
+    if I < 2 ^ W /\ J < 2 ^ W /\ C < 2 ^ W .
+  --- narrow_M,N(i) = sat_N(signed_M(i)), signed again for S (inv_signed_N).
+  ceq narrow--(s W, W2, U, I) = saturate-u-int(W2, signed-nat(s W, I)) if I < 2 ^ s W .
+  ceq narrow--(s W, s W2, S, I) = saturate-s-int(s W2, signed-nat(s W, I)) if I < 2 ^ s W .
+  ceq iavgr-(W, U, I, J) = (I + J + 1) quo 2 if I < 2 ^ W /\ J < 2 ^ W .
+  ceq iq15mulr-sat-(16, S, I, J) =
+      saturate-s-int(16, floor((signed-nat(16, I) * signed-nat(16, J) + 2 ^ 14) / 2 ^ 15))
+    if I < 2 ^ 16 /\ J < 2 ^ 16 .
+
+  --- Floating-point operations.
+  eq fpmin-(W, F1, F2) = float-pmin(W, F1, F2) .
+  eq fpmax-(W, F1, F2) = float-pmax(W, F1, F2) .
+
+  --- Saturating trunc: out-of-range values and infinities saturate, a NaN gives 0.
+  ceq trunc-sat--(W, W2, U, F) = (# saturate-u-int(W2, trunc(float-rat(W, F)))) ?
+    if float-finite(W, F) .
+  ceq trunc-sat--(W, s W2, S, F) = (# saturate-s-int(s W2, trunc(float-rat(W, F)))) ?
+    if float-finite(W, F) .
+  eq trunc-sat--(W, W2, U, POS(INF)) = (# (2 ^ W2 - 1)) ? .
+  eq trunc-sat--(W, W2, U, NEG(INF)) = (# 0) ? .
+  eq trunc-sat--(W, s W2, S, POS(INF)) = (# (2 ^ W2 - 1)) ? .
+  eq trunc-sat--(W, s W2, S, NEG(INF)) = (# (2 ^ W2)) ? .
+  ceq trunc-sat--(W, W2, U, POS(NAN(I))) = (# 0) ? if fnmag-valid(W, NAN(I)) .
+  ceq trunc-sat--(W, W2, U, NEG(NAN(I))) = (# 0) ? if fnmag-valid(W, NAN(I)) .
+  ceq trunc-sat--(W, W2, S, POS(NAN(I))) = (# 0) ? if fnmag-valid(W, NAN(I)) .
+  ceq trunc-sat--(W, W2, S, NEG(NAN(I))) = (# 0) ? if fnmag-valid(W, NAN(I)) .
+
+  --- inv_concat_: consecutive pairs. This is the fixed-width inverse
+  --- contract, not an inverse over all list partitions (docs/TRANSLATION.md).
   op pair-chunks : SpectecTerminals ~> SpectecTerminals .
   eq pair-chunks(nil) = nil .
-  eq pair-chunks(BDI_X BDI_Y BDI_REST) =
-      seq(BDI_X BDI_Y) pair-chunks(BDI_REST) .
-  op fixed-chunks : NzNat SpectecTerminals ~> SpectecTerminals .
-  eq fixed-chunks(BDI_N, nil) = nil .
-  ceq fixed-chunks(BDI_N, BDI_XS BDI_REST) =
-      seq(BDI_XS) fixed-chunks(BDI_N, BDI_REST)
-    if size(BDI_XS) == BDI_N .
+  eq pair-chunks(F1 F2 BS) = seq(F1 F2) pair-chunks(BS) .
+  ceq inv-concat-(TY, BS) = pair-chunks(BS) if size(BS) rem 2 == 0 .
 
   --- Where a partial (~>) builtin has a result: a membership per case.
   --- Arguments not named here range over their IL types, as for -> operators

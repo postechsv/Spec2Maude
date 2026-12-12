@@ -11,7 +11,6 @@ mod WASM-WAST-DRIVER is
 
   vars WSHC WSHS WSHF WSHAT WSHRT : SpectecTerminal .
   var WSHMAX : SpectecTerminals .
-  var WSHPREFIX : ValList .
   var WSHINSTRS : InstrList .
   vars WSHBODY WSHREST : AdmininstrList .
   var WSHCMDS : Commands .
@@ -22,12 +21,15 @@ mod WASM-WAST-DRIVER is
   eq memoryMin(_PAGE([WSHMIN .. WSHMAX])) = WSHMIN .
   eq tableMin(tuple([WSHMIN .. WSHMAX] WSHRT)) = WSHMIN .
 
-  ceq activeFrameDepth(WSHPREFIX ((FRAME- WSHN { WSHC } WSHBODY) WSHREST)) =
-    1 + activeFrameDepth(WSHBODY)
-    if runtimeResults(WSHPREFIX) .
-  ceq activeFrameDepth(WSHPREFIX ((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST)) =
-    activeFrameDepth(WSHBODY)
-    if runtimeResults(WSHPREFIX) .
+  --- The frames around the running instruction: leading values are skipped
+  --- one by one, then the first other instruction decides.
+  var WSHV : val .
+  ceq activeFrameDepth(WSHV WSHREST) = activeFrameDepth(WSHREST)
+    if runtimeResults(WSHV) .
+  eq activeFrameDepth((FRAME- WSHN { WSHC } WSHBODY) WSHREST) =
+    1 + activeFrameDepth(WSHBODY) .
+  eq activeFrameDepth((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST) =
+    activeFrameDepth(WSHBODY) .
   eq activeFrameDepth(WSHBODY) = 0 [owise] .
 
   --- Wasm 2.0 references: REF.NULL reftype, REF.FUNC_ADDR, and REF.HOST_ADDR,

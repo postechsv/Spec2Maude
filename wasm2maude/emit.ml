@@ -29,7 +29,6 @@ let step config = T.app "wrap" [config]
 
 type runtime_terms = {
   function_export : string;
-  other_export : string;
   instantiate : string;
   step : string;
   initialized : string;
@@ -98,19 +97,16 @@ rew [1] in WASM2MAUDE-INPUT :
 
 let runtime_terms name =
   let z = variable "Z" in
-  let exports = variable "EXPORTS" in
   let export_name = variable "NAME" in
-  let prefix = variable "EXPORT-PREFIX" in
   let address = variable "ADDR" in
-  let other_address = variable "XA" in
+  (* EXPORTS is hint(maude_map): sized-map of index |=> exportinst. *)
   let function_export =
-    export_instance export_name (function_address address)
-    |> fun export -> T.seq [prefix; export; exports]
-    |> render
-  in
-  let other_export =
-    export_instance export_name other_address
-    |> fun export -> T.seq [prefix; export; exports]
+    T.app "sized-map"
+      [variable "MAP-SIZE";
+       T.app "_,_"
+         [T.app "_|=>_"
+            [variable "MAP-INDEX"; export_instance export_name (function_address address)];
+          variable "MAP"]]
     |> render
   in
   let instantiate =
@@ -125,40 +121,20 @@ let runtime_terms name =
   let module_ = T.app "spectec-moduleinst" [z] in
   let address =
     T.app (name "findFunc")
-      [T.app (name "exports") [T.app "_._" [module_; variable "'EXPORTS"]];
-       variable (name "inputName")]
+      [T.app "_._" [module_; variable "'EXPORTS"]; variable (name "inputName")]
   in
   let invocation = invoke store address (variable "ARGS") |> render in
   { function_export;
-    other_export;
     instantiate;
     step;
     initialized;
     finished;
     invocation }
 
-(* The exports of a module instance as a sequence: a hint(maude_map) EXPORTS
-   field is read in index order, as storedList in stored-fields.maude, which a
-   harness does not load. *)
-let exports_sequence name =
-  Printf.sprintf
-    "  eq %s(sized-map(MAP-SIZE, MAP)) = %s(sized-map(MAP-SIZE, MAP), 0) .\n\
-     \  eq %s(EXPORTS) = EXPORTS [owise] .\n\
-     \  ceq %s(sized-map(MAP-SIZE, MAP), MAP-INDEX) =\n\
-     \      map-read(sized-map(MAP-SIZE, MAP), MAP-INDEX) %s(sized-map(MAP-SIZE, MAP), s MAP-INDEX)\n\
-     \    if MAP-INDEX < MAP-SIZE .\n\
-     \  ceq %s(sized-map(MAP-SIZE, MAP), MAP-INDEX) = nil if MAP-INDEX >= MAP-SIZE .\n"
-    (name "exports") (name "exportsFrom") (name "exports")
-    (name "exportsFrom") (name "exportsFrom") (name "exportsFrom")
-
+(* The export names of a valid module are distinct, so at most one entry of
+   the EXPORTS map matches and the equation is confluent. *)
 let export_lookup name runtime =
-  Printf.sprintf
-    "  ceq %s(%s, NAME) = ADDR\n\
-     \    if not %s(EXPORT-PREFIX, NAME) .\n\
-     \  eq %s(%s, NAME) = true .\n\
-     \  eq %s(EXPORTS, NAME) = false [owise] .\n"
-    (name "findFunc") runtime.function_export (name "hasExport")
-    (name "hasExport") runtime.other_export (name "hasExport")
+  Printf.sprintf "  eq %s(%s, NAME) = ADDR .\n" (name "findFunc") runtime.function_export
 
 (* A fresh instance for each call. The enclosing model supplies well-typed
    arguments and owns persistent state, the environment, and properties. *)
@@ -199,17 +175,14 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "  op %s : -> SpectecTerminals .\n" (name "inputName");
   emit "  op %s : -> SpectecTerminal .\n" (name "emptyStore");
   emit "  op %s : SpectecTerminals SpectecTerminals ~> Nat .\n" (name "findFunc");
-  emit "  op %s : SpectecTerminals SpectecTerminals -> Bool .\n" (name "hasExport");
-  emit "  op %s : SpectecTerminals ~> SpectecTerminals .\n" (name "exports");
-  emit "  op %s : SpectecTerminal Nat ~> SpectecTerminals .\n\n" (name "exportsFrom");
-  emit "  vars C Z XA : SpectecTerminal .\n  vars K K2 : KCont .\n";
-  emit "  vars NAME EXPORT-PREFIX EXPORTS : SpectecTerminals .\n";
+  emit "\n";
+  emit "  vars C Z : SpectecTerminal .\n  vars K K2 : KCont .\n";
+  emit "  var NAME : SpectecTerminals .\n";
   emit "  vars ARGS RESULT : ValList .\n  vars ADDR MAP-SIZE MAP-INDEX : Nat .\n";
   emit "  var MAP : TerminalMap .\n\n";
   emit "  eq %s = %s .\n" (name "inputModule") (term m);
   emit "  eq %s = %s .\n" (name "inputName") (render (Encode.name export));
   emit "  eq %s = %s .\n\n" (name "emptyStore") (render (empty_store ()));
-  emit "%s" (exports_sequence name);
   emit "%s\n" (export_lookup name runtime);
   (* One rewrite of init or exec is one source step: the condition
      wrap(K) => K2 runs Step on the innermost configuration of K, with the

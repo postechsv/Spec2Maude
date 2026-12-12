@@ -9,32 +9,30 @@ mod WASM-BUILTINS is
 
   --- NaN propagation (Wasm 1.0 numerics, nans_N): the sign of a NaN result is
   --- not determined, so both canonical NaNs are possible results.
-  var NAN_N : Nat .
-  eq float-default-nan(NAN_N) =
-      POS(NAN(_^_(2, _-_(signif(NAN_N), 1))))
-      NEG(NAN(_^_(2, _-_(signif(NAN_N), 1)))) .
+  var W : Nat .
+  var F : SpectecTerminal .
+  var BS : SpectecTerminals .
 
-  var NB_PAYLOAD : SpectecTerminal .
-  var NB_BYTES : SpectecTerminals .
+  eq float-default-nan(W) = POS(NAN(2 ^ (signif(W) - 1))) NEG(NAN(2 ^ (signif(W) - 1))) .
 
-  eq bytes-(I32, NB_PAYLOAD) = nbytes-int(32, NB_PAYLOAD) .
-  eq bytes-(I64, NB_PAYLOAD) = nbytes-int(64, NB_PAYLOAD) .
-  eq bytes-(F32, NB_PAYLOAD) = nbytes-float(32, NB_PAYLOAD) .
-  eq bytes-(F64, NB_PAYLOAD) = nbytes-float(64, NB_PAYLOAD) .
+  eq bytes-(I32, F) = nbytes-int(32, F) .
+  eq bytes-(I64, F) = nbytes-int(64, F) .
+  eq bytes-(F32, F) = nbytes-float(32, F) .
+  eq bytes-(F64, F) = nbytes-float(64, F) .
 
-  eq inv-bytes-(I32, NB_BYTES) = inv-nbytes-int(32, NB_BYTES) .
-  eq inv-bytes-(I64, NB_BYTES) = inv-nbytes-int(64, NB_BYTES) .
-  eq inv-bytes-(F32, NB_BYTES) = inv-nbytes-float(32, NB_BYTES) .
-  eq inv-bytes-(F64, NB_BYTES) = inv-nbytes-float(64, NB_BYTES) .
+  eq inv-bytes-(I32, BS) = inv-nbytes-int(32, BS) .
+  eq inv-bytes-(I64, BS) = inv-nbytes-int(64, BS) .
+  eq inv-bytes-(F32, BS) = inv-nbytes-float(32, BS) .
+  eq inv-bytes-(F64, BS) = inv-nbytes-float(64, BS) .
 
-  eq reinterpret--(I32, I32, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(I64, I64, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(F32, F32, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(F64, F64, NB_PAYLOAD) = NB_PAYLOAD .
-  eq reinterpret--(I32, F32, NB_PAYLOAD) = inv-bytes-(F32, bytes-(I32, NB_PAYLOAD)) .
-  eq reinterpret--(F32, I32, NB_PAYLOAD) = inv-bytes-(I32, bytes-(F32, NB_PAYLOAD)) .
-  eq reinterpret--(I64, F64, NB_PAYLOAD) = inv-bytes-(F64, bytes-(I64, NB_PAYLOAD)) .
-  eq reinterpret--(F64, I64, NB_PAYLOAD) = inv-bytes-(I64, bytes-(F64, NB_PAYLOAD)) .
+  eq reinterpret--(I32, I32, F) = F .
+  eq reinterpret--(I64, I64, F) = F .
+  eq reinterpret--(F32, F32, F) = F .
+  eq reinterpret--(F64, F64, F) = F .
+  eq reinterpret--(I32, F32, F) = inv-bytes-(F32, bytes-(I32, F)) .
+  eq reinterpret--(F32, I32, F) = inv-bytes-(I32, bytes-(F32, F)) .
+  eq reinterpret--(I64, F64, F) = inv-bytes-(F64, bytes-(I64, F)) .
+  eq reinterpret--(F64, I64, F) = inv-bytes-(I64, bytes-(F64, F)) .
 
   --- Where a partial (~>) builtin has a result: a membership per case.
   --- Arguments not named here range over their IL types, as for -> operators

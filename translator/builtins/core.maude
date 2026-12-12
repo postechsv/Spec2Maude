@@ -5,1258 +5,639 @@
 --- document/core/exec/numerics.rst. See docs/TRANSLATION.md.
 --- Shared by Wasm 1.0, 2.0, and 3.0: every statement here uses only names
 --- that the three generated semantics declare alike.
+--- Widths are W, W2 (N, M in numerics.rst); fN(N) magnitudes follow the
+--- generated NORM/SUBNORM/INF/NAN constructors, with bias = 2^(E-1) - 1,
+--- emin = 1 - bias, and emax = bias.
 
 mod WASM-BUILTINS-CORE is
   inc SPEC2MAUDE-GENERATED .
-  --- Implemented builtin family: integer bits, MSB first.
-  vars BI_N BI_I : Nat .
+
+  vars W W2 I J B C Q ACC SCALE EXP FRAC RAW SIG LO HI MID BIAS : Nat .
+  vars NZ NZ2 SH : NzNat .
+  vars Z Z2 EI : Int .
+  var R : Rat .
+  var PR : PosRat .
+  var NR : NzRat .
+  vars F F1 F2 MAG MAG2 : SpectecTerminal .
+  vars BS PRE SUF : SpectecTerminals .
+
+  --- Integer bits (MSB first) and bytes (little endian).
   op ibits-aux : Nat Nat -> SpectecTerminals .
-  eq ibits-aux(0, BI_I) = nil .
-  ceq ibits-aux(BI_N, BI_I) =
-      (# _rem_(_quo_(BI_I, _^_(2, _-_(BI_N, 1))), 2)) ibits-aux(_-_(BI_N, 1), BI_I)
-    if _>_(BI_N, 0) .
+  eq ibits-aux(0, I) = nil .
+  eq ibits-aux(s W, I) = (# ((I quo 2 ^ W) rem 2)) ibits-aux(W, I) .
 
-  --- Implemented builtin family: integer bytes, little endian.
-  vars BY_N BY_I BY_COUNT BY_ACC BY_SCALE BY_BYTE BY_RESULT : Nat .
-  var BY_BYTES : SpectecTerminals .
   op ibytes-aux : Nat Nat -> SpectecTerminals .
+  eq ibytes-aux(0, I) = nil .
+  eq ibytes-aux(s C, I) = (# (I rem 256)) ibytes-aux(C, I quo 256) .
+
+  --- bytes, the scale of the next byte, the value so far
   op inv-ibytes-aux : SpectecTerminals Nat Nat -> Nat .
-  eq ibytes-aux(0, BY_I) = nil .
-  ceq ibytes-aux(BY_COUNT, BY_I) =
-      (# _rem_(BY_I, 256))
-      ibytes-aux(_-_(BY_COUNT, 1), _quo_(BY_I, 256))
-    if _>_(BY_COUNT, 0) .
-  eq inv-ibytes-aux(nil, BY_SCALE, BY_ACC) = BY_ACC .
-  ceq inv-ibytes-aux((# BY_BYTE) BY_BYTES, BY_SCALE, BY_ACC) =
-      inv-ibytes-aux(BY_BYTES, _*_(BY_SCALE, 256), _+_(BY_ACC, _*_(BY_BYTE, BY_SCALE)))
-    if typecheck(# BY_BYTE, byte) .
+  eq inv-ibytes-aux(nil, SCALE, ACC) = ACC .
+  ceq inv-ibytes-aux((# B) BS, SCALE, ACC) = inv-ibytes-aux(BS, SCALE * 256, ACC + B * SCALE)
+    if typecheck(# B, byte) .
 
-  --- Implemented builtin family: integer wrap--/extend-- conversions.
-  vars BW_M BW_N BW_I : Nat .
-  vars BE_M BE_N BE_I : Nat .
+  --- Population count with an accumulator, like the prelude LIST size.
+  op ipopcnt-bits : SpectecTerminals Nat -> Nat .
+  eq ipopcnt-bits(nil, ACC) = ACC .
+  eq ipopcnt-bits((# 0) BS, ACC) = ipopcnt-bits(BS, ACC) .
+  eq ipopcnt-bits((# 1) BS, ACC) = ipopcnt-bits(BS, ACC + 1) .
+
+  --- inv_signed_N(signed_M(i)) for 0 < M <= N: i below 2^(M-1), else i + 2^N - 2^M.
   op sign-extend-nat : Nat Nat Nat -> Nat .
-  ceq sign-extend-nat(BE_M, BE_N, BE_I) = BE_I
-    if _>_(BE_M, 0)
-       /\ _<_(BE_M, BE_N)
-       /\ _<_(BE_I, _^_(2, BE_M))
-       /\ _<_(BE_I, _^_(2, _-_(BE_M, 1))) .
-  ceq sign-extend-nat(BE_M, BE_N, BE_I) =
-      _-_(_+_(BE_I, _^_(2, BE_N)), _^_(2, BE_M))
-    if _>_(BE_M, 0)
-       /\ _<_(BE_M, BE_N)
-       /\ _<_(BE_I, _^_(2, BE_M))
-       /\ _>=_(BE_I, _^_(2, _-_(BE_M, 1))) .
+  ceq sign-extend-nat(s W, W2, I) = if I < 2 ^ W then I else (I + 2 ^ W2) - 2 ^ s W fi
+    if s W <= W2 /\ I < 2 ^ s W .
 
-  --- Counting/reversing produces a result for every bit; it is not a lookup.
-  vars BC_N BC_I BC_ACC : Nat .
-  vars BC_BITS BC_PREFIX BC_SUFFIX : SpectecTerminals .
-  op ipopcnt-bits : SpectecTerminals -> Nat .
-  --- Like prelude LIST's size, keep the aggregate in an argument rather than
-  --- leave one pending addition per bit on the evaluator stack.
-  op ipopcnt-bits-aux : SpectecTerminals Nat -> Nat .
-  eq ipopcnt-bits(BC_BITS) = ipopcnt-bits-aux(BC_BITS, 0) .
-  eq ipopcnt-bits-aux(nil, BC_ACC) = BC_ACC .
-  eq ipopcnt-bits-aux((# 0) BC_BITS, BC_ACC) = ipopcnt-bits-aux(BC_BITS, BC_ACC) .
-  eq ipopcnt-bits-aux((# 1) BC_BITS, BC_ACC) = ipopcnt-bits-aux(BC_BITS, BC_ACC + 1) .
-
-  vars BT_N BT_I BT_J : Nat .
-  vars BT_BITS BT_ACC : SpectecTerminals .
-  op irev-bits : SpectecTerminals -> SpectecTerminals .
-  --- The prelude LIST reverse uses the same tail-recursive construction.
-  op irev-bits-aux : SpectecTerminals SpectecTerminals -> SpectecTerminals .
-  eq irev-bits(BT_BITS) = irev-bits-aux(BT_BITS, nil) .
-  eq irev-bits-aux(nil, BT_ACC) = BT_ACC .
-  eq irev-bits-aux((# 0) BT_BITS, BT_ACC) = irev-bits-aux(BT_BITS, (# 0) BT_ACC) .
-  eq irev-bits-aux((# 1) BT_BITS, BT_ACC) = irev-bits-aux(BT_BITS, (# 1) BT_ACC) .
-
-  --- Implemented builtin family: integer shift/rotate operations.
-  var SH_N : NzNat .
-  vars SH_I SH_J SH_K : Nat .
-  op shift-count : NzNat Nat -> Nat .
-  eq shift-count(SH_N, SH_J) = _rem_(SH_J, SH_N) .
-
-  --- Implemented builtin family: integer narrowing conversion.
-
-  --- Implemented builtin family: unsigned rounded integer average.
-
-  --- Implemented builtin family: signed i16 Q15 rounded multiply with saturation.
-  vars Q15_N Q15_I : Nat .
-  var Q15_X : Int .
-  var Q15_P : Nat .
+  --- signed_N(i), sat_s_N(z), sat_u_N(z), and inv_signed_N(z) for z in range.
   op signed-nat : Nat Nat -> Int .
-  op floor-div-pow2-int : Int Nat -> Int .
+  ceq signed-nat(s W, I) = if I < 2 ^ W then I else I - 2 ^ s W fi
+    if I < 2 ^ s W .
   op sat-s-int : Nat Int -> Int .
-  op wrap-s-int : Nat Int -> Nat .
-  ceq signed-nat(Q15_N, Q15_I) = Q15_I
-    if _>_(Q15_N, 0)
-       /\ _<_(Q15_I, _^_(2, _-_(Q15_N, 1))) .
-  ceq signed-nat(Q15_N, Q15_I) = _-_(Q15_I, _^_(2, Q15_N))
-    if _>_(Q15_N, 0)
-       /\ _>=_(Q15_I, _^_(2, _-_(Q15_N, 1)))
-       /\ _<_(Q15_I, _^_(2, Q15_N)) .
-  ceq floor-div-pow2-int(Q15_X, Q15_P) = _quo_(Q15_X, Q15_P)
-    if _>=_(Q15_X, 0)
-       /\ _>_(Q15_P, 0) .
-  ceq floor-div-pow2-int(Q15_X, Q15_P) = - _quo_(abs(Q15_X), Q15_P)
-    if _<_(Q15_X, 0)
-       /\ _>_(Q15_P, 0)
-       /\ _rem_(abs(Q15_X), Q15_P) = 0 .
-  ceq floor-div-pow2-int(Q15_X, Q15_P) = - _+_(_quo_(abs(Q15_X), Q15_P), 1)
-    if _<_(Q15_X, 0)
-       /\ _>_(Q15_P, 0)
-       /\ _>_(_rem_(abs(Q15_X), Q15_P), 0) .
-  ceq sat-s-int(Q15_N, Q15_X) = - _^_(2, _-_(Q15_N, 1))
-    if _>_(Q15_N, 0)
-       /\ _<_(Q15_X, - _^_(2, _-_(Q15_N, 1))) .
-  ceq sat-s-int(Q15_N, Q15_X) = _-_(_^_(2, _-_(Q15_N, 1)), 1)
-    if _>_(Q15_N, 0)
-       /\ _>_(Q15_X, _-_( _^_(2, _-_(Q15_N, 1)), 1)) .
-  ceq sat-s-int(Q15_N, Q15_X) = Q15_X
-    if _>_(Q15_N, 0)
-       /\ _>=_(Q15_X, - _^_(2, _-_(Q15_N, 1)))
-       /\ _<=_(Q15_X, _-_( _^_(2, _-_(Q15_N, 1)), 1)) .
-  ceq wrap-s-int(Q15_N, Q15_X) = Q15_X
-    if _>=_(Q15_X, 0) .
-  ceq wrap-s-int(Q15_N, Q15_X) = sd(_^_(2, Q15_N), abs(Q15_X))
-    if _<_(Q15_X, 0) .
-
-  --- Implemented builtin family: rational-to-integer helpers.
-  var TZ_R : Rat .
-
-  --- Implemented builtin family: structural floating-point representation/sign operations.
-  vars FS_N FS_M : Nat .
-  var FS_E : Int .
-  vars FS_MAG FS_MAG2 : SpectecTerminal .
-  op fnmag-valid : Nat SpectecTerminal -> Bool .
-  ceq fnmag-valid(FS_N, NORM(FS_M, FS_E)) = true
-    if _and_(_<_(FS_M, _^_(2, signif(FS_N))),
-            _and_(_<=_(_+_(2, - _^_(2, _-_(expon(FS_N), 1))), FS_E),
-                  _<=_(FS_E, _-_(_^_(2, _-_(expon(FS_N), 1)), 1)))) = true .
-  ceq fnmag-valid(FS_N, SUBNORM(FS_M)) = true
-    if _<_(FS_M, _^_(2, signif(FS_N))) .
-  eq fnmag-valid(FS_N, INF) = true .
-  ceq fnmag-valid(FS_N, NAN(FS_M)) = true
-    if _and_(_<=_(1, FS_M), _<_(FS_M, _^_(2, signif(FS_N)))) = true .
-
-  --- Implemented builtin family: exact finite floating-point rational model.
-  vars FI_M FI_N FI_FRAC FI_RESULT : Nat .
-  vars FC_N FC_M FC_BIT : Nat .
-  vars FR_N FR_I FR_E FR_FRAC : Nat .
-  vars FR_SHIFT FR_SCALE FR_Q FR_REM FR_HALF FR_SIG : Nat .
-  vars FD_N FD_Q : Nat .
-  vars SQ_N SQ_LO SQ_HI SQ_MID SQ_Q : Nat .
-  var FI_E : Int .
-  vars FD_E FD_EMIN FD_EMAX : Int .
-  vars SQ_E SQ_EMIN SQ_EMAX : Int .
-  vars FC_R1 FC_R2 : Rat .
-  var FR_R : Rat .
-  var FI_R : Rat .
-  var FD_R : Rat .
-  var SQ_R : Rat .
-  var FI_X : Int .
-  vars FR_X FR_FLOOR FR_CEIL : Int .
-  vars FI_F FI_MAG : SpectecTerminal .
-  vars FC_F1 FC_F2 FC_MAG FC_MAG2 : SpectecTerminal .
-  vars FR_SOURCE FR_MAG : SpectecTerminal .
-  op scale-rat : Rat Int -> Rat .
-  op fmag-rat : Nat SpectecTerminal -> Rat .
-  op float-rat : Nat SpectecTerminal -> Rat .
-  op float-finite : Nat SpectecTerminal -> Bool .
-  op trunc-rat-int : Rat -> Int .
-  op nearest-rat-int : Rat -> Int .
-  op floor-log2 : Nat -> Nat .
-  op floor-log2-rat : Rat -> Int .
-  op nat-fmag-exact : Nat Nat -> Bool .
-  op nat-to-fmag : Nat Nat -> SpectecTerminal .
-  op round-nat-significand : Nat Nat -> Nat .
-  op rounded-nat-to-fmag : Nat Nat -> SpectecTerminal .
-  op round-rat-subnormal : Nat Rat -> SpectecTerminal .
-  op round-rat-normal : Nat Rat Int -> SpectecTerminal .
-  op round-rat-to-fmag : Nat Rat -> SpectecTerminal .
-  op floor-half-int : Int -> Int .
-  op floor-sqrt-rat-range : Rat Nat Nat -> Nat .
-  op nearest-sqrt-rat-int : Rat Nat -> Nat .
-  op sqrt-rat-subnormal : Nat Rat -> SpectecTerminal .
-  op sqrt-rat-normal : Nat Rat Int -> SpectecTerminal .
-  op sqrt-rat-to-fmag : Nat Rat -> SpectecTerminal .
-  op sqrt-fmag : Nat SpectecTerminal -> SpectecTerminal .
-  op int-to-float-like : Nat Int SpectecTerminal -> SpectecTerminal .
+  eq sat-s-int(s W, Z) =
+      if Z < - (2 ^ W) then - (2 ^ W)
+      else if Z > 2 ^ W - 1 then 2 ^ W - 1 else Z fi fi .
   op int-to-iN : Nat Int -> Nat .
+  eq int-to-iN(W, I) = I .
+  eq int-to-iN(W, - NZ) = sd(2 ^ W, NZ) .
   op saturate-u-int : Nat Int -> Nat .
+  eq saturate-u-int(W, Z) =
+      if Z < 0 then 0
+      else if Z < 2 ^ W then Z else 2 ^ W - 1 fi fi .
   op saturate-s-int : Nat Int -> Nat .
-  op bit-not : Nat -> Nat .
-  op bit-and : Nat Nat -> Nat .
-  op bit-or : Nat Nat -> Nat .
-  op bit-xor : Nat Nat -> Nat .
+  eq saturate-s-int(s W, Z) = int-to-iN(s W, sat-s-int(s W, Z)) .
+
+  --- fN magnitudes.
+  op float-bias : Nat -> Nat .
+  op float-max-exp-field : Nat -> Nat .
+  eq float-bias(W) = 2 ^ (expon(W) - 1) - 1 .
+  eq float-max-exp-field(W) = 2 ^ expon(W) - 1 .
+
+  --- Holds (reduces to true) exactly for the magnitudes of fN(W).
+  op fnmag-valid : Nat SpectecTerminal -> Bool .
+  ceq fnmag-valid(W, NORM(FRAC, EI)) = true
+    if FRAC < 2 ^ signif(W) and 1 - float-bias(W) <= EI and EI <= float-bias(W) .
+  ceq fnmag-valid(W, SUBNORM(FRAC)) = true if FRAC < 2 ^ signif(W) .
+  eq fnmag-valid(W, INF) = true .
+  ceq fnmag-valid(W, NAN(NZ)) = true if NZ < 2 ^ signif(W) .
+
+  --- Exact rational value of a finite fN(W).
+  op scale-rat : Rat Int -> Rat .
+  eq scale-rat(R, I) = R * 2 ^ I .
+  eq scale-rat(R, - NZ) = R / 2 ^ NZ .
+
+  op fmag-rat : Nat SpectecTerminal -> Rat .
+  ceq fmag-rat(W, NORM(FRAC, EI)) = scale-rat((2 ^ signif(W) + FRAC) / 2 ^ signif(W), EI)
+    if fnmag-valid(W, NORM(FRAC, EI)) .
+  ceq fmag-rat(W, SUBNORM(FRAC)) = scale-rat(FRAC / 2 ^ signif(W), 1 - float-bias(W))
+    if fnmag-valid(W, SUBNORM(FRAC)) .
+
+  op float-rat : Nat SpectecTerminal -> Rat .
+  ceq float-rat(W, POS(MAG)) = fmag-rat(W, MAG) if fnmag-valid(W, MAG) .
+  ceq float-rat(W, NEG(MAG)) = - fmag-rat(W, MAG) if fnmag-valid(W, MAG) .
+
+  op float-finite : Nat SpectecTerminal -> Bool .
+  ceq float-finite(W, POS(NORM(FRAC, EI))) = true if fnmag-valid(W, NORM(FRAC, EI)) .
+  ceq float-finite(W, NEG(NORM(FRAC, EI))) = true if fnmag-valid(W, NORM(FRAC, EI)) .
+  ceq float-finite(W, POS(SUBNORM(FRAC))) = true if fnmag-valid(W, SUBNORM(FRAC)) .
+  ceq float-finite(W, NEG(SUBNORM(FRAC))) = true if fnmag-valid(W, SUBNORM(FRAC)) .
+
+  --- Class, sign, and comparison of a valid fN(W) as 0/1 (the source bool
+  --- results). A NaN compares false; the bit is defined when one operand is a
+  --- NaN, or both are valid non-NaNs.
   op float-nan-bit : Nat SpectecTerminal -> Nat .
+  ceq float-nan-bit(W, POS(NAN(FRAC))) = 1 if fnmag-valid(W, NAN(FRAC)) .
+  ceq float-nan-bit(W, NEG(NAN(FRAC))) = 1 if fnmag-valid(W, NAN(FRAC)) .
+  ceq float-nan-bit(W, F) = 0 if float-finite(W, F) .
+  eq float-nan-bit(W, POS(INF)) = 0 .
+  eq float-nan-bit(W, NEG(INF)) = 0 .
+
   op float-sign-bit : Nat SpectecTerminal -> Nat .
-  op float-eq-bit : Nat SpectecTerminal SpectecTerminal -> Nat .
-  op float-lt-bit : Nat SpectecTerminal SpectecTerminal -> Nat .
-  --- The possible NaN results of an operation whose NaN inputs, if any, are
-  --- canonical: defined per version (wasm-VERSION.maude), as the results are
-  --- lists (fN(N)*) and the NaN sign is chosen by the version's semantics.
-  op float-default-nan : Nat -> SpectecTerminals .
-  op float-canonical-nan : Nat SpectecTerminal -> SpectecTerminals .
-  op float-binary-nan : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
-  op float-neg : Nat SpectecTerminal -> SpectecTerminal .
-  op rat-to-float-nearest : Nat Rat -> SpectecTerminal .
-  op rat-to-float-nearest-signed-zero : Nat Nat Rat -> SpectecTerminal .
-  op float-signed-zero : Nat -> SpectecTerminal .
-  op float-signed-inf : Nat -> SpectecTerminal .
-  op float-add-result : Nat SpectecTerminal SpectecTerminal Rat -> SpectecTerminal .
-  op float-min-equal : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
-  op float-max-equal : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
-  op float-min : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
-  op float-max : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
-  op float-pmin : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
-  op float-pmax : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
-  ceq scale-rat(FI_R, FI_E) = _*_(FI_R, _^_(2, abs(FI_E)))
-    if _>=_(FI_E, 0) .
-  ceq scale-rat(FI_R, FI_E) = FI_R / _^_(2, abs(FI_E))
-    if _<_(FI_E, 0) .
-  ceq fmag-rat(FI_N, NORM(FI_FRAC, FI_E)) =
-      scale-rat(_/_( _+_(_^_(2, signif(FI_N)), FI_FRAC), _^_(2, signif(FI_N))), FI_E)
-    if (fnmag-valid(FI_N, NORM(FI_FRAC, FI_E))) = true .
-  ceq fmag-rat(FI_N, SUBNORM(FI_FRAC)) =
-      scale-rat(_/_(FI_FRAC, _^_(2, signif(FI_N))), _+_(2, - _^_(2, _-_(expon(FI_N), 1))))
-    if (fnmag-valid(FI_N, SUBNORM(FI_FRAC))) = true .
-  ceq float-rat(FI_N, POS(FI_MAG)) = fmag-rat(FI_N, FI_MAG)
-    if (fnmag-valid(FI_N, FI_MAG)) = true .
-  ceq float-rat(FI_N, NEG(FI_MAG)) = - fmag-rat(FI_N, FI_MAG)
-    if (fnmag-valid(FI_N, FI_MAG)) = true .
-  ceq float-finite(FI_N, POS(NORM(FI_FRAC, FI_E))) = true
-    if (fnmag-valid(FI_N, NORM(FI_FRAC, FI_E))) = true .
-  ceq float-finite(FI_N, NEG(NORM(FI_FRAC, FI_E))) = true
-    if (fnmag-valid(FI_N, NORM(FI_FRAC, FI_E))) = true .
-  ceq float-finite(FI_N, POS(SUBNORM(FI_FRAC))) = true
-    if (fnmag-valid(FI_N, SUBNORM(FI_FRAC))) = true .
-  ceq float-finite(FI_N, NEG(SUBNORM(FI_FRAC))) = true
-    if (fnmag-valid(FI_N, SUBNORM(FI_FRAC))) = true .
-  ceq float-nan-bit(FC_N, POS(NAN(FC_M))) = 1
-    if (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-nan-bit(FC_N, NEG(NAN(FC_M))) = 1
-    if (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-nan-bit(FC_N, FC_F1) = 0
-    if (float-finite(FC_N, FC_F1)) = true .
-  eq float-nan-bit(FC_N, POS(INF)) = 0 .
-  eq float-nan-bit(FC_N, NEG(INF)) = 0 .
+  ceq float-sign-bit(W, POS(MAG)) = 0 if fnmag-valid(W, MAG) .
+  ceq float-sign-bit(W, NEG(MAG)) = 1 if fnmag-valid(W, MAG) .
+
+  op bit-not : Nat -> Nat .
+  ops bit-and bit-or bit-xor : Nat Nat -> Nat .
   eq bit-not(0) = 1 .
   eq bit-not(1) = 0 .
-  eq bit-and(0, FC_BIT) = 0 .
-  eq bit-and(FC_BIT, 0) = 0 .
+  eq bit-and(0, B) = 0 .
+  eq bit-and(B, 0) = 0 .
   eq bit-and(1, 1) = 1 .
-  eq bit-or(1, FC_BIT) = 1 .
-  eq bit-or(FC_BIT, 1) = 1 .
+  eq bit-or(1, B) = 1 .
+  eq bit-or(B, 1) = 1 .
   eq bit-or(0, 0) = 0 .
   eq bit-xor(0, 0) = 0 .
   eq bit-xor(0, 1) = 1 .
   eq bit-xor(1, 0) = 1 .
   eq bit-xor(1, 1) = 0 .
-  ceq float-sign-bit(FC_N, POS(FC_MAG)) = 0
-    if (fnmag-valid(FC_N, FC_MAG)) = true .
-  ceq float-sign-bit(FC_N, NEG(FC_MAG)) = 1
-    if (fnmag-valid(FC_N, FC_MAG)) = true .
-  ceq float-eq-bit(FC_N, FC_F1, FC_F2) = 0
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq float-eq-bit(FC_N, FC_F1, FC_F2) = 0
-    if float-nan-bit(FC_N, FC_F2) = 1 .
-  ceq float-eq-bit(FC_N, FC_F1, FC_F2) = spectec-bool(# _==_(FC_R1, FC_R2))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ (float-finite(FC_N, FC_F2)) = true
-       /\ FC_R1 := float-rat(FC_N, FC_F1)
-       /\ FC_R2 := float-rat(FC_N, FC_F2) .
-  eq float-eq-bit(FC_N, POS(INF), POS(INF)) = 1 .
-  eq float-eq-bit(FC_N, NEG(INF), NEG(INF)) = 1 .
-  eq float-eq-bit(FC_N, POS(INF), NEG(INF)) = 0 .
-  eq float-eq-bit(FC_N, NEG(INF), POS(INF)) = 0 .
-  ceq float-eq-bit(FC_N, FC_F1, POS(INF)) = 0
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq float-eq-bit(FC_N, FC_F1, NEG(INF)) = 0
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq float-eq-bit(FC_N, POS(INF), FC_F1) = 0
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq float-eq-bit(FC_N, NEG(INF), FC_F1) = 0
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq float-lt-bit(FC_N, FC_F1, FC_F2) = 0
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq float-lt-bit(FC_N, FC_F1, FC_F2) = 0
-    if float-nan-bit(FC_N, FC_F2) = 1 .
-  ceq float-lt-bit(FC_N, FC_F1, FC_F2) = spectec-bool(# _<_(FC_R1, FC_R2))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ (float-finite(FC_N, FC_F2)) = true
-       /\ FC_R1 := float-rat(FC_N, FC_F1)
-       /\ FC_R2 := float-rat(FC_N, FC_F2) .
-  eq float-lt-bit(FC_N, NEG(INF), POS(INF)) = 1 .
-  eq float-lt-bit(FC_N, POS(INF), NEG(INF)) = 0 .
-  eq float-lt-bit(FC_N, POS(INF), POS(INF)) = 0 .
-  eq float-lt-bit(FC_N, NEG(INF), NEG(INF)) = 0 .
-  ceq float-lt-bit(FC_N, NEG(INF), FC_F1) = 1
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq float-lt-bit(FC_N, POS(INF), FC_F1) = 0
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq float-lt-bit(FC_N, FC_F1, POS(INF)) = 1
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq float-lt-bit(FC_N, FC_F1, NEG(INF)) = 0
-    if (float-finite(FC_N, FC_F1)) = true .
-  --- A NaN input that is canonical gives the same results as no NaN input. A
-  --- non-canonical one allows any arithmetic NaN; the canonical ones are among
-  --- them (docs/TRANSLATION.md). Bit and sign operations bypass this.
-  ceq float-canonical-nan(FC_N, POS(NAN(FC_M))) = float-default-nan(FC_N)
-    if (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-canonical-nan(FC_N, NEG(NAN(FC_M))) = float-default-nan(FC_N)
-    if (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-binary-nan(FC_N, POS(NAN(FC_M)), FC_F2) =
-      float-canonical-nan(FC_N, POS(NAN(FC_M)))
-    if (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-binary-nan(FC_N, NEG(NAN(FC_M)), FC_F2) =
-      float-canonical-nan(FC_N, NEG(NAN(FC_M)))
-    if (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-binary-nan(FC_N, FC_F1, POS(NAN(FC_M))) =
-      float-canonical-nan(FC_N, POS(NAN(FC_M)))
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-binary-nan(FC_N, FC_F1, NEG(NAN(FC_M))) =
-      float-canonical-nan(FC_N, NEG(NAN(FC_M)))
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ (fnmag-valid(FC_N, NAN(FC_M))) = true .
-  ceq float-neg(FC_N, POS(FC_MAG)) = NEG(FC_MAG)
-    if (fnmag-valid(FC_N, FC_MAG)) = true .
-  ceq float-neg(FC_N, NEG(FC_MAG)) = POS(FC_MAG)
-    if (fnmag-valid(FC_N, FC_MAG)) = true .
-  ceq rat-to-float-nearest(FC_N, FR_R) = POS(round-rat-to-fmag(FC_N, FR_R))
-    if _>_(FR_R, 0) .
-  ceq rat-to-float-nearest(FC_N, FR_R) = NEG(round-rat-to-fmag(FC_N, - FR_R))
-    if _<_(FR_R, 0) .
-  eq rat-to-float-nearest(FC_N, 0) = POS(SUBNORM(0)) .
+
+  op float-eq-bit : Nat SpectecTerminal SpectecTerminal -> Nat .
+  ceq float-eq-bit(W, F1, F2) = 0 if float-nan-bit(W, F1) = 1 .
+  ceq float-eq-bit(W, F1, F2) = 0 if float-nan-bit(W, F2) = 1 .
+  ceq float-eq-bit(W, F1, F2) = spectec-bool(# (float-rat(W, F1) == float-rat(W, F2)))
+    if float-finite(W, F1) /\ float-finite(W, F2) .
+  eq float-eq-bit(W, POS(INF), POS(INF)) = 1 .
+  eq float-eq-bit(W, NEG(INF), NEG(INF)) = 1 .
+  eq float-eq-bit(W, POS(INF), NEG(INF)) = 0 .
+  eq float-eq-bit(W, NEG(INF), POS(INF)) = 0 .
+  ceq float-eq-bit(W, F, POS(INF)) = 0 if float-finite(W, F) .
+  ceq float-eq-bit(W, F, NEG(INF)) = 0 if float-finite(W, F) .
+  ceq float-eq-bit(W, POS(INF), F) = 0 if float-finite(W, F) .
+  ceq float-eq-bit(W, NEG(INF), F) = 0 if float-finite(W, F) .
+
+  op float-lt-bit : Nat SpectecTerminal SpectecTerminal -> Nat .
+  ceq float-lt-bit(W, F1, F2) = 0 if float-nan-bit(W, F1) = 1 .
+  ceq float-lt-bit(W, F1, F2) = 0 if float-nan-bit(W, F2) = 1 .
+  ceq float-lt-bit(W, F1, F2) = spectec-bool(# (float-rat(W, F1) < float-rat(W, F2)))
+    if float-finite(W, F1) /\ float-finite(W, F2) .
+  eq float-lt-bit(W, NEG(INF), POS(INF)) = 1 .
+  eq float-lt-bit(W, POS(INF), NEG(INF)) = 0 .
+  eq float-lt-bit(W, POS(INF), POS(INF)) = 0 .
+  eq float-lt-bit(W, NEG(INF), NEG(INF)) = 0 .
+  ceq float-lt-bit(W, NEG(INF), F) = 1 if float-finite(W, F) .
+  ceq float-lt-bit(W, POS(INF), F) = 0 if float-finite(W, F) .
+  ceq float-lt-bit(W, F, POS(INF)) = 1 if float-finite(W, F) .
+  ceq float-lt-bit(W, F, NEG(INF)) = 0 if float-finite(W, F) .
+
+  --- The possible NaN results of an operation: defined per version in
+  --- wasm-VERSION.maude, as the results are lists (fN(N)*) and the NaN sign
+  --- is chosen by the version's semantics. A canonical NaN input gives the same
+  --- results as no NaN input; a non-canonical one allows any arithmetic NaN, and
+  --- the canonical ones are among them (docs/TRANSLATION.md). So every NaN
+  --- input gives these. Bit and sign operations bypass this.
+  op float-default-nan : Nat -> SpectecTerminals .
+
+  op float-signed-zero : Nat -> SpectecTerminal .
+  op float-signed-inf : Nat -> SpectecTerminal .
   eq float-signed-zero(0) = POS(SUBNORM(0)) .
   eq float-signed-zero(1) = NEG(SUBNORM(0)) .
   eq float-signed-inf(0) = POS(INF) .
   eq float-signed-inf(1) = NEG(INF) .
-  ceq rat-to-float-nearest-signed-zero(FC_N, FC_BIT, FR_R) = rat-to-float-nearest(FC_N, FR_R)
-    if _=/=_(FR_R, 0) .
-  eq rat-to-float-nearest-signed-zero(FC_N, FC_BIT, 0) = float-signed-zero(FC_BIT) .
-  eq float-add-result(FC_N, NEG(SUBNORM(0)), NEG(SUBNORM(0)), 0) = NEG(SUBNORM(0)) .
-  ceq float-add-result(FC_N, FC_F1, FC_F2, FR_R) = rat-to-float-nearest(FC_N, FR_R)
-    if _=/=_(FR_R, 0) .
-  ceq float-add-result(FC_N, FC_F1, FC_F2, 0) = POS(SUBNORM(0))
-    if _=/=_(FC_F1, NEG(SUBNORM(0))) .
-  ceq float-add-result(FC_N, FC_F1, FC_F2, 0) = POS(SUBNORM(0))
-    if _=/=_(FC_F2, NEG(SUBNORM(0))) .
-  ceq float-min-equal(FC_N, NEG(FC_MAG), FC_F2) = NEG(FC_MAG)
-    if (fnmag-valid(FC_N, FC_MAG)) = true
-       /\ float-eq-bit(FC_N, NEG(FC_MAG), FC_F2) = 1 .
-  ceq float-min-equal(FC_N, POS(FC_MAG), NEG(FC_MAG2)) = NEG(FC_MAG2)
-    if (fnmag-valid(FC_N, FC_MAG)) = true
-       /\ (fnmag-valid(FC_N, FC_MAG2)) = true
-       /\ float-eq-bit(FC_N, POS(FC_MAG), NEG(FC_MAG2)) = 1 .
-  ceq float-min-equal(FC_N, POS(FC_MAG), POS(FC_MAG2)) = POS(FC_MAG)
-    if (fnmag-valid(FC_N, FC_MAG)) = true
-       /\ (fnmag-valid(FC_N, FC_MAG2)) = true
-       /\ float-eq-bit(FC_N, POS(FC_MAG), POS(FC_MAG2)) = 1 .
-  ceq float-max-equal(FC_N, POS(FC_MAG), FC_F2) = POS(FC_MAG)
-    if (fnmag-valid(FC_N, FC_MAG)) = true
-       /\ float-eq-bit(FC_N, POS(FC_MAG), FC_F2) = 1 .
-  ceq float-max-equal(FC_N, NEG(FC_MAG), POS(FC_MAG2)) = POS(FC_MAG2)
-    if (fnmag-valid(FC_N, FC_MAG)) = true
-       /\ (fnmag-valid(FC_N, FC_MAG2)) = true
-       /\ float-eq-bit(FC_N, NEG(FC_MAG), POS(FC_MAG2)) = 1 .
-  ceq float-max-equal(FC_N, NEG(FC_MAG), NEG(FC_MAG2)) = NEG(FC_MAG)
-    if (fnmag-valid(FC_N, FC_MAG)) = true
-       /\ (fnmag-valid(FC_N, FC_MAG2)) = true
-       /\ float-eq-bit(FC_N, NEG(FC_MAG), NEG(FC_MAG2)) = 1 .
-  ceq float-min(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq float-min(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ float-nan-bit(FC_N, FC_F2) = 1 .
-  ceq float-min(FC_N, FC_F1, FC_F2) = float-min-equal(FC_N, FC_F1, FC_F2)
-    if float-eq-bit(FC_N, FC_F1, FC_F2) = 1 .
-  ceq float-min(FC_N, FC_F1, FC_F2) = FC_F1
-    if float-lt-bit(FC_N, FC_F1, FC_F2) = 1 .
-  ceq float-min(FC_N, FC_F1, FC_F2) = FC_F2
-    if float-lt-bit(FC_N, FC_F2, FC_F1) = 1 .
-  ceq float-max(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq float-max(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ float-nan-bit(FC_N, FC_F2) = 1 .
-  ceq float-max(FC_N, FC_F1, FC_F2) = float-max-equal(FC_N, FC_F1, FC_F2)
-    if float-eq-bit(FC_N, FC_F1, FC_F2) = 1 .
-  ceq float-max(FC_N, FC_F1, FC_F2) = FC_F2
-    if float-lt-bit(FC_N, FC_F1, FC_F2) = 1 .
-  ceq float-max(FC_N, FC_F1, FC_F2) = FC_F1
-    if float-lt-bit(FC_N, FC_F2, FC_F1) = 1 .
-  ceq float-pmin(FC_N, FC_F1, FC_F2) = FC_F2
-    if float-lt-bit(FC_N, FC_F2, FC_F1) = 1 .
-  ceq float-pmin(FC_N, FC_F1, FC_F2) = FC_F1
-    if float-lt-bit(FC_N, FC_F2, FC_F1) = 0 .
-  ceq float-pmax(FC_N, FC_F1, FC_F2) = FC_F2
-    if float-lt-bit(FC_N, FC_F1, FC_F2) = 1 .
-  ceq float-pmax(FC_N, FC_F1, FC_F2) = FC_F1
-    if float-lt-bit(FC_N, FC_F1, FC_F2) = 0 .
-  ceq trunc-rat-int(FI_R) = floor(FI_R)
-    if _>=_(FI_R, 0) .
-  ceq trunc-rat-int(FI_R) = ceiling(FI_R)
-    if _<_(FI_R, 0) .
-  ceq nearest-rat-int(FR_R) = FR_CEIL
-    if FR_FLOOR := floor(FR_R)
-       /\ FR_CEIL := ceiling(FR_R)
-       /\ _<_( _-_(FR_CEIL, FR_R), _-_(FR_R, FR_FLOOR)) .
-  ceq nearest-rat-int(FR_R) = FR_CEIL
-    if FR_FLOOR := floor(FR_R)
-       /\ FR_CEIL := ceiling(FR_R)
-       /\ _==_( _-_(FR_CEIL, FR_R), _-_(FR_R, FR_FLOOR))
-       /\ _rem_(abs(FR_CEIL), 2) = 0 .
-  ceq nearest-rat-int(FR_R) = FR_FLOOR
-    if FR_FLOOR := floor(FR_R)
-       /\ FR_CEIL := ceiling(FR_R)
-       /\ _>_( _-_(FR_CEIL, FR_R), _-_(FR_R, FR_FLOOR)) .
-  ceq nearest-rat-int(FR_R) = FR_FLOOR
-    if FR_FLOOR := floor(FR_R)
-       /\ FR_CEIL := ceiling(FR_R)
-       /\ _==_( _-_(FR_CEIL, FR_R), _-_(FR_R, FR_FLOOR))
-       /\ _>_(_rem_(abs(FR_CEIL), 2), 0) .
-  --- Exact binary digit count; no floating-point logarithm or linear search.
-  ceq floor-log2(FR_I) = _-_(length(string(FR_I, 2)), 1)
-    if _>_(FR_I, 0) .
-  ceq floor-log2-rat(FR_I) = floor-log2(FR_I)
-    if _>_(FR_I, 0) .
-  --- For p/q, the difference of digit counts is exact or one too large.
-  ceq floor-log2-rat(_/_(FR_I, FD_Q)) =
-      if _<_(_/_(FR_I, FD_Q), scale-rat(1, FD_E))
-      then _-_(FD_E, 1) else FD_E fi
-    if _>_(FR_I, 0) /\ _>_(FD_Q, 0)
-       /\ FD_E := _-_(floor-log2(FR_I), floor-log2(FD_Q)) .
-  ceq round-rat-subnormal(FD_N, FD_R) = SUBNORM(0)
-    if _>_(FD_R, 0)
-       /\ FD_EMIN := _+_(2, - _^_(2, _-_(expon(FD_N), 1)))
-       /\ FD_Q := nearest-rat-int(FD_R / scale-rat(1, _-_(FD_EMIN, signif(FD_N))))
-       /\ FD_Q = 0 .
-  ceq round-rat-subnormal(FD_N, FD_R) = SUBNORM(FD_Q)
-    if _>_(FD_R, 0)
-       /\ FD_EMIN := _+_(2, - _^_(2, _-_(expon(FD_N), 1)))
-       /\ FD_Q := nearest-rat-int(FD_R / scale-rat(1, _-_(FD_EMIN, signif(FD_N))))
-       /\ _>_(FD_Q, 0)
-       /\ _<_(FD_Q, _^_(2, signif(FD_N))) .
-  ceq round-rat-subnormal(FD_N, FD_R) = NORM(0, FD_EMIN)
-    if _>_(FD_R, 0)
-       /\ FD_EMIN := _+_(2, - _^_(2, _-_(expon(FD_N), 1)))
-       /\ FD_Q := nearest-rat-int(FD_R / scale-rat(1, _-_(FD_EMIN, signif(FD_N))))
-       /\ FD_Q = _^_(2, signif(FD_N)) .
-  ceq round-rat-normal(FD_N, FD_R, FD_E) = NORM(_-_(FD_Q, _^_(2, signif(FD_N))), FD_E)
-    if _>_(FD_R, 0)
-       /\ FD_Q := nearest-rat-int(FD_R / scale-rat(1, _-_(FD_E, signif(FD_N))))
-       /\ _<_(FD_Q, _^_(2, _+_(signif(FD_N), 1)))
-       /\ (fnmag-valid(FD_N, NORM(_-_(FD_Q, _^_(2, signif(FD_N))), FD_E))) = true .
-  ceq round-rat-normal(FD_N, FD_R, FD_E) = NORM(0, _+_(FD_E, 1))
-    if _>_(FD_R, 0)
-       /\ FD_EMAX := _-_(_^_(2, _-_(expon(FD_N), 1)), 1)
-       /\ FD_Q := nearest-rat-int(FD_R / scale-rat(1, _-_(FD_E, signif(FD_N))))
-       /\ FD_Q = _^_(2, _+_(signif(FD_N), 1))
-       /\ _<_(FD_E, FD_EMAX)
-       /\ (fnmag-valid(FD_N, NORM(0, _+_(FD_E, 1)))) = true .
-  ceq round-rat-normal(FD_N, FD_R, FD_E) = INF
-    if _>_(FD_R, 0)
-       /\ FD_EMAX := _-_(_^_(2, _-_(expon(FD_N), 1)), 1)
-       /\ FD_Q := nearest-rat-int(FD_R / scale-rat(1, _-_(FD_E, signif(FD_N))))
-       /\ FD_Q = _^_(2, _+_(signif(FD_N), 1))
-       /\ FD_E = FD_EMAX .
-  eq round-rat-to-fmag(FD_N, 0) = SUBNORM(0) .
-  ceq round-rat-to-fmag(FD_N, FD_R) = round-rat-subnormal(FD_N, FD_R)
-    if _>_(FD_R, 0)
-       /\ FD_E := floor-log2-rat(FD_R)
-       /\ FD_EMIN := _+_(2, - _^_(2, _-_(expon(FD_N), 1)))
-       /\ _<_(FD_E, FD_EMIN) .
-  ceq round-rat-to-fmag(FD_N, FD_R) = round-rat-normal(FD_N, FD_R, FD_E)
-    if _>_(FD_R, 0)
-       /\ FD_E := floor-log2-rat(FD_R)
-       /\ FD_EMIN := _+_(2, - _^_(2, _-_(expon(FD_N), 1)))
-       /\ FD_EMAX := _-_(_^_(2, _-_(expon(FD_N), 1)), 1)
-       /\ _>=_(FD_E, FD_EMIN)
-       /\ _<=_(FD_E, FD_EMAX) .
-  ceq round-rat-to-fmag(FD_N, FD_R) = INF
-    if _>_(FD_R, 0)
-       /\ FD_E := floor-log2-rat(FD_R)
-       /\ FD_EMAX := _-_(_^_(2, _-_(expon(FD_N), 1)), 1)
-       /\ _>_(FD_E, FD_EMAX) .
-  ceq floor-half-int(SQ_E) = _quo_(SQ_E, 2)
-    if _>=_(SQ_E, 0) .
-  ceq floor-half-int(SQ_E) = - _quo_(_+_(abs(SQ_E), 1), 2)
-    if _<_(SQ_E, 0) .
-  eq floor-sqrt-rat-range(SQ_R, SQ_LO, SQ_LO) = SQ_LO .
-  ceq floor-sqrt-rat-range(SQ_R, SQ_LO, SQ_HI) =
-      floor-sqrt-rat-range(SQ_R, SQ_MID, SQ_HI)
-    if _<_(SQ_LO, SQ_HI)
-       /\ SQ_MID := _quo_(_+_(_+_(SQ_LO, SQ_HI), 1), 2)
-       /\ _<=_(_*_(SQ_MID, SQ_MID), SQ_R) .
-  ceq floor-sqrt-rat-range(SQ_R, SQ_LO, SQ_HI) =
-      floor-sqrt-rat-range(SQ_R, SQ_LO, _-_(SQ_MID, 1))
-    if _<_(SQ_LO, SQ_HI)
-       /\ SQ_MID := _quo_(_+_(_+_(SQ_LO, SQ_HI), 1), 2)
-       /\ _>_(_*_(SQ_MID, SQ_MID), SQ_R) .
-  ceq nearest-sqrt-rat-int(SQ_R, SQ_HI) = SQ_Q
-    if _>=_(SQ_R, 0)
-       /\ SQ_Q := floor-sqrt-rat-range(SQ_R, 0, SQ_HI)
-       /\ _<_( _*_(4, SQ_R), _^_(_+_(_*_(2, SQ_Q), 1), 2)) .
-  ceq nearest-sqrt-rat-int(SQ_R, SQ_HI) = _+_(SQ_Q, 1)
-    if _>=_(SQ_R, 0)
-       /\ SQ_Q := floor-sqrt-rat-range(SQ_R, 0, SQ_HI)
-       /\ _>_( _*_(4, SQ_R), _^_(_+_(_*_(2, SQ_Q), 1), 2)) .
-  ceq nearest-sqrt-rat-int(SQ_R, SQ_HI) = SQ_Q
-    if _>=_(SQ_R, 0)
-       /\ SQ_Q := floor-sqrt-rat-range(SQ_R, 0, SQ_HI)
-       /\ _==_( _*_(4, SQ_R), _^_(_+_(_*_(2, SQ_Q), 1), 2))
-       /\ _rem_(SQ_Q, 2) = 0 .
-  ceq nearest-sqrt-rat-int(SQ_R, SQ_HI) = _+_(SQ_Q, 1)
-    if _>=_(SQ_R, 0)
-       /\ SQ_Q := floor-sqrt-rat-range(SQ_R, 0, SQ_HI)
-       /\ _==_( _*_(4, SQ_R), _^_(_+_(_*_(2, SQ_Q), 1), 2))
-       /\ _>_(_rem_(SQ_Q, 2), 0) .
-  ceq sqrt-rat-subnormal(SQ_N, SQ_R) = SUBNORM(0)
-    if _>_(SQ_R, 0)
-       /\ SQ_EMIN := _+_(2, - _^_(2, _-_(expon(SQ_N), 1)))
-       /\ SQ_Q := nearest-sqrt-rat-int(scale-rat(SQ_R, _*_(2, _-_(signif(SQ_N), SQ_EMIN))), _^_(2, signif(SQ_N)))
-       /\ SQ_Q = 0 .
-  ceq sqrt-rat-subnormal(SQ_N, SQ_R) = SUBNORM(SQ_Q)
-    if _>_(SQ_R, 0)
-       /\ SQ_EMIN := _+_(2, - _^_(2, _-_(expon(SQ_N), 1)))
-       /\ SQ_Q := nearest-sqrt-rat-int(scale-rat(SQ_R, _*_(2, _-_(signif(SQ_N), SQ_EMIN))), _^_(2, signif(SQ_N)))
-       /\ _>_(SQ_Q, 0)
-       /\ _<_(SQ_Q, _^_(2, signif(SQ_N))) .
-  ceq sqrt-rat-subnormal(SQ_N, SQ_R) = NORM(0, SQ_EMIN)
-    if _>_(SQ_R, 0)
-       /\ SQ_EMIN := _+_(2, - _^_(2, _-_(expon(SQ_N), 1)))
-       /\ SQ_Q := nearest-sqrt-rat-int(scale-rat(SQ_R, _*_(2, _-_(signif(SQ_N), SQ_EMIN))), _^_(2, signif(SQ_N)))
-       /\ SQ_Q = _^_(2, signif(SQ_N)) .
-  ceq sqrt-rat-normal(SQ_N, SQ_R, SQ_E) = NORM(_-_(SQ_Q, _^_(2, signif(SQ_N))), SQ_E)
-    if _>_(SQ_R, 0)
-       /\ SQ_Q := nearest-sqrt-rat-int(scale-rat(SQ_R, _*_(2, _-_(signif(SQ_N), SQ_E))), _^_(2, _+_(signif(SQ_N), 1)))
-       /\ _<_(SQ_Q, _^_(2, _+_(signif(SQ_N), 1)))
-       /\ (fnmag-valid(SQ_N, NORM(_-_(SQ_Q, _^_(2, signif(SQ_N))), SQ_E))) = true .
-  ceq sqrt-rat-normal(SQ_N, SQ_R, SQ_E) = NORM(0, _+_(SQ_E, 1))
-    if _>_(SQ_R, 0)
-       /\ SQ_EMAX := _-_(_^_(2, _-_(expon(SQ_N), 1)), 1)
-       /\ SQ_Q := nearest-sqrt-rat-int(scale-rat(SQ_R, _*_(2, _-_(signif(SQ_N), SQ_E))), _^_(2, _+_(signif(SQ_N), 1)))
-       /\ SQ_Q = _^_(2, _+_(signif(SQ_N), 1))
-       /\ _<_(SQ_E, SQ_EMAX)
-       /\ (fnmag-valid(SQ_N, NORM(0, _+_(SQ_E, 1)))) = true .
-  ceq sqrt-rat-normal(SQ_N, SQ_R, SQ_E) = INF
-    if _>_(SQ_R, 0)
-       /\ SQ_EMAX := _-_(_^_(2, _-_(expon(SQ_N), 1)), 1)
-       /\ SQ_Q := nearest-sqrt-rat-int(scale-rat(SQ_R, _*_(2, _-_(signif(SQ_N), SQ_E))), _^_(2, _+_(signif(SQ_N), 1)))
-       /\ SQ_Q = _^_(2, _+_(signif(SQ_N), 1))
-       /\ SQ_E = SQ_EMAX .
-  eq sqrt-rat-to-fmag(SQ_N, 0) = SUBNORM(0) .
-  ceq sqrt-rat-to-fmag(SQ_N, SQ_R) = sqrt-rat-subnormal(SQ_N, SQ_R)
-    if _>_(SQ_R, 0)
-       /\ SQ_E := floor-half-int(floor-log2-rat(SQ_R))
-       /\ SQ_EMIN := _+_(2, - _^_(2, _-_(expon(SQ_N), 1)))
-       /\ _<_(SQ_E, SQ_EMIN) .
-  ceq sqrt-rat-to-fmag(SQ_N, SQ_R) = sqrt-rat-normal(SQ_N, SQ_R, SQ_E)
-    if _>_(SQ_R, 0)
-       /\ SQ_E := floor-half-int(floor-log2-rat(SQ_R))
-       /\ SQ_EMIN := _+_(2, - _^_(2, _-_(expon(SQ_N), 1)))
-       /\ SQ_EMAX := _-_(_^_(2, _-_(expon(SQ_N), 1)), 1)
-       /\ _>=_(SQ_E, SQ_EMIN)
-       /\ _<=_(SQ_E, SQ_EMAX) .
-  ceq sqrt-rat-to-fmag(SQ_N, SQ_R) = INF
-    if _>_(SQ_R, 0)
-       /\ SQ_E := floor-half-int(floor-log2-rat(SQ_R))
-       /\ SQ_EMAX := _-_(_^_(2, _-_(expon(SQ_N), 1)), 1)
-       /\ _>_(SQ_E, SQ_EMAX) .
-  ceq sqrt-fmag(SQ_N, FI_MAG) = sqrt-rat-to-fmag(SQ_N, fmag-rat(SQ_N, FI_MAG))
-    if (float-finite(SQ_N, POS(FI_MAG))) = true .
-  eq nat-fmag-exact(FR_N, 0) = true .
-  ceq nat-fmag-exact(FR_N, FR_I) = true
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _<=_(FR_E, signif(FR_N)) .
-  ceq nat-fmag-exact(FR_N, FR_I) = true
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ _rem_(FR_I, _^_(2, _-_(FR_E, signif(FR_N)))) = 0 .
-  eq nat-to-fmag(FR_N, 0) = SUBNORM(0) .
-  ceq nat-to-fmag(FR_N, FR_I) = NORM(FR_FRAC, FR_E)
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _<=_(FR_E, signif(FR_N))
-       /\ FR_FRAC := _*_( _-_(FR_I, _^_(2, FR_E)), _^_(2, _-_(signif(FR_N), FR_E)))
-       /\ (fnmag-valid(FR_N, NORM(FR_FRAC, FR_E))) = true .
-  ceq nat-to-fmag(FR_N, FR_I) = NORM(FR_FRAC, FR_E)
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ _rem_(FR_I, _^_(2, _-_(FR_E, signif(FR_N)))) = 0
-       /\ FR_FRAC := _-_(_quo_(FR_I, _^_(2, _-_(FR_E, signif(FR_N)))), _^_(2, signif(FR_N)))
-       /\ (fnmag-valid(FR_N, NORM(FR_FRAC, FR_E))) = true .
-  ceq round-nat-significand(FR_N, FR_I) = FR_Q
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SHIFT := _-_(FR_E, signif(FR_N))
-       /\ FR_SCALE := _^_(2, FR_SHIFT)
-       /\ FR_Q := _quo_(FR_I, FR_SCALE)
-       /\ FR_REM := _rem_(FR_I, FR_SCALE)
-       /\ FR_HALF := _^_(2, _-_(FR_SHIFT, 1))
-       /\ _<_(FR_REM, FR_HALF) .
-  ceq round-nat-significand(FR_N, FR_I) = _+_(FR_Q, 1)
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SHIFT := _-_(FR_E, signif(FR_N))
-       /\ FR_SCALE := _^_(2, FR_SHIFT)
-       /\ FR_Q := _quo_(FR_I, FR_SCALE)
-       /\ FR_REM := _rem_(FR_I, FR_SCALE)
-       /\ FR_HALF := _^_(2, _-_(FR_SHIFT, 1))
-       /\ _>_(FR_REM, FR_HALF) .
-  ceq round-nat-significand(FR_N, FR_I) = FR_Q
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SHIFT := _-_(FR_E, signif(FR_N))
-       /\ FR_SCALE := _^_(2, FR_SHIFT)
-       /\ FR_Q := _quo_(FR_I, FR_SCALE)
-       /\ FR_REM := _rem_(FR_I, FR_SCALE)
-       /\ FR_HALF := _^_(2, _-_(FR_SHIFT, 1))
-       /\ _==_(FR_REM, FR_HALF)
-       /\ _rem_(FR_Q, 2) = 0 .
-  ceq round-nat-significand(FR_N, FR_I) = _+_(FR_Q, 1)
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SHIFT := _-_(FR_E, signif(FR_N))
-       /\ FR_SCALE := _^_(2, FR_SHIFT)
-       /\ FR_Q := _quo_(FR_I, FR_SCALE)
-       /\ FR_REM := _rem_(FR_I, FR_SCALE)
-       /\ FR_HALF := _^_(2, _-_(FR_SHIFT, 1))
-       /\ _==_(FR_REM, FR_HALF)
-       /\ _>_(_rem_(FR_Q, 2), 0) .
-  eq rounded-nat-to-fmag(FR_N, 0) = SUBNORM(0) .
-  ceq rounded-nat-to-fmag(FR_N, FR_I) = nat-to-fmag(FR_N, FR_I)
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _<=_(FR_E, signif(FR_N)) .
-  ceq rounded-nat-to-fmag(FR_N, FR_I) = NORM(_-_(FR_SIG, _^_(2, signif(FR_N))), FR_E)
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SIG := round-nat-significand(FR_N, FR_I)
-       /\ _<_(FR_SIG, _^_(2, _+_(signif(FR_N), 1)))
-       /\ (fnmag-valid(FR_N, NORM(_-_(FR_SIG, _^_(2, signif(FR_N))), FR_E))) = true .
-  ceq rounded-nat-to-fmag(FR_N, FR_I) = NORM(0, _+_(FR_E, 1))
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SIG := round-nat-significand(FR_N, FR_I)
-       /\ FR_SIG = _^_(2, _+_(signif(FR_N), 1))
-       /\ (fnmag-valid(FR_N, NORM(0, _+_(FR_E, 1)))) = true .
+
+  --- Rounding to nearest, ties to even (numerics.rst, Rounding).
+  op nearest-rat-int : Rat -> Int .
+  ceq nearest-rat-int(R) =
+      if Z2 - R < R - Z or (Z2 - R == R - Z and Z2 rem 2 == 0) then Z2 else Z fi
+    if Z := floor(R) /\ Z2 := ceiling(R) .
+
+  --- floor(log2 r) for r > 0: exact binary digit counts; for p/q the
+  --- difference of the counts is exact or one too large.
+  op floor-log2 : Nat -> Nat .
+  eq floor-log2(NZ) = length(string(NZ, 2)) - 1 .
+  op floor-log2-rat : Rat -> Int .
+  eq floor-log2-rat(NZ) = floor-log2(NZ) .
+  ceq floor-log2-rat(NZ / NZ2) = if NZ / NZ2 < scale-rat(1, EI) then EI - 1 else EI fi
+    if EI := floor-log2(NZ) - floor-log2(NZ2) .
+
+  --- Nearest magnitude of fN(W) to r > 0, with exponent floor(log2 r) = EI.
+  ops round-rat-subnormal round-rat-to-fmag : Nat Rat -> SpectecTerminal .
+  op round-rat-normal : Nat Rat Int -> SpectecTerminal .
+  ceq round-rat-subnormal(W, PR) = if Q < 2 ^ signif(W) then SUBNORM(Q) else NORM(0, EI) fi
+    if EI := 1 - float-bias(W)
+       /\ Q := nearest-rat-int(PR / scale-rat(1, EI - signif(W)))
+       /\ Q <= 2 ^ signif(W) .
+  ceq round-rat-normal(W, PR, EI) = NORM(Q - 2 ^ signif(W), EI)
+    if Q := nearest-rat-int(PR / scale-rat(1, EI - signif(W)))
+       /\ Q < 2 ^ (signif(W) + 1)
+       /\ fnmag-valid(W, NORM(Q - 2 ^ signif(W), EI)) .
+  ceq round-rat-normal(W, PR, EI) = NORM(0, EI + 1)
+    if Q := nearest-rat-int(PR / scale-rat(1, EI - signif(W)))
+       /\ Q == 2 ^ (signif(W) + 1)
+       /\ EI < float-bias(W)
+       /\ fnmag-valid(W, NORM(0, EI + 1)) .
+  ceq round-rat-normal(W, PR, EI) = INF
+    if Q := nearest-rat-int(PR / scale-rat(1, EI - signif(W)))
+       /\ Q == 2 ^ (signif(W) + 1)
+       /\ EI == float-bias(W) .
+  eq round-rat-to-fmag(W, 0) = SUBNORM(0) .
+  ceq round-rat-to-fmag(W, PR) =
+      if EI < 1 - BIAS then round-rat-subnormal(W, PR)
+      else if EI <= BIAS then round-rat-normal(W, PR, EI) else INF fi fi
+    if EI := floor-log2-rat(PR) /\ BIAS := float-bias(W) .
+
+  op rat-to-float-nearest : Nat Rat -> SpectecTerminal .
+  eq rat-to-float-nearest(W, 0) = POS(SUBNORM(0)) .
+  eq rat-to-float-nearest(W, PR) = POS(round-rat-to-fmag(W, PR)) .
+  ceq rat-to-float-nearest(W, R) = NEG(round-rat-to-fmag(W, - R)) if R < 0 .
+
+  --- An exact zero result takes the sign bit B (multiplication and division).
+  op rat-to-float-nearest-signed-zero : Nat Nat Rat -> SpectecTerminal .
+  eq rat-to-float-nearest-signed-zero(W, B, NR) = rat-to-float-nearest(W, NR) .
+  eq rat-to-float-nearest-signed-zero(W, B, 0) = float-signed-zero(B) .
+
+  --- An exact zero sum is +0 unless both operands are -0.
+  op float-add-result : Nat SpectecTerminal SpectecTerminal Rat -> SpectecTerminal .
+  eq float-add-result(W, F1, F2, NR) = rat-to-float-nearest(W, NR) .
+  eq float-add-result(W, NEG(SUBNORM(0)), NEG(SUBNORM(0)), 0) = NEG(SUBNORM(0)) .
+  eq float-add-result(W, F1, F2, 0) = POS(SUBNORM(0)) [owise] .
+
+  --- Square root: the nearest integer to sqrt(r), r >= 0, found by bisection
+  --- of floor(sqrt(r)) in [LO, HI].
+  op floor-sqrt-rat-range : Rat Nat Nat -> Nat .
+  eq floor-sqrt-rat-range(R, LO, LO) = LO .
+  ceq floor-sqrt-rat-range(R, LO, HI) =
+      if MID * MID <= R then floor-sqrt-rat-range(R, MID, HI)
+      else floor-sqrt-rat-range(R, LO, MID - 1) fi
+    if LO < HI /\ MID := (LO + HI + 1) quo 2 .
+  op nearest-sqrt-rat-int : Rat Nat -> Nat .
+  ceq nearest-sqrt-rat-int(R, HI) =
+      if 4 * R < (2 * Q + 1) ^ 2 or (4 * R == (2 * Q + 1) ^ 2 and Q rem 2 == 0) then Q else Q + 1 fi
+    if R >= 0 /\ Q := floor-sqrt-rat-range(R, 0, HI) .
+
+  ops sqrt-rat-subnormal sqrt-rat-to-fmag : Nat Rat -> SpectecTerminal .
+  op sqrt-rat-normal : Nat Rat Int -> SpectecTerminal .
+  op sqrt-fmag : Nat SpectecTerminal -> SpectecTerminal .
+  ceq sqrt-rat-subnormal(W, PR) = if Q < 2 ^ signif(W) then SUBNORM(Q) else NORM(0, EI) fi
+    if EI := 1 - float-bias(W)
+       /\ Q := nearest-sqrt-rat-int(scale-rat(PR, 2 * (signif(W) - EI)), 2 ^ signif(W))
+       /\ Q <= 2 ^ signif(W) .
+  ceq sqrt-rat-normal(W, PR, EI) = NORM(Q - 2 ^ signif(W), EI)
+    if Q := nearest-sqrt-rat-int(scale-rat(PR, 2 * (signif(W) - EI)), 2 ^ (signif(W) + 1))
+       /\ Q < 2 ^ (signif(W) + 1)
+       /\ fnmag-valid(W, NORM(Q - 2 ^ signif(W), EI)) .
+  ceq sqrt-rat-normal(W, PR, EI) = NORM(0, EI + 1)
+    if Q := nearest-sqrt-rat-int(scale-rat(PR, 2 * (signif(W) - EI)), 2 ^ (signif(W) + 1))
+       /\ Q == 2 ^ (signif(W) + 1)
+       /\ EI < float-bias(W)
+       /\ fnmag-valid(W, NORM(0, EI + 1)) .
+  ceq sqrt-rat-normal(W, PR, EI) = INF
+    if Q := nearest-sqrt-rat-int(scale-rat(PR, 2 * (signif(W) - EI)), 2 ^ (signif(W) + 1))
+       /\ Q == 2 ^ (signif(W) + 1)
+       /\ EI == float-bias(W) .
+  eq sqrt-rat-to-fmag(W, 0) = SUBNORM(0) .
+  ceq sqrt-rat-to-fmag(W, PR) =
+      if EI < 1 - BIAS then sqrt-rat-subnormal(W, PR)
+      else if EI <= BIAS then sqrt-rat-normal(W, PR, EI) else INF fi fi
+    if EI := floor(floor-log2-rat(PR) / 2) /\ BIAS := float-bias(W) .
+  ceq sqrt-fmag(W, MAG) = sqrt-rat-to-fmag(W, fmag-rat(W, MAG))
+    if float-finite(W, POS(MAG)) .
+
+  --- Integers as fN(W) magnitudes: exactly (rounding functions) or rounded
+  --- to nearest (convert).
+  op nat-fmag-exact : Nat Nat -> Bool .
+  eq nat-fmag-exact(W, 0) = true .
+  ceq nat-fmag-exact(W, NZ) = true
+    if EXP := floor-log2(NZ) /\ EXP <= signif(W) .
+  ceq nat-fmag-exact(W, NZ) = true
+    if EXP := floor-log2(NZ) /\ EXP > signif(W) /\ NZ rem 2 ^ (EXP - signif(W)) == 0 .
+  op nat-to-fmag : Nat Nat -> SpectecTerminal .
+  eq nat-to-fmag(W, 0) = SUBNORM(0) .
+  --- FRAC is a Nat only when the fraction is exact.
+  ceq nat-to-fmag(W, NZ) = NORM(FRAC, EXP)
+    if EXP := floor-log2(NZ)
+       /\ FRAC := ((NZ - 2 ^ EXP) * 2 ^ signif(W)) / 2 ^ EXP
+       /\ fnmag-valid(W, NORM(FRAC, EXP)) .
+  op round-nat-significand : Nat Nat -> Nat .
+  ceq round-nat-significand(W, NZ) =
+      if RAW < 2 ^ (SH - 1) or (RAW == 2 ^ (SH - 1) and Q rem 2 == 0) then Q else Q + 1 fi
+    if SH := floor-log2(NZ) - signif(W) /\ Q := NZ quo 2 ^ SH /\ RAW := NZ rem 2 ^ SH .
+  op rounded-nat-to-fmag : Nat Nat -> SpectecTerminal .
+  eq rounded-nat-to-fmag(W, 0) = SUBNORM(0) .
+  ceq rounded-nat-to-fmag(W, NZ) = nat-to-fmag(W, NZ)
+    if floor-log2(NZ) <= signif(W) .
+  ceq rounded-nat-to-fmag(W, NZ) = NORM(SIG - 2 ^ signif(W), EXP)
+    if EXP := floor-log2(NZ) /\ EXP > signif(W)
+       /\ SIG := round-nat-significand(W, NZ) /\ SIG < 2 ^ (signif(W) + 1)
+       /\ fnmag-valid(W, NORM(SIG - 2 ^ signif(W), EXP)) .
+  ceq rounded-nat-to-fmag(W, NZ) = NORM(0, EXP + 1)
+    if EXP := floor-log2(NZ) /\ EXP > signif(W)
+       /\ SIG := round-nat-significand(W, NZ) /\ SIG == 2 ^ (signif(W) + 1)
+       /\ fnmag-valid(W, NORM(0, EXP + 1)) .
   --- A value rounding to or beyond the limit 2^(emax+1) is +infinity (Rounding):
   --- the exponent exceeds emax, the complement of fnmag-valid above.
-  ceq rounded-nat-to-fmag(FR_N, FR_I) = INF
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SIG := round-nat-significand(FR_N, FR_I)
-       /\ _<_(FR_SIG, _^_(2, _+_(signif(FR_N), 1)))
-       /\ _>_(FR_E, _-_(_^_(2, _-_(expon(FR_N), 1)), 1)) .
-  ceq rounded-nat-to-fmag(FR_N, FR_I) = INF
-    if _>_(FR_I, 0)
-       /\ FR_E := floor-log2(FR_I)
-       /\ _>_(FR_E, signif(FR_N))
-       /\ FR_SIG := round-nat-significand(FR_N, FR_I)
-       /\ FR_SIG = _^_(2, _+_(signif(FR_N), 1))
-       /\ _>_(_+_(FR_E, 1), _-_(_^_(2, _-_(expon(FR_N), 1)), 1)) .
-  ceq int-to-float-like(FR_N, FR_X, FR_SOURCE) = POS(nat-to-fmag(FR_N, abs(FR_X)))
-    if _>_(FR_X, 0)
-       /\ nat-fmag-exact(FR_N, abs(FR_X)) = true .
-  ceq int-to-float-like(FR_N, FR_X, FR_SOURCE) = NEG(nat-to-fmag(FR_N, abs(FR_X)))
-    if _<_(FR_X, 0)
-       /\ nat-fmag-exact(FR_N, abs(FR_X)) = true .
-  ceq int-to-float-like(FR_N, 0, POS(FR_MAG)) = POS(SUBNORM(0))
-    if (fnmag-valid(FR_N, FR_MAG)) = true .
-  ceq int-to-float-like(FR_N, 0, NEG(FR_MAG)) = NEG(SUBNORM(0))
-    if (fnmag-valid(FR_N, FR_MAG)) = true .
-  ceq int-to-iN(FI_N, FI_X) = FI_X
-    if _>=_(FI_X, 0) .
-  ceq int-to-iN(FI_N, FI_X) = sd(_^_(2, FI_N), abs(FI_X))
-    if _<_(FI_X, 0) .
-  ceq saturate-u-int(FI_N, FI_X) = 0
-    if _<_(FI_X, 0) .
-  ceq saturate-u-int(FI_N, FI_X) = int-to-iN(FI_N, FI_X)
-    if _>=_(FI_X, 0)
-       /\ _<_(FI_X, _^_(2, FI_N)) .
-  ceq saturate-u-int(FI_N, FI_X) = _-_(_^_(2, FI_N), 1)
-    if _>=_(FI_X, _^_(2, FI_N)) .
-  ceq saturate-s-int(FI_N, FI_X) = int-to-iN(FI_N, - _^_(2, _-_(FI_N, 1)))
-    if _>_(FI_N, 0)
-       /\ _<_(FI_X, - _^_(2, _-_(FI_N, 1))) .
-  ceq saturate-s-int(FI_N, FI_X) = int-to-iN(FI_N, FI_X)
-    if _>_(FI_N, 0)
-       /\ _>=_(FI_X, - _^_(2, _-_(FI_N, 1)))
-       /\ _<=_(FI_X, _-_( _^_(2, _-_(FI_N, 1)), 1)) .
-  ceq saturate-s-int(FI_N, FI_X) = _-_(_^_(2, _-_(FI_N, 1)), 1)
-    if _>_(FI_N, 0)
-       /\ _>_(FI_X, _-_( _^_(2, _-_(FI_N, 1)), 1)) .
+  ceq rounded-nat-to-fmag(W, NZ) = INF
+    if EXP := floor-log2(NZ) /\ EXP > signif(W)
+       /\ SIG := round-nat-significand(W, NZ) /\ SIG < 2 ^ (signif(W) + 1)
+       /\ EXP > float-bias(W) .
+  ceq rounded-nat-to-fmag(W, NZ) = INF
+    if EXP := floor-log2(NZ) /\ EXP > signif(W)
+       /\ SIG := round-nat-significand(W, NZ) /\ SIG == 2 ^ (signif(W) + 1)
+       /\ EXP + 1 > float-bias(W) .
 
-  --- Implemented builtin family: IEEE-754 bit/byte representation for fN.
-  vars FB_N FB_I FB_M FB_RAW FB_FRAC FB_EXP FB_MAGBITS : Nat .
-  var FB_EINT : Int .
-  var FB_MAG : SpectecTerminal .
-  var FB_BYTES : SpectecTerminals .
-  op float-bias : Nat -> Nat .
-  op float-max-exp-field : Nat -> Nat .
-  op float-exp-field : Nat Nat -> Nat .
-  op float-frac-field : Nat Nat -> Nat .
-  op float-sign-field : Nat Nat -> Nat .
+  --- An integral value z as fN(W), with the sign of the source F for zero.
+  op int-to-float-like : Nat Int SpectecTerminal -> SpectecTerminal .
+  ceq int-to-float-like(W, NZ, F) = POS(nat-to-fmag(W, NZ)) if nat-fmag-exact(W, NZ) .
+  ceq int-to-float-like(W, - NZ, F) = NEG(nat-to-fmag(W, NZ)) if nat-fmag-exact(W, NZ) .
+  ceq int-to-float-like(W, 0, POS(MAG)) = POS(SUBNORM(0)) if fnmag-valid(W, MAG) .
+  ceq int-to-float-like(W, 0, NEG(MAG)) = NEG(SUBNORM(0)) if fnmag-valid(W, MAG) .
+
+  --- IEEE 754 bit patterns of fN(W).
   op float-mag-from-bits : Nat Nat ~> SpectecTerminal .
   op float-from-bits : Nat Nat ~> SpectecTerminal .
   op float-mag-to-bits : Nat SpectecTerminal ~> Nat .
   op float-to-bits : Nat SpectecTerminal ~> Nat .
-  eq float-bias(FB_N) = _-_(_^_(2, _-_(expon(FB_N), 1)), 1) .
-  eq float-max-exp-field(FB_N) = _-_(_^_(2, expon(FB_N)), 1) .
-  ceq float-sign-field(FB_N, FB_I) = _quo_(_rem_(FB_I, _^_(2, FB_N)), _^_(2, _-_(FB_N, 1)))
-    if _>_(FB_N, 0) .
-  eq float-exp-field(FB_N, FB_I) =
-      _rem_(_quo_(_rem_(FB_I, _^_(2, FB_N)), _^_(2, signif(FB_N))), _^_(2, expon(FB_N))) .
-  eq float-frac-field(FB_N, FB_I) =
-      _rem_(_rem_(FB_I, _^_(2, FB_N)), _^_(2, signif(FB_N))) .
-  ceq float-mag-from-bits(FB_N, FB_I) = SUBNORM(FB_FRAC)
-    if _<_(FB_I, _^_(2, FB_N))
-       /\ FB_EXP := float-exp-field(FB_N, FB_I)
-       /\ FB_FRAC := float-frac-field(FB_N, FB_I)
-       /\ FB_EXP = 0 .
-  ceq float-mag-from-bits(FB_N, FB_I) = INF
-    if _<_(FB_I, _^_(2, FB_N))
-       /\ FB_EXP := float-exp-field(FB_N, FB_I)
-       /\ FB_FRAC := float-frac-field(FB_N, FB_I)
-       /\ FB_EXP = float-max-exp-field(FB_N)
-       /\ FB_FRAC = 0 .
-  ceq float-mag-from-bits(FB_N, FB_I) = NAN(FB_FRAC)
-    if _<_(FB_I, _^_(2, FB_N))
-       /\ FB_EXP := float-exp-field(FB_N, FB_I)
-       /\ FB_FRAC := float-frac-field(FB_N, FB_I)
-       /\ FB_EXP = float-max-exp-field(FB_N)
-       /\ _>_(FB_FRAC, 0) .
-  ceq float-mag-from-bits(FB_N, FB_I) = NORM(FB_FRAC, _-_(FB_EXP, float-bias(FB_N)))
-    if _<_(FB_I, _^_(2, FB_N))
-       /\ FB_EXP := float-exp-field(FB_N, FB_I)
-       /\ FB_FRAC := float-frac-field(FB_N, FB_I)
-       /\ _>_(FB_EXP, 0)
-       /\ _<_(FB_EXP, float-max-exp-field(FB_N)) .
-  ceq float-from-bits(FB_N, FB_I) = POS(float-mag-from-bits(FB_N, FB_I))
-    if _<_(FB_I, _^_(2, FB_N))
-       /\ float-sign-field(FB_N, FB_I) = 0 .
-  ceq float-from-bits(FB_N, FB_I) = NEG(float-mag-from-bits(FB_N, FB_I))
-    if _<_(FB_I, _^_(2, FB_N))
-       /\ float-sign-field(FB_N, FB_I) = 1 .
-  ceq float-mag-to-bits(FB_N, SUBNORM(FB_M)) = FB_M
-    if _<_(FB_M, _^_(2, signif(FB_N))) .
-  eq float-mag-to-bits(FB_N, INF) =
-      _*_(float-max-exp-field(FB_N), _^_(2, signif(FB_N))) .
-  ceq float-mag-to-bits(FB_N, NAN(FB_M)) =
-      _+_(_*_(float-max-exp-field(FB_N), _^_(2, signif(FB_N))), FB_M)
-    if _and_(_<=_(1, FB_M), _<_(FB_M, _^_(2, signif(FB_N)))) = true .
-  ceq float-mag-to-bits(FB_N, NORM(FB_M, FB_EINT)) =
-      _+_(_*_(_+_(FB_EINT, float-bias(FB_N)), _^_(2, signif(FB_N))), FB_M)
-    if (fnmag-valid(FB_N, NORM(FB_M, FB_EINT))) = true .
-  ceq float-to-bits(FB_N, POS(FB_MAG)) = FB_MAGBITS
-    if (fnmag-valid(FB_N, FB_MAG)) = true
-       /\ FB_MAGBITS := float-mag-to-bits(FB_N, FB_MAG) .
-  ceq float-to-bits(FB_N, NEG(FB_MAG)) = _+_(_^_(2, _-_(FB_N, 1)), FB_MAGBITS)
-    if (fnmag-valid(FB_N, FB_MAG)) = true
-       /\ FB_MAGBITS := float-mag-to-bits(FB_N, FB_MAG) .
+  ceq float-mag-from-bits(W, I) =
+      if EXP == 0 then SUBNORM(FRAC)
+      else if EXP < float-max-exp-field(W) then NORM(FRAC, EXP - float-bias(W))
+      else if FRAC == 0 then INF else NAN(FRAC) fi fi fi
+    if I < 2 ^ W
+       /\ EXP := (I quo 2 ^ signif(W)) rem 2 ^ expon(W)
+       /\ FRAC := I rem 2 ^ signif(W) .
+  ceq float-from-bits(s W, I) =
+      if I < 2 ^ W then POS(float-mag-from-bits(s W, I)) else NEG(float-mag-from-bits(s W, I)) fi
+    if I < 2 ^ s W .
+  ceq float-mag-to-bits(W, SUBNORM(FRAC)) = FRAC if FRAC < 2 ^ signif(W) .
+  eq float-mag-to-bits(W, INF) = float-max-exp-field(W) * 2 ^ signif(W) .
+  ceq float-mag-to-bits(W, NAN(FRAC)) = float-max-exp-field(W) * 2 ^ signif(W) + FRAC
+    if fnmag-valid(W, NAN(FRAC)) .
+  ceq float-mag-to-bits(W, NORM(FRAC, EI)) = (EI + float-bias(W)) * 2 ^ signif(W) + FRAC
+    if fnmag-valid(W, NORM(FRAC, EI)) .
+  ceq float-to-bits(W, POS(MAG)) = RAW if RAW := float-mag-to-bits(W, MAG) .
+  ceq float-to-bits(W, NEG(MAG)) = 2 ^ (W - 1) + RAW if RAW := float-mag-to-bits(W, MAG) .
 
-  --- Implemented builtin family: composite numtype bytes.
-  vars NB_N NB_I NB_RAW : Nat .
-  var NB_BYTES : SpectecTerminals .
+  --- Bytes of numbers (bytes_t / nbytes_t).
   op nbytes-int : Nat SpectecTerminal -> SpectecTerminals .
   op nbytes-float : Nat SpectecTerminal -> SpectecTerminals .
   op inv-nbytes-int : Nat SpectecTerminals ~> SpectecTerminal .
   op inv-nbytes-float : Nat SpectecTerminals ~> SpectecTerminal .
-  ceq nbytes-int(NB_N, # NB_I) = ibytes-(NB_N, NB_I)
-    if _<_(NB_I, _^_(2, NB_N)) .
-  eq nbytes-float(NB_N, POS(FB_MAG)) = fbytes-(NB_N, POS(FB_MAG)) .
-  eq nbytes-float(NB_N, NEG(FB_MAG)) = fbytes-(NB_N, NEG(FB_MAG)) .
-  ceq inv-nbytes-int(NB_N, NB_BYTES) = # NB_RAW
-    if _rem_(NB_N, 8) = 0
-       /\ size(NB_BYTES) = _quo_(NB_N, 8)
-       /\ typecheck(NB_BYTES, byte)
-       /\ NB_RAW := inv-ibytes-aux(NB_BYTES, 1, 0) .
-  ceq inv-nbytes-float(NB_N, NB_BYTES) = float-from-bits(NB_N, NB_RAW)
-    if _rem_(NB_N, 8) = 0
-       /\ size(NB_BYTES) = _quo_(NB_N, 8)
-       /\ typecheck(NB_BYTES, byte)
-       /\ NB_RAW := inv-ibytes-aux(NB_BYTES, 1, 0) .
+  ceq nbytes-int(W, # I) = ibytes-(W, I) if I < 2 ^ W .
+  eq nbytes-float(W, POS(MAG)) = fbytes-(W, POS(MAG)) .
+  eq nbytes-float(W, NEG(MAG)) = fbytes-(W, NEG(MAG)) .
+  ceq inv-nbytes-int(W, BS) = # RAW
+    if W rem 8 == 0 /\ size(BS) == W quo 8 /\ typecheck(BS, byte)
+       /\ RAW := inv-ibytes-aux(BS, 1, 0) .
+  ceq inv-nbytes-float(W, BS) = float-from-bits(W, RAW)
+    if W rem 8 == 0 /\ size(BS) == W quo 8 /\ typecheck(BS, byte)
+       /\ RAW := inv-ibytes-aux(BS, 1, 0) .
 
+  ceq ibytes-(W, I) = ibytes-aux(W quo 8, I) if W rem 8 == 0 /\ I < 2 ^ W .
+  ceq inv-ibytes-(W, BS) = RAW
+    if W rem 8 == 0 /\ size(BS) == W quo 8 /\ typecheck(BS, byte)
+       /\ RAW := inv-ibytes-aux(BS, 1, 0) .
+  ceq fbytes-(W, F) = ibytes-aux(W quo 8, RAW) if W rem 8 == 0 /\ RAW := float-to-bits(W, F) .
+  ceq inv-fbytes-(W, BS) = float-from-bits(W, RAW)
+    if W rem 8 == 0 /\ size(BS) == W quo 8 /\ typecheck(BS, byte)
+       /\ RAW := inv-ibytes-aux(BS, 1, 0) .
 
-  ceq ibytes-(BY_N, (BY_I)) = ibytes-aux(_quo_(BY_N, 8), BY_I)
-    if _rem_(BY_N, 8) = 0
-       /\ _<_(BY_I, _^_(2, BY_N)) .
+  --- Integer operations.
+  ceq wrap--(W, W2, I) = I rem 2 ^ W2 if I < 2 ^ W .
 
-  ceq inv-ibytes-(BY_N, BY_BYTES) = (BY_RESULT)
-    if _rem_(BY_N, 8) = 0
-       /\ size(BY_BYTES) = _quo_(BY_N, 8)
-       /\ typecheck(BY_BYTES, byte)
-       /\ BY_RESULT := inv-ibytes-aux(BY_BYTES, 1, 0) .
+  ceq extend--(W, W2, U, I) = I if I < 2 ^ W /\ I < 2 ^ W2 .
+  ceq extend--(s W, W2, S, I) = sign-extend-nat(s W, W2, I) if s W <= W2 /\ I < 2 ^ s W .
+  --- M > N: inv_signed_N(signed_M(i)) exists when signed_M(i) fits in N bits.
+  ceq extend--(W, s W2, S, I) = I if W > s W2 /\ I < 2 ^ W2 .
+  ceq extend--(W, s W2, S, I) = (I + 2 ^ s W2) - 2 ^ W
+    if W > s W2 /\ I < 2 ^ W /\ I + 2 ^ W2 >= 2 ^ W .
 
-  ceq fbytes-(FB_N, POS(FB_MAG)) = ibytes-aux(_quo_(FB_N, 8), FB_RAW)
-    if _rem_(FB_N, 8) = 0
-       /\ (fnmag-valid(FB_N, FB_MAG)) = true
-       /\ FB_RAW := float-to-bits(FB_N, POS(FB_MAG)) .
-  ceq fbytes-(FB_N, NEG(FB_MAG)) = ibytes-aux(_quo_(FB_N, 8), FB_RAW)
-    if _rem_(FB_N, 8) = 0
-       /\ (fnmag-valid(FB_N, FB_MAG)) = true
-       /\ FB_RAW := float-to-bits(FB_N, NEG(FB_MAG)) .
+  --- The leading (trailing) zeros are the bits before the first (after the last) 1.
+  eq iclz-(W, 0) = W .
+  ceq iclz-(W, I) = size(PRE)
+    if W > 0 /\ I < 2 ^ W /\ PRE (# 1) SUF := ibits-aux(W, I) /\ not occurs(# 1, PRE) .
+  eq ictz-(W, 0) = W .
+  ceq ictz-(W, I) = size(SUF)
+    if W > 0 /\ I < 2 ^ W /\ PRE (# 1) SUF := ibits-aux(W, I) /\ not occurs(# 1, SUF) .
 
-  ceq inv-fbytes-(FB_N, FB_BYTES) = float-from-bits(FB_N, FB_RAW)
-    if _rem_(FB_N, 8) = 0
-       /\ size(FB_BYTES) = _quo_(FB_N, 8)
-       /\ typecheck(FB_BYTES, byte)
-       /\ FB_RAW := inv-ibytes-aux(FB_BYTES, 1, 0) .
+  ceq ipopcnt-(W, I) = ipopcnt-bits(ibits-aux(W, I), 0) if I < 2 ^ W .
+  ceq inot-(W, I) = (2 ^ W - 1) - I if I < 2 ^ W .
+  ceq iand-(W, I, J) = I & J if I < 2 ^ W /\ J < 2 ^ W .
+  ceq ior-(W, I, J) = I | J if I < 2 ^ W /\ J < 2 ^ W .
+  ceq ixor-(W, I, J) = I xor J if I < 2 ^ W /\ J < 2 ^ W .
 
-  ceq wrap--(BW_M, BW_N, (BW_I)) = (_rem_(BW_I, _^_(2, BW_N)))
-    if _<_(BW_I, _^_(2, BW_M)) .
+  --- Shift and rotate counts are taken modulo the width NZ.
+  ceq ishl-(NZ, I, J) = (I << (J rem NZ)) rem 2 ^ NZ if I < 2 ^ NZ .
+  ceq ishr-(NZ, U, I, J) = I >> (J rem NZ) if I < 2 ^ NZ .
+  ceq ishr-(NZ, S, I, J) = sign-extend-nat(sd(NZ, C), NZ, I >> C)
+    if I < 2 ^ NZ /\ C := J rem NZ .
+  ceq irotl-(NZ, I, J) = ((I << C) rem 2 ^ NZ) + (I >> sd(NZ, C))
+    if I < 2 ^ NZ /\ J < 2 ^ NZ /\ C := J rem NZ .
+  ceq irotr-(NZ, I, J) = (I >> C) + ((I rem 2 ^ C) << sd(NZ, C))
+    if I < 2 ^ NZ /\ J < 2 ^ NZ /\ C := J rem NZ .
 
-  ceq extend--(BE_M, BE_N, U, (BE_I)) = (BE_I)
-    if _<_(BE_I, _^_(2, BE_M))
-       /\ _<_(BE_I, _^_(2, BE_N)) .
-  ceq extend--(BE_M, BE_M, S, (BE_I)) = (BE_I)
-    if _>_(BE_M, 0)
-       /\ _<_(BE_I, _^_(2, BE_M)) .
-  ceq extend--(BE_M, BE_N, S, (BE_I)) = (sign-extend-nat(BE_M, BE_N, BE_I))
-    if _>_(BE_M, 0)
-       /\ _<_(BE_M, BE_N)
-       /\ _<_(BE_I, _^_(2, BE_M)) .
-  --- M > N: signed_N^-1(signed_M(i)) exists when signed_M(i) fits in N bits.
-  ceq extend--(BE_M, BE_N, S, (BE_I)) = (BE_I)
-    if _>_(BE_N, 0)
-       /\ _>_(BE_M, BE_N)
-       /\ _<_(BE_I, _^_(2, sd(1, BE_N))) .
-  ceq extend--(BE_M, BE_N, S, (BE_I)) = (sd(_+_(BE_I, _^_(2, BE_N)), _^_(2, BE_M)))
-    if _>_(BE_N, 0)
-       /\ _>_(BE_M, BE_N)
-       /\ _<_(BE_I, _^_(2, BE_M))
-       /\ _>=_(_+_(BE_I, _^_(2, sd(1, BE_N))), _^_(2, BE_M)) .
+  eq truncz(# R) = trunc(R) .
 
-  eq iclz-(BC_N, 0) = BC_N .
-  ceq iclz-(BC_N, BC_I) = size(BC_PREFIX)
-    if BC_N > 0 /\ BC_I < 2 ^ BC_N
-       /\ BC_PREFIX (# 1) BC_SUFFIX := ibits-aux(BC_N, BC_I)
-       /\ BC_PREFIX == repeatSeq(size(BC_PREFIX), # 0) .
+  --- Floating-point operations.
+  ceq fsqrt-(W, POS(MAG)) = POS(sqrt-fmag(W, MAG)) if float-finite(W, POS(MAG)) .
+  eq fsqrt-(W, POS(INF)) = POS(INF) .
+  eq fsqrt-(W, NEG(SUBNORM(0))) = NEG(SUBNORM(0)) .
+  ceq fsqrt-(W, NEG(SUBNORM(NZ))) = float-default-nan(W) if fnmag-valid(W, SUBNORM(NZ)) .
+  ceq fsqrt-(W, NEG(NORM(FRAC, EI))) = float-default-nan(W) if fnmag-valid(W, NORM(FRAC, EI)) .
+  eq fsqrt-(W, NEG(INF)) = float-default-nan(W) .
+  ceq fsqrt-(W, POS(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq fsqrt-(W, NEG(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
 
-  eq ictz-(BC_N, 0) = BC_N .
-  ceq ictz-(BC_N, BC_I) = size(BC_SUFFIX)
-    if BC_N > 0 /\ BC_I < 2 ^ BC_N
-       /\ BC_PREFIX (# 1) BC_SUFFIX := ibits-aux(BC_N, BC_I)
-       /\ BC_SUFFIX == repeatSeq(size(BC_SUFFIX), # 0) .
+  ceq fceil-(W, F) = int-to-float-like(W, ceiling(float-rat(W, F)), F) if float-finite(W, F) .
+  ceq ffloor-(W, F) = int-to-float-like(W, floor(float-rat(W, F)), F) if float-finite(W, F) .
+  ceq ftrunc-(W, F) = int-to-float-like(W, trunc(float-rat(W, F)), F) if float-finite(W, F) .
+  ceq fnearest-(W, F) = int-to-float-like(W, nearest-rat-int(float-rat(W, F)), F)
+    if float-finite(W, F) .
+  eq fceil-(W, POS(INF)) = POS(INF) .
+  eq fceil-(W, NEG(INF)) = NEG(INF) .
+  eq ffloor-(W, POS(INF)) = POS(INF) .
+  eq ffloor-(W, NEG(INF)) = NEG(INF) .
+  eq ftrunc-(W, POS(INF)) = POS(INF) .
+  eq ftrunc-(W, NEG(INF)) = NEG(INF) .
+  eq fnearest-(W, POS(INF)) = POS(INF) .
+  eq fnearest-(W, NEG(INF)) = NEG(INF) .
+  ceq fceil-(W, POS(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq fceil-(W, NEG(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq ffloor-(W, POS(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq ffloor-(W, NEG(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq ftrunc-(W, POS(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq ftrunc-(W, NEG(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq fnearest-(W, POS(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
+  ceq fnearest-(W, NEG(NAN(FRAC))) = float-default-nan(W) if fnmag-valid(W, NAN(FRAC)) .
 
-  ceq ipopcnt-(BC_N, (BC_I)) = (ipopcnt-bits(ibits-aux(BC_N, BC_I)))
-    if _<_(BC_I, _^_(2, BC_N)) .
+  --- A binary operation with a NaN operand: the other operand must be valid
+  --- when the first is not a NaN.
+  ceq fadd-(W, F1, F2) = float-default-nan(W) if float-nan-bit(W, F1) = 1 .
+  ceq fadd-(W, F1, F2) = float-default-nan(W)
+    if float-nan-bit(W, F1) = 0 /\ float-nan-bit(W, F2) = 1 .
+  eq fadd-(W, POS(INF), POS(INF)) = POS(INF) .
+  eq fadd-(W, NEG(INF), NEG(INF)) = NEG(INF) .
+  eq fadd-(W, POS(INF), NEG(INF)) = float-default-nan(W) .
+  eq fadd-(W, NEG(INF), POS(INF)) = float-default-nan(W) .
+  ceq fadd-(W, POS(INF), F) = POS(INF) if float-finite(W, F) .
+  ceq fadd-(W, F, POS(INF)) = POS(INF) if float-finite(W, F) .
+  ceq fadd-(W, NEG(INF), F) = NEG(INF) if float-finite(W, F) .
+  ceq fadd-(W, F, NEG(INF)) = NEG(INF) if float-finite(W, F) .
+  ceq fadd-(W, F1, F2) = float-add-result(W, F1, F2, float-rat(W, F1) + float-rat(W, F2))
+    if float-finite(W, F1) /\ float-finite(W, F2) .
 
-  ceq inot-(BT_N, (BT_I)) = (_-_(_-_(2 ^ BT_N, 1), BT_I))
-    if _<_(BT_I, _^_(2, BT_N)) .
+  ceq fsub-(W, F1, F2) = float-default-nan(W) if float-nan-bit(W, F1) = 1 .
+  ceq fsub-(W, F1, F2) = float-default-nan(W)
+    if float-nan-bit(W, F1) = 0 /\ float-nan-bit(W, F2) = 1 .
+  ceq fsub-(W, F1, F2) = fadd-(W, F1, fneg-(W, F2))
+    if float-nan-bit(W, F1) = 0 /\ float-nan-bit(W, F2) = 0 .
 
-  ceq iand-(BT_N, (BT_I), (BT_J)) = (_&_(BT_I, BT_J))
-    if _<_(BT_I, _^_(2, BT_N))
-       /\ _<_(BT_J, _^_(2, BT_N)) .
+  ceq fmul-(W, F1, F2) = float-default-nan(W) if float-nan-bit(W, F1) = 1 .
+  ceq fmul-(W, F1, F2) = float-default-nan(W)
+    if float-nan-bit(W, F1) = 0 /\ float-nan-bit(W, F2) = 1 .
+  eq fmul-(W, POS(INF), POS(SUBNORM(0))) = float-default-nan(W) .
+  eq fmul-(W, POS(INF), NEG(SUBNORM(0))) = float-default-nan(W) .
+  eq fmul-(W, NEG(INF), POS(SUBNORM(0))) = float-default-nan(W) .
+  eq fmul-(W, NEG(INF), NEG(SUBNORM(0))) = float-default-nan(W) .
+  eq fmul-(W, POS(SUBNORM(0)), POS(INF)) = float-default-nan(W) .
+  eq fmul-(W, NEG(SUBNORM(0)), POS(INF)) = float-default-nan(W) .
+  eq fmul-(W, POS(SUBNORM(0)), NEG(INF)) = float-default-nan(W) .
+  eq fmul-(W, NEG(SUBNORM(0)), NEG(INF)) = float-default-nan(W) .
+  eq fmul-(W, POS(INF), POS(INF)) = POS(INF) .
+  eq fmul-(W, POS(INF), NEG(INF)) = NEG(INF) .
+  eq fmul-(W, NEG(INF), POS(INF)) = NEG(INF) .
+  eq fmul-(W, NEG(INF), NEG(INF)) = POS(INF) .
+  ceq fmul-(W, POS(INF), F) = float-signed-inf(float-sign-bit(W, F))
+    if float-finite(W, F) /\ float-rat(W, F) =/= 0 .
+  ceq fmul-(W, F, POS(INF)) = float-signed-inf(float-sign-bit(W, F))
+    if float-finite(W, F) /\ float-rat(W, F) =/= 0 .
+  ceq fmul-(W, NEG(INF), F) = float-signed-inf(bit-xor(1, float-sign-bit(W, F)))
+    if float-finite(W, F) /\ float-rat(W, F) =/= 0 .
+  ceq fmul-(W, F, NEG(INF)) = float-signed-inf(bit-xor(1, float-sign-bit(W, F)))
+    if float-finite(W, F) /\ float-rat(W, F) =/= 0 .
+  ceq fmul-(W, F1, F2) =
+      rat-to-float-nearest-signed-zero(W,
+        bit-xor(float-sign-bit(W, F1), float-sign-bit(W, F2)),
+        float-rat(W, F1) * float-rat(W, F2))
+    if float-finite(W, F1) /\ float-finite(W, F2) .
 
-  ceq ior-(BT_N, (BT_I), (BT_J)) = (_|_(BT_I, BT_J))
-    if _<_(BT_I, _^_(2, BT_N))
-       /\ _<_(BT_J, _^_(2, BT_N)) .
+  ceq fdiv-(W, F1, F2) = float-default-nan(W) if float-nan-bit(W, F1) = 1 .
+  ceq fdiv-(W, F1, F2) = float-default-nan(W)
+    if float-nan-bit(W, F1) = 0 /\ float-nan-bit(W, F2) = 1 .
+  eq fdiv-(W, POS(SUBNORM(0)), POS(SUBNORM(0))) = float-default-nan(W) .
+  eq fdiv-(W, POS(SUBNORM(0)), NEG(SUBNORM(0))) = float-default-nan(W) .
+  eq fdiv-(W, NEG(SUBNORM(0)), POS(SUBNORM(0))) = float-default-nan(W) .
+  eq fdiv-(W, NEG(SUBNORM(0)), NEG(SUBNORM(0))) = float-default-nan(W) .
+  eq fdiv-(W, POS(INF), POS(INF)) = float-default-nan(W) .
+  eq fdiv-(W, POS(INF), NEG(INF)) = float-default-nan(W) .
+  eq fdiv-(W, NEG(INF), POS(INF)) = float-default-nan(W) .
+  eq fdiv-(W, NEG(INF), NEG(INF)) = float-default-nan(W) .
+  ceq fdiv-(W, F, POS(SUBNORM(0))) = float-signed-inf(float-sign-bit(W, F))
+    if float-finite(W, F) /\ float-rat(W, F) =/= 0 .
+  ceq fdiv-(W, F, NEG(SUBNORM(0))) = float-signed-inf(bit-xor(float-sign-bit(W, F), 1))
+    if float-finite(W, F) /\ float-rat(W, F) =/= 0 .
+  ceq fdiv-(W, POS(INF), F) = float-signed-inf(float-sign-bit(W, F)) if float-finite(W, F) .
+  ceq fdiv-(W, NEG(INF), F) = float-signed-inf(bit-xor(1, float-sign-bit(W, F)))
+    if float-finite(W, F) .
+  ceq fdiv-(W, F, POS(INF)) = float-signed-zero(float-sign-bit(W, F)) if float-finite(W, F) .
+  ceq fdiv-(W, F, NEG(INF)) = float-signed-zero(bit-xor(float-sign-bit(W, F), 1))
+    if float-finite(W, F) .
+  ceq fdiv-(W, F1, F2) =
+      rat-to-float-nearest-signed-zero(W,
+        bit-xor(float-sign-bit(W, F1), float-sign-bit(W, F2)),
+        float-rat(W, F1) / float-rat(W, F2))
+    if float-finite(W, F1) /\ float-finite(W, F2) /\ float-rat(W, F2) =/= 0 .
 
-  ceq ixor-(BT_N, (BT_I), (BT_J)) = (BT_I xor BT_J)
-    if _<_(BT_I, _^_(2, BT_N))
-       /\ _<_(BT_J, _^_(2, BT_N)) .
+  --- min/max: a NaN operand gives the NaNs; equal values (+0 and -0) take the
+  --- sign that minimizes (maximizes).
+  ops float-min-equal float-max-equal : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
+  ops float-min float-max : Nat SpectecTerminal SpectecTerminal -> SpectecTerminals .
+  ops float-pmin float-pmax : Nat SpectecTerminal SpectecTerminal -> SpectecTerminal .
+  ceq float-min-equal(W, NEG(MAG), F2) = NEG(MAG)
+    if fnmag-valid(W, MAG) /\ float-eq-bit(W, NEG(MAG), F2) = 1 .
+  ceq float-min-equal(W, POS(MAG), NEG(MAG2)) = NEG(MAG2)
+    if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) /\ float-eq-bit(W, POS(MAG), NEG(MAG2)) = 1 .
+  ceq float-min-equal(W, POS(MAG), POS(MAG2)) = POS(MAG)
+    if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) /\ float-eq-bit(W, POS(MAG), POS(MAG2)) = 1 .
+  ceq float-max-equal(W, POS(MAG), F2) = POS(MAG)
+    if fnmag-valid(W, MAG) /\ float-eq-bit(W, POS(MAG), F2) = 1 .
+  ceq float-max-equal(W, NEG(MAG), POS(MAG2)) = POS(MAG2)
+    if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) /\ float-eq-bit(W, NEG(MAG), POS(MAG2)) = 1 .
+  ceq float-max-equal(W, NEG(MAG), NEG(MAG2)) = NEG(MAG)
+    if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) /\ float-eq-bit(W, NEG(MAG), NEG(MAG2)) = 1 .
+  ceq float-min(W, F1, F2) = float-default-nan(W) if float-nan-bit(W, F1) = 1 .
+  ceq float-min(W, F1, F2) = float-default-nan(W)
+    if float-nan-bit(W, F1) = 0 /\ float-nan-bit(W, F2) = 1 .
+  ceq float-min(W, F1, F2) = float-min-equal(W, F1, F2) if float-eq-bit(W, F1, F2) = 1 .
+  ceq float-min(W, F1, F2) = F1 if float-lt-bit(W, F1, F2) = 1 .
+  ceq float-min(W, F1, F2) = F2 if float-lt-bit(W, F2, F1) = 1 .
+  ceq float-max(W, F1, F2) = float-default-nan(W) if float-nan-bit(W, F1) = 1 .
+  ceq float-max(W, F1, F2) = float-default-nan(W)
+    if float-nan-bit(W, F1) = 0 /\ float-nan-bit(W, F2) = 1 .
+  ceq float-max(W, F1, F2) = float-max-equal(W, F1, F2) if float-eq-bit(W, F1, F2) = 1 .
+  ceq float-max(W, F1, F2) = F2 if float-lt-bit(W, F1, F2) = 1 .
+  ceq float-max(W, F1, F2) = F1 if float-lt-bit(W, F2, F1) = 1 .
+  --- pmin/pmax: the first operand unless the second is strictly less (greater).
+  ceq float-pmin(W, F1, F2) = F2 if float-lt-bit(W, F2, F1) = 1 .
+  ceq float-pmin(W, F1, F2) = F1 if float-lt-bit(W, F2, F1) = 0 .
+  ceq float-pmax(W, F1, F2) = F2 if float-lt-bit(W, F1, F2) = 1 .
+  ceq float-pmax(W, F1, F2) = F1 if float-lt-bit(W, F1, F2) = 0 .
 
-  ceq ishl-(SH_N, (SH_I), (SH_J)) =
-      (_rem_(_*_(SH_I, _^_(2, SH_K)), _^_(2, SH_N)))
-    if _<_(SH_I, _^_(2, SH_N))
-       /\ SH_K := shift-count(SH_N, SH_J) .
+  eq fmin-(W, F1, F2) = float-min(W, F1, F2) .
+  eq fmax-(W, F1, F2) = float-max(W, F1, F2) .
 
-  ceq ishr-(SH_N, U, (SH_I), (SH_J)) =
-      (_quo_(SH_I, _^_(2, SH_K)))
-    if _<_(SH_I, _^_(2, SH_N))
-       /\ SH_K := shift-count(SH_N, SH_J) .
-  ceq ishr-(SH_N, S, (SH_I), (SH_J)) = (SH_I)
-    if _<_(SH_I, _^_(2, SH_N))
-       /\ shift-count(SH_N, SH_J) = 0 .
-  ceq ishr-(SH_N, S, (SH_I), (SH_J)) =
-      (sign-extend-nat(sd(SH_N, SH_K), SH_N, _quo_(SH_I, _^_(2, SH_K))))
-    if _<_(SH_I, _^_(2, SH_N))
-       /\ SH_K := shift-count(SH_N, SH_J)
-       /\ _>_(SH_K, 0) .
+  eq feq-(W, F1, F2) = float-eq-bit(W, F1, F2) .
+  eq fne-(W, F1, F2) =
+      bit-or(float-nan-bit(W, F1), bit-or(float-nan-bit(W, F2), bit-not(float-eq-bit(W, F1, F2)))) .
+  eq flt-(W, F1, F2) = float-lt-bit(W, F1, F2) .
+  eq fgt-(W, F1, F2) = float-lt-bit(W, F2, F1) .
+  eq fle-(W, F1, F2) =
+      bit-and(bit-not(float-nan-bit(W, F1)),
+        bit-and(bit-not(float-nan-bit(W, F2)), bit-not(float-lt-bit(W, F2, F1)))) .
+  eq fge-(W, F1, F2) =
+      bit-and(bit-not(float-nan-bit(W, F1)),
+        bit-and(bit-not(float-nan-bit(W, F2)), bit-not(float-lt-bit(W, F1, F2)))) .
 
-  ceq irotl-(SH_N, (SH_I), (SH_J)) =
-      (_rem_(_+_(_rem_(_*_(SH_I, _^_(2, SH_K)), _^_(2, SH_N)), _quo_(SH_I, _^_(2, sd(SH_N, SH_K)))), _^_(2, SH_N)))
-    if _<_(SH_I, _^_(2, SH_N))
-       /\ _<_(SH_J, _^_(2, SH_N))
-       /\ SH_K := shift-count(SH_N, SH_J) .
+  --- trunc: no result outside the target range or for infinities and NaNs.
+  ceq trunc--(W, W2, U, F) = if 0 <= Z and Z < 2 ^ W2 then (# Z) ? else nil fi
+    if float-finite(W, F) /\ Z := trunc(float-rat(W, F)) .
+  ceq trunc--(W, s W2, S, F) =
+      if - (2 ^ W2) <= Z and Z < 2 ^ W2 then (# int-to-iN(s W2, Z)) ? else nil fi
+    if float-finite(W, F) /\ Z := trunc(float-rat(W, F)) .
+  eq trunc--(W, W2, U, POS(INF)) = nil .
+  eq trunc--(W, W2, U, NEG(INF)) = nil .
+  eq trunc--(W, W2, S, POS(INF)) = nil .
+  eq trunc--(W, W2, S, NEG(INF)) = nil .
+  ceq trunc--(W, W2, U, POS(NAN(FRAC))) = nil if fnmag-valid(W, NAN(FRAC)) .
+  ceq trunc--(W, W2, U, NEG(NAN(FRAC))) = nil if fnmag-valid(W, NAN(FRAC)) .
+  ceq trunc--(W, W2, S, POS(NAN(FRAC))) = nil if fnmag-valid(W, NAN(FRAC)) .
+  ceq trunc--(W, W2, S, NEG(NAN(FRAC))) = nil if fnmag-valid(W, NAN(FRAC)) .
 
-  ceq irotr-(SH_N, (SH_I), (SH_J)) =
-      (_rem_(_+_(_quo_(SH_I, _^_(2, SH_K)), _*_( _rem_(SH_I, _^_(2, SH_K)), _^_(2, sd(SH_N, SH_K)))), _^_(2, SH_N)))
-    if _<_(SH_I, _^_(2, SH_N))
-       /\ _<_(SH_J, _^_(2, SH_N))
-       /\ SH_K := shift-count(SH_N, SH_J) .
-
-  ceq truncz(# TZ_R) = floor(TZ_R)
-    if _>=_(TZ_R, 0) .
-  ceq truncz(# TZ_R) = ceiling(TZ_R)
-    if _<_(TZ_R, 0) .
-
-  ceq fsqrt-(FI_N, POS(FI_MAG)) = POS(sqrt-fmag(FI_N, FI_MAG))
-    if (float-finite(FI_N, POS(FI_MAG))) = true .
-  eq fsqrt-(FI_N, POS(INF)) = POS(INF) .
-  eq fsqrt-(FI_N, NEG(SUBNORM(0))) = NEG(SUBNORM(0)) .
-  ceq fsqrt-(FI_N, NEG(SUBNORM(FI_FRAC))) = float-default-nan(FI_N)
-    if _>_(FI_FRAC, 0)
-       /\ (fnmag-valid(FI_N, SUBNORM(FI_FRAC))) = true .
-  ceq fsqrt-(FI_N, NEG(NORM(FI_FRAC, FI_E))) = float-default-nan(FI_N)
-    if (fnmag-valid(FI_N, NORM(FI_FRAC, FI_E))) = true .
-  eq fsqrt-(FI_N, NEG(INF)) = float-default-nan(FI_N) .
-  ceq fsqrt-(FI_N, POS(NAN(FI_FRAC))) = float-canonical-nan(FI_N, POS(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq fsqrt-(FI_N, NEG(NAN(FI_FRAC))) = float-canonical-nan(FI_N, NEG(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-
-  ceq fceil-(FI_N, FI_F) = int-to-float-like(FI_N, FI_X, FI_F)
-    if (float-finite(FI_N, FI_F)) = true
-       /\ FI_R := float-rat(FI_N, FI_F)
-       /\ FI_X := ceiling(FI_R) .
-  ceq ffloor-(FI_N, FI_F) = int-to-float-like(FI_N, FI_X, FI_F)
-    if (float-finite(FI_N, FI_F)) = true
-       /\ FI_R := float-rat(FI_N, FI_F)
-       /\ FI_X := floor(FI_R) .
-  ceq ftrunc-(FI_N, FI_F) = int-to-float-like(FI_N, FI_X, FI_F)
-    if (float-finite(FI_N, FI_F)) = true
-       /\ FI_R := float-rat(FI_N, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R) .
-  ceq fnearest-(FI_N, FI_F) = int-to-float-like(FI_N, FI_X, FI_F)
-    if (float-finite(FI_N, FI_F)) = true
-       /\ FI_R := float-rat(FI_N, FI_F)
-       /\ FI_X := nearest-rat-int(FI_R) .
-  eq fceil-(FI_N, POS(INF)) = POS(INF) .
-  eq fceil-(FI_N, NEG(INF)) = NEG(INF) .
-  eq ffloor-(FI_N, POS(INF)) = POS(INF) .
-  eq ffloor-(FI_N, NEG(INF)) = NEG(INF) .
-  eq ftrunc-(FI_N, POS(INF)) = POS(INF) .
-  eq ftrunc-(FI_N, NEG(INF)) = NEG(INF) .
-  eq fnearest-(FI_N, POS(INF)) = POS(INF) .
-  eq fnearest-(FI_N, NEG(INF)) = NEG(INF) .
-  ceq fceil-(FI_N, POS(NAN(FI_FRAC))) = float-canonical-nan(FI_N, POS(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq fceil-(FI_N, NEG(NAN(FI_FRAC))) = float-canonical-nan(FI_N, NEG(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq ffloor-(FI_N, POS(NAN(FI_FRAC))) = float-canonical-nan(FI_N, POS(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq ffloor-(FI_N, NEG(NAN(FI_FRAC))) = float-canonical-nan(FI_N, NEG(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq ftrunc-(FI_N, POS(NAN(FI_FRAC))) = float-canonical-nan(FI_N, POS(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq ftrunc-(FI_N, NEG(NAN(FI_FRAC))) = float-canonical-nan(FI_N, NEG(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq fnearest-(FI_N, POS(NAN(FI_FRAC))) = float-canonical-nan(FI_N, POS(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-  ceq fnearest-(FI_N, NEG(NAN(FI_FRAC))) = float-canonical-nan(FI_N, NEG(NAN(FI_FRAC)))
-    if (fnmag-valid(FI_N, NAN(FI_FRAC))) = true .
-
-  ceq fadd-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq fadd-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ float-nan-bit(FC_N, FC_F2) = 1 .
-  eq fadd-(FC_N, POS(INF), POS(INF)) = POS(INF) .
-  eq fadd-(FC_N, NEG(INF), NEG(INF)) = NEG(INF) .
-  eq fadd-(FC_N, POS(INF), NEG(INF)) = float-default-nan(FC_N) .
-  eq fadd-(FC_N, NEG(INF), POS(INF)) = float-default-nan(FC_N) .
-  ceq fadd-(FC_N, POS(INF), FC_F1) = POS(INF)
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fadd-(FC_N, FC_F1, POS(INF)) = POS(INF)
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fadd-(FC_N, NEG(INF), FC_F1) = NEG(INF)
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fadd-(FC_N, FC_F1, NEG(INF)) = NEG(INF)
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fadd-(FC_N, FC_F1, FC_F2) = float-add-result(FC_N, FC_F1, FC_F2, _+_(FC_R1, FC_R2))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ (float-finite(FC_N, FC_F2)) = true
-       /\ FC_R1 := float-rat(FC_N, FC_F1)
-       /\ FC_R2 := float-rat(FC_N, FC_F2) .
-
-  ceq fsub-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq fsub-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ float-nan-bit(FC_N, FC_F2) = 1 .
-  ceq fsub-(FC_N, FC_F1, FC_F2) = fadd-(FC_N, FC_F1, float-neg(FC_N, FC_F2))
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ float-nan-bit(FC_N, FC_F2) = 0 .
-
-  ceq fmul-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq fmul-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ float-nan-bit(FC_N, FC_F2) = 1 .
-  eq fmul-(FC_N, POS(INF), POS(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, POS(INF), NEG(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, NEG(INF), POS(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, NEG(INF), NEG(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, POS(SUBNORM(0)), POS(INF)) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, NEG(SUBNORM(0)), POS(INF)) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, POS(SUBNORM(0)), NEG(INF)) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, NEG(SUBNORM(0)), NEG(INF)) = float-default-nan(FC_N) .
-  eq fmul-(FC_N, POS(INF), POS(INF)) = POS(INF) .
-  eq fmul-(FC_N, POS(INF), NEG(INF)) = NEG(INF) .
-  eq fmul-(FC_N, NEG(INF), POS(INF)) = NEG(INF) .
-  eq fmul-(FC_N, NEG(INF), NEG(INF)) = POS(INF) .
-  ceq fmul-(FC_N, POS(INF), FC_F1) =
-      float-signed-inf(float-sign-bit(FC_N, FC_F1))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ _=/=_(float-rat(FC_N, FC_F1), 0) .
-  ceq fmul-(FC_N, FC_F1, POS(INF)) =
-      float-signed-inf(float-sign-bit(FC_N, FC_F1))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ _=/=_(float-rat(FC_N, FC_F1), 0) .
-  ceq fmul-(FC_N, NEG(INF), FC_F1) =
-      float-signed-inf(bit-xor(1, float-sign-bit(FC_N, FC_F1)))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ _=/=_(float-rat(FC_N, FC_F1), 0) .
-  ceq fmul-(FC_N, FC_F1, NEG(INF)) =
-      float-signed-inf(bit-xor(1, float-sign-bit(FC_N, FC_F1)))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ _=/=_(float-rat(FC_N, FC_F1), 0) .
-  ceq fmul-(FC_N, FC_F1, FC_F2) =
-      rat-to-float-nearest-signed-zero(
-        FC_N,
-        bit-xor(float-sign-bit(FC_N, FC_F1), float-sign-bit(FC_N, FC_F2)),
-        _*_(FC_R1, FC_R2))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ (float-finite(FC_N, FC_F2)) = true
-       /\ FC_R1 := float-rat(FC_N, FC_F1)
-       /\ FC_R2 := float-rat(FC_N, FC_F2) .
-
-  ceq fdiv-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 1 .
-  ceq fdiv-(FC_N, FC_F1, FC_F2) = float-binary-nan(FC_N, FC_F1, FC_F2)
-    if float-nan-bit(FC_N, FC_F1) = 0
-       /\ float-nan-bit(FC_N, FC_F2) = 1 .
-  eq fdiv-(FC_N, POS(SUBNORM(0)), POS(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fdiv-(FC_N, POS(SUBNORM(0)), NEG(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fdiv-(FC_N, NEG(SUBNORM(0)), POS(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fdiv-(FC_N, NEG(SUBNORM(0)), NEG(SUBNORM(0))) = float-default-nan(FC_N) .
-  eq fdiv-(FC_N, POS(INF), POS(INF)) = float-default-nan(FC_N) .
-  eq fdiv-(FC_N, POS(INF), NEG(INF)) = float-default-nan(FC_N) .
-  eq fdiv-(FC_N, NEG(INF), POS(INF)) = float-default-nan(FC_N) .
-  eq fdiv-(FC_N, NEG(INF), NEG(INF)) = float-default-nan(FC_N) .
-  ceq fdiv-(FC_N, FC_F1, POS(SUBNORM(0))) =
-      float-signed-inf(float-sign-bit(FC_N, FC_F1))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ _=/=_(float-rat(FC_N, FC_F1), 0) .
-  ceq fdiv-(FC_N, FC_F1, NEG(SUBNORM(0))) =
-      float-signed-inf(bit-xor(float-sign-bit(FC_N, FC_F1), 1))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ _=/=_(float-rat(FC_N, FC_F1), 0) .
-  ceq fdiv-(FC_N, POS(INF), FC_F1) =
-      float-signed-inf(float-sign-bit(FC_N, FC_F1))
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fdiv-(FC_N, NEG(INF), FC_F1) =
-      float-signed-inf(bit-xor(1, float-sign-bit(FC_N, FC_F1)))
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fdiv-(FC_N, FC_F1, POS(INF)) =
-      float-signed-zero(float-sign-bit(FC_N, FC_F1))
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fdiv-(FC_N, FC_F1, NEG(INF)) =
-      float-signed-zero(bit-xor(float-sign-bit(FC_N, FC_F1), 1))
-    if (float-finite(FC_N, FC_F1)) = true .
-  ceq fdiv-(FC_N, FC_F1, FC_F2) =
-      rat-to-float-nearest-signed-zero(
-        FC_N,
-        bit-xor(float-sign-bit(FC_N, FC_F1), float-sign-bit(FC_N, FC_F2)),
-        _/_(FC_R1, FC_R2))
-    if (float-finite(FC_N, FC_F1)) = true
-       /\ (float-finite(FC_N, FC_F2)) = true
-       /\ FC_R1 := float-rat(FC_N, FC_F1)
-       /\ FC_R2 := float-rat(FC_N, FC_F2)
-       /\ _=/=_(FC_R2, 0) .
-
-  eq fmin-(FC_N, FC_F1, FC_F2) =
-      float-min(FC_N, FC_F1, FC_F2) .
-  eq fmax-(FC_N, FC_F1, FC_F2) =
-      float-max(FC_N, FC_F1, FC_F2) .
-
-  eq feq-(FC_N, FC_F1, FC_F2) =
-      (float-eq-bit(FC_N, FC_F1, FC_F2)) .
-  eq fne-(FC_N, FC_F1, FC_F2) =
-      (
-        bit-or(float-nan-bit(FC_N, FC_F1),
-          bit-or(float-nan-bit(FC_N, FC_F2),
-            bit-not(float-eq-bit(FC_N, FC_F1, FC_F2))))) .
-  eq flt-(FC_N, FC_F1, FC_F2) =
-      (float-lt-bit(FC_N, FC_F1, FC_F2)) .
-  eq fgt-(FC_N, FC_F1, FC_F2) =
-      (float-lt-bit(FC_N, FC_F2, FC_F1)) .
-  eq fle-(FC_N, FC_F1, FC_F2) =
-      (
-        bit-and(bit-not(float-nan-bit(FC_N, FC_F1)),
-          bit-and(bit-not(float-nan-bit(FC_N, FC_F2)),
-            bit-not(float-lt-bit(FC_N, FC_F2, FC_F1))))) .
-  eq fge-(FC_N, FC_F1, FC_F2) =
-      (
-        bit-and(bit-not(float-nan-bit(FC_N, FC_F1)),
-          bit-and(bit-not(float-nan-bit(FC_N, FC_F2)),
-            bit-not(float-lt-bit(FC_N, FC_F1, FC_F2))))) .
-
-  ceq trunc--(FI_M, FI_N, U, FI_F) = (# int-to-iN(FI_N, FI_X)) ?
-    if (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R)
-       /\ _>=_(FI_X, 0)
-       /\ _<_(FI_X, _^_(2, FI_N)) .
-  ceq trunc--(FI_M, FI_N, S, FI_F) = (# int-to-iN(FI_N, FI_X)) ?
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R)
-       /\ _>=_(FI_X, - _^_(2, _-_(FI_N, 1)))
-       /\ _<=_(FI_X, _-_( _^_(2, _-_(FI_N, 1)), 1)) .
-  eq trunc--(FI_M, FI_N, U, POS(INF)) = nil .
-  eq trunc--(FI_M, FI_N, U, NEG(INF)) = nil .
-  ceq trunc--(FI_M, FI_N, U, POS(NAN(FI_FRAC))) = nil
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  ceq trunc--(FI_M, FI_N, U, NEG(NAN(FI_FRAC))) = nil
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  eq trunc--(FI_M, FI_N, S, POS(INF)) = nil .
-  eq trunc--(FI_M, FI_N, S, NEG(INF)) = nil .
-  ceq trunc--(FI_M, FI_N, S, POS(NAN(FI_FRAC))) = nil
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  ceq trunc--(FI_M, FI_N, S, NEG(NAN(FI_FRAC))) = nil
-    if (fnmag-valid(FI_M, NAN(FI_FRAC))) = true .
-  ceq trunc--(FI_M, FI_N, U, FI_F) = nil
-    if (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R)
-       /\ _<_(FI_X, 0) .
-  ceq trunc--(FI_M, FI_N, U, FI_F) = nil
-    if (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R)
-       /\ _>=_(FI_X, _^_(2, FI_N)) .
-  ceq trunc--(FI_M, FI_N, S, FI_F) = nil
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R)
-       /\ _<_(FI_X, - _^_(2, _-_(FI_N, 1))) .
-  ceq trunc--(FI_M, FI_N, S, FI_F) = nil
-    if _>_(FI_N, 0)
-       /\ (float-finite(FI_M, FI_F)) = true
-       /\ FI_R := float-rat(FI_M, FI_F)
-       /\ FI_X := trunc-rat-int(FI_R)
-       /\ _>_(FI_X, _-_( _^_(2, _-_(FI_N, 1)), 1)) .
-
-  ceq convert--(FI_M, FI_N, U, (FI_RESULT)) =
-      POS(rounded-nat-to-fmag(FI_N, FI_RESULT))
-    if _>_(FI_N, 0)
-       /\ _<_(FI_RESULT, _^_(2, FI_M))
-       /\ (fnmag-valid(FI_N, rounded-nat-to-fmag(FI_N, FI_RESULT))) = true .
-  ceq convert--(FI_M, FI_N, S, (FI_RESULT)) =
-      POS(rounded-nat-to-fmag(FI_N, FI_RESULT))
-    if _>_(FI_M, 0)
-       /\ _>_(FI_N, 0)
-       /\ _<_(FI_RESULT, _^_(2, _-_(FI_M, 1)))
-       /\ (fnmag-valid(FI_N, rounded-nat-to-fmag(FI_N, FI_RESULT))) = true .
-  ceq convert--(FI_M, FI_N, S, (FI_RESULT)) =
-      NEG(rounded-nat-to-fmag(FI_N, _-_(_^_(2, FI_M), FI_RESULT)))
-    if _>_(FI_M, 0)
-       /\ _>_(FI_N, 0)
-       /\ _>=_(FI_RESULT, _^_(2, _-_(FI_M, 1)))
-       /\ _<_(FI_RESULT, _^_(2, FI_M))
-       /\ (fnmag-valid(FI_N, rounded-nat-to-fmag(FI_N, _-_(_^_(2, FI_M), FI_RESULT)))) = true .
+  ceq convert--(W, s W2, U, I) = POS(rounded-nat-to-fmag(s W2, I))
+    if I < 2 ^ W /\ fnmag-valid(s W2, rounded-nat-to-fmag(s W2, I)) .
+  ceq convert--(s W, s W2, S, I) = POS(rounded-nat-to-fmag(s W2, I))
+    if I < 2 ^ W /\ fnmag-valid(s W2, rounded-nat-to-fmag(s W2, I)) .
+  ceq convert--(s W, s W2, S, I) = NEG(rounded-nat-to-fmag(s W2, 2 ^ s W - I))
+    if 2 ^ W <= I /\ I < 2 ^ s W
+       /\ fnmag-valid(s W2, rounded-nat-to-fmag(s W2, 2 ^ s W - I)) .
 
   --- promote_M,N(z) = z and demote_M,N(z) = ieee_N(z) for N in {32, 64}:
   --- a finite value rounds to N; promote has a result only when that is exact.
   --- A NaN gives the NaNs of size N (float-default-nan); infinities stay.
-  vars PD_M PD_N PD_I : Nat .
-  var PD_R : SpectecTerminal .
-  ceq demote--(PD_M, PD_N, POS(FI_MAG)) = POS(round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG)))
-    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, POS(FI_MAG))) = true .
-  ceq demote--(PD_M, PD_N, NEG(FI_MAG)) = NEG(round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG)))
-    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, NEG(FI_MAG))) = true .
-  ceq promote--(PD_M, PD_N, POS(FI_MAG)) = POS(PD_R)
-    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, POS(FI_MAG))) = true
-       /\ PD_R := round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG))
-       /\ fmag-rat(PD_N, PD_R) == fmag-rat(PD_M, FI_MAG) .
-  ceq promote--(PD_M, PD_N, NEG(FI_MAG)) = NEG(PD_R)
-    if (PD_N == 32 or PD_N == 64) /\ (float-finite(PD_M, NEG(FI_MAG))) = true
-       /\ PD_R := round-rat-to-fmag(PD_N, fmag-rat(PD_M, FI_MAG))
-       /\ fmag-rat(PD_N, PD_R) == fmag-rat(PD_M, FI_MAG) .
-  ceq demote--(PD_M, PD_N, POS(NAN(PD_I))) = float-default-nan(PD_N)
-    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
-  ceq demote--(PD_M, PD_N, NEG(NAN(PD_I))) = float-default-nan(PD_N)
-    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
-  ceq promote--(PD_M, PD_N, POS(NAN(PD_I))) = float-default-nan(PD_N)
-    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
-  ceq promote--(PD_M, PD_N, NEG(NAN(PD_I))) = float-default-nan(PD_N)
-    if (PD_N == 32 or PD_N == 64) /\ (fnmag-valid(PD_M, NAN(PD_I))) = true .
-  eq demote--(PD_M, PD_N, POS(INF)) = POS(INF) .
-  eq demote--(PD_M, PD_N, NEG(INF)) = NEG(INF) .
-  eq promote--(PD_M, PD_N, POS(INF)) = POS(INF) .
-  eq promote--(PD_M, PD_N, NEG(INF)) = NEG(INF) .
+  ceq demote--(W, W2, POS(MAG)) = POS(round-rat-to-fmag(W2, fmag-rat(W, MAG)))
+    if (W2 == 32 or W2 == 64) /\ float-finite(W, POS(MAG)) .
+  ceq demote--(W, W2, NEG(MAG)) = NEG(round-rat-to-fmag(W2, fmag-rat(W, MAG)))
+    if (W2 == 32 or W2 == 64) /\ float-finite(W, NEG(MAG)) .
+  ceq promote--(W, W2, POS(MAG)) = POS(MAG2)
+    if (W2 == 32 or W2 == 64) /\ float-finite(W, POS(MAG))
+       /\ MAG2 := round-rat-to-fmag(W2, fmag-rat(W, MAG))
+       /\ fmag-rat(W2, MAG2) == fmag-rat(W, MAG) .
+  ceq promote--(W, W2, NEG(MAG)) = NEG(MAG2)
+    if (W2 == 32 or W2 == 64) /\ float-finite(W, NEG(MAG))
+       /\ MAG2 := round-rat-to-fmag(W2, fmag-rat(W, MAG))
+       /\ fmag-rat(W2, MAG2) == fmag-rat(W, MAG) .
+  ceq demote--(W, W2, POS(NAN(FRAC))) = float-default-nan(W2)
+    if (W2 == 32 or W2 == 64) /\ fnmag-valid(W, NAN(FRAC)) .
+  ceq demote--(W, W2, NEG(NAN(FRAC))) = float-default-nan(W2)
+    if (W2 == 32 or W2 == 64) /\ fnmag-valid(W, NAN(FRAC)) .
+  ceq promote--(W, W2, POS(NAN(FRAC))) = float-default-nan(W2)
+    if (W2 == 32 or W2 == 64) /\ fnmag-valid(W, NAN(FRAC)) .
+  ceq promote--(W, W2, NEG(NAN(FRAC))) = float-default-nan(W2)
+    if (W2 == 32 or W2 == 64) /\ fnmag-valid(W, NAN(FRAC)) .
+  eq demote--(W, W2, POS(INF)) = POS(INF) .
+  eq demote--(W, W2, NEG(INF)) = NEG(INF) .
+  eq promote--(W, W2, POS(INF)) = POS(INF) .
+  eq promote--(W, W2, NEG(INF)) = NEG(INF) .
 
-  ceq fabs-(FS_N, POS(FS_MAG)) = POS(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true .
-  ceq fabs-(FS_N, NEG(FS_MAG)) = POS(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true .
+  ceq fabs-(W, POS(MAG)) = POS(MAG) if fnmag-valid(W, MAG) .
+  ceq fabs-(W, NEG(MAG)) = POS(MAG) if fnmag-valid(W, MAG) .
 
-  ceq fneg-(FS_N, POS(FS_MAG)) = NEG(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true .
-  ceq fneg-(FS_N, NEG(FS_MAG)) = POS(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true .
+  ceq fneg-(W, POS(MAG)) = NEG(MAG) if fnmag-valid(W, MAG) .
+  ceq fneg-(W, NEG(MAG)) = POS(MAG) if fnmag-valid(W, MAG) .
 
-  ceq fcopysign-(FS_N, POS(FS_MAG), POS(FS_MAG2)) = POS(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true
-       /\ (fnmag-valid(FS_N, FS_MAG2)) = true .
-  ceq fcopysign-(FS_N, NEG(FS_MAG), POS(FS_MAG2)) = POS(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true
-       /\ (fnmag-valid(FS_N, FS_MAG2)) = true .
-  ceq fcopysign-(FS_N, POS(FS_MAG), NEG(FS_MAG2)) = NEG(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true
-       /\ (fnmag-valid(FS_N, FS_MAG2)) = true .
-  ceq fcopysign-(FS_N, NEG(FS_MAG), NEG(FS_MAG2)) = NEG(FS_MAG)
-    if (fnmag-valid(FS_N, FS_MAG)) = true
-       /\ (fnmag-valid(FS_N, FS_MAG2)) = true .
+  ceq fcopysign-(W, POS(MAG), POS(MAG2)) = POS(MAG) if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) .
+  ceq fcopysign-(W, NEG(MAG), POS(MAG2)) = POS(MAG) if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) .
+  ceq fcopysign-(W, POS(MAG), NEG(MAG2)) = NEG(MAG) if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) .
+  ceq fcopysign-(W, NEG(MAG), NEG(MAG2)) = NEG(MAG) if fnmag-valid(W, MAG) /\ fnmag-valid(W, MAG2) .
 
-  --- Implemented declaration-only builtin: canonical UTF-8 encoding of char*.
-  var UTF_C : Nat .
-  vars UTF_REST UTF_TAIL : SpectecTerminals .
+  --- Declaration-only builtin: canonical UTF-8 encoding of char*; no result
+  --- for surrogates or code points from 0x110000.
   eq utf8(nil) = nil .
-  ceq utf8((# UTF_C) UTF_REST) =
-      (# UTF_C) UTF_TAIL
-    if _<_(UTF_C, 128)
-       /\ UTF_TAIL := utf8(UTF_REST) .
-  ceq utf8((# UTF_C) UTF_REST) =
-      (# _+_(192, _quo_(UTF_C, 64)))
-      (# _+_(128, _rem_(UTF_C, 64)))
-      UTF_TAIL
-    if _>=_(UTF_C, 128) /\ _<_(UTF_C, 2048)
-       /\ UTF_TAIL := utf8(UTF_REST) .
-  ceq utf8((# UTF_C) UTF_REST) =
-      (# _+_(224, _quo_(UTF_C, 4096)))
-      (# _+_(128, _rem_(_quo_(UTF_C, 64), 64)))
-      (# _+_(128, _rem_(UTF_C, 64)))
-      UTF_TAIL
-    if _or_(_and_(_>=_(UTF_C, 2048), _<_(UTF_C, 55296)),
-             _and_(_>=_(UTF_C, 57344), _<_(UTF_C, 65536)))
-       /\ UTF_TAIL := utf8(UTF_REST) .
-  ceq utf8((# UTF_C) UTF_REST) =
-      (# _+_(240, _quo_(UTF_C, 262144)))
-      (# _+_(128, _rem_(_quo_(UTF_C, 4096), 64)))
-      (# _+_(128, _rem_(_quo_(UTF_C, 64), 64)))
-      (# _+_(128, _rem_(UTF_C, 64)))
-      UTF_TAIL
-    if _>=_(UTF_C, 65536) /\ _<_(UTF_C, 1114112)
-       /\ UTF_TAIL := utf8(UTF_REST) .
-
+  ceq utf8((# C) BS) = (# C) utf8(BS) if C < 128 .
+  ceq utf8((# C) BS) = (# (192 + C quo 64)) (# (128 + C rem 64)) utf8(BS)
+    if 128 <= C and C < 2048 .
+  ceq utf8((# C) BS) =
+      (# (224 + C quo 4096)) (# (128 + (C quo 64) rem 64)) (# (128 + C rem 64)) utf8(BS)
+    if (2048 <= C and C < 55296) or (57344 <= C and C < 65536) .
+  ceq utf8((# C) BS) =
+      (# (240 + C quo 262144)) (# (128 + (C quo 4096) rem 64))
+      (# (128 + (C quo 64) rem 64)) (# (128 + C rem 64)) utf8(BS)
+    if 65536 <= C and C < 1114112 .
 
   --- Where a partial (~>) builtin has a result: a membership per case.
   --- Arguments not named here range over their IL types, as for -> operators

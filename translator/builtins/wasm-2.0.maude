@@ -9,22 +9,15 @@ mod WASM-BUILTINS is
 
   --- NaN propagation (Wasm 2.0 numerics, nans_N): the sign of a NaN result is
   --- not determined, so both canonical NaNs are possible results.
-  var NAN_N : Nat .
-  eq float-default-nan(NAN_N) =
-      POS(NAN(_^_(2, _-_(signif(NAN_N), 1))))
-      NEG(NAN(_^_(2, _-_(signif(NAN_N), 1)))) .
+  vars W I RAW : Nat .
+  var BS : SpectecTerminals .
 
-  vars BY_I BY_RESULT : Nat .
-  var BY_BYTES : SpectecTerminals .
+  eq float-default-nan(W) = POS(NAN(2 ^ (signif(W) - 1))) NEG(NAN(2 ^ (signif(W) - 1))) .
 
-  ceq vbytes-(V128, (BY_I)) =
-      ibytes-aux(_quo_(spectec-size(V128), 8), BY_I)
-    if _<_(BY_I, _^_(2, spectec-size(V128))) .
-
-  ceq inv-vbytes-(V128, BY_BYTES) = (BY_RESULT)
-    if size(BY_BYTES) = _quo_(spectec-size(V128), 8)
-       /\ typecheck(BY_BYTES, byte)
-       /\ BY_RESULT := inv-ibytes-aux(BY_BYTES, 1, 0) .
+  ceq vbytes-(V128, I) = ibytes-aux(spectec-size(V128) quo 8, I) if I < 2 ^ spectec-size(V128) .
+  ceq inv-vbytes-(V128, BS) = RAW
+    if size(BS) == spectec-size(V128) quo 8 /\ typecheck(BS, byte)
+       /\ RAW := inv-ibytes-aux(BS, 1, 0) .
 
   --- Where a partial (~>) builtin has a result: a membership per case.
   --- Arguments not named here range over their IL types, as for -> operators

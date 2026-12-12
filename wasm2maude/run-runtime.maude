@@ -11,29 +11,27 @@ mod WASM-INVOCATION is
   op inputName : -> SpectecTerminals .
   op inputArgs : -> ValList .
   op emptyStore : -> SpectecTerminal .
+  --- The function address of an export, by name, in the EXPORTS field
+  --- (hint(maude_map): sized-map of index |=> exportinst).
   op findFunc : SpectecTerminals SpectecTerminals ~> Nat .
-  op hasExport : SpectecTerminals SpectecTerminals -> Bool .
   op invocation : SpectecTerminal -> SpectecTerminal .
   op isConfig : SpectecTerminal -> Bool .
 
-  vars C Z XA : SpectecTerminal .
+  vars C Z : SpectecTerminal .
   --- The instructions of a configuration (InstrList in Wasm 3.0,
   --- AdmininstrList in 1.0 and 2.0).
   var IS : SpectecTerminals .
-  vars NAME EXPORT-PREFIX EXPORTS : SpectecTerminals .
-  var ADDR : Nat .
+  var NAME : SpectecTerminals .
+  vars ADDR SIZE INDEX : Nat .
+  var MAP : TerminalMap .
 
-  ceq findFunc(
-    EXPORT-PREFIX {field('NAME, NAME) ; field('ADDR, FUNC(ADDR))} EXPORTS,
-    NAME) = ADDR
-    if not hasExport(EXPORT-PREFIX, NAME) .
-  eq hasExport(
-    EXPORT-PREFIX {field('NAME, NAME) ; field('ADDR, XA)} EXPORTS,
-    NAME) = true .
-  eq hasExport(EXPORTS, NAME) = false [owise] .
+  --- The export names of a valid module are distinct, so at most one entry
+  --- matches and the equation is confluent.
+  eq findFunc(sized-map(SIZE,
+    (INDEX |=> {field('NAME, NAME) ; field('ADDR, FUNC(ADDR))}, MAP)), NAME) = ADDR .
 
   eq invocation(Z) = invoke(spectec-store(Z),
-      findFunc(storedList(spectec-moduleinst(Z) . 'EXPORTS), inputName), inputArgs) .
+      findFunc(spectec-moduleinst(Z) . 'EXPORTS, inputName), inputArgs) .
   eq isConfig(Z ; IS) = true .
   eq isConfig(C) = false [owise] .
 endm
