@@ -85,12 +85,16 @@ and the interpreter (AL) does not check them either. The formal IL checks them, 
 - IL nat subtraction and nat/int division are partial operations, and Maude `_-_`, `_/_` produce negative numbers and fractions,
   so if they appear as is they are rejected (`Unsupported`). In the current source, elaboration converts them to int/rat
   before computing.
-- A call of an undefined function (a stuck term) remains an uncomputed term in Maude. When this term
-  enters a `==`/`=/=` comparison, a complement of the form `b =/= true`, or `[owise]`, it may become a value or the next clause
-  instead of being stuck as in the IL (e.g. `-- if $f(n) =/= 2` when only `$f(0) = 1` exists).
-  The same holds for partial functions declared with `->`. Whether such calls arise in normal Wasm execution
-  was not confirmed, and this remains a known limitation (resolving it is separate work that needs partial function declarations and value-check
-  conditions).
+- **Assumption: a specification does not use a missing result as a branch condition.** A call of a function
+  where it has no result (`def $f(0) = 1` and `$f(1)`), or an index out of range, stays an uncomputed term in
+  Maude. If such a term is compared (`-- if $f(n) =/= 2`), or a complement (`b =/= true`) or `[owise]` follows
+  it, Maude gives `true`/`false` or the next clause, where the formal IL fails. The translation assumes that a
+  function that may have no result is only called where it has one, as a well-written specification checks the
+  range first (`-- if n < |l|`). The SpecTec tools disagree in this case anyway: the formal IL fails the call,
+  `eval.ml` tries the next clause. In Wasm the places where such a call is compared are numeric functions on
+  their domain, operators that return a value (`$vunop`, `$cvtop`, ...), and lookups that validation keeps in
+  range (`s.EXNS[a]`, `TAGS[x]`); with `t :: S` checks added to all of them, fib and arithmetic runs gave the same
+  results (2026-12-12). This is an argument, not a proof for all Wasm programs.
 - `TheE`, which is not in the current input, and the type value representation of `List1` and `ListN`, which the current translation does not use,
   are not supported. The corresponding backend operations `_!`, `iterList1`,
   `iterListN` are not provided, and an attempt to translate such a form is rejected (`Unsupported`).
@@ -707,9 +711,7 @@ rule of R whose premise steps R (`heatcool.ml:open_hole`, `heatcool.ml:hole_stac
   these variables. Otherwise `K-OPEN ~> H = close(K-OPEN) ~> H`.
 - A block hole, whose premise input sequence is by itself a whole constructor argument in the conclusion's
   configuration sequence (exactly one such argument), stays open only if it also opens over a `ProperConfig`
-  (`heatcool.ml:opens_block`): `maude_proper` exists and no other focus pattern competes for the block (the block
-  constructor with a sequence that may be Proper, or a variable at the first non-value position that may hold the
-  block). Then also `op _~>_ : ProperConfig H -> KOpen`, `wrap(K-PROPER ~> H) = R(K-PROPER) ~> H`, and
+  (`heatcool.ml:opens_block`): its rule has `k_heatcool_proper` and `maude_proper` exists. Then also `op _~>_ : ProperConfig H -> KOpen`, `wrap(K-PROPER ~> H) = R(K-PROPER) ~> H`, and
   `ceq close(K-PROPER ~> H) = close(C') if c' := K-PROPER`; the cooling plugs only an inner sequence of sort
   `NonProper<E>List` (`NPINSTR'*`, `heatcool.ml:nonproper_binding`).
 - A premise of a rule of another relation on R (`Steps/trans` on `Step`) closes the returned term:
@@ -717,6 +719,23 @@ rule of R whose premise steps R (`heatcool.ml:open_hole`, `heatcool.ml:hole_stac
 
 Variables keep their source names. A generated variable whose name a statement already uses gets a suffix (`VAL*-1`):
 Maude identifies variables by name.
+
+**What each hint assumes.** The hint chooses the lowering; the translator checks the shape of the hinted rule
+itself and rejects a shape it cannot lower (`Unsupported`). It reads the other rules only to translate them (the
+inner relation's rules become `identifyFocus` rules), not to decide whether a hint's assumption holds. The
+assumptions below are part of each hint's contract, stated by whoever writes the hint; a wrong hint can lose states,
+and checking them belongs to the hint analyzer:
+
+- `k_heatcool` (no group): none beyond the shape. Every step cools.
+- `k_heatcool "v_1 ... v_k"`: the context's conditions hold again when the context is applied to itself (nested
+  application). `identifyFocus` merges nested applications into one, so a condition that does not compose this way
+  (`|action_1*| = 1`) loses transitions (`heatcool-nested-condition` in the 2026-12-12 review, not a test).
+- `k_heatcool_proper "v_1 ... v_k"`: the values to the left of the hole are values (`maude_proper`); this is
+  checked by sort. A block hole stays open only where its rule reapplies (above); otherwise it cools every step.
+  An open block assumes that no other rule steps the configuration while the inner sequence is Proper
+  (`test/non-wasm/heatcool-block-other-rule`, `heatcool-stack-other-rule` use `k_heatcool` because they break it).
+- Sequence contexts of two relations on one configuration constructor with a `maude_proper` sequence would declare
+  the constructor with two `ProperConfig` codomains, and are rejected (`test/non-wasm/heatcool-two-relations`).
 
 **State correspondence.** Every driver takes one step as one rule application whose condition runs the heating:
 

@@ -12,7 +12,7 @@ mod WASM-INVOCATION is
   op inputArgs : -> ValList .
   op emptyStore : -> SpectecTerminal .
   --- The function address of an export, by name, in the EXPORTS field
-  --- (hint(maude_map): sized-map of index |=> exportinst).
+  --- (hint(maude_map): sized-map of index |=> exportinst)
   op findFunc : SpectecTerminals SpectecTerminals ~> Nat .
   op invocation : SpectecTerminal -> SpectecTerminal .
   op isConfig : SpectecTerminal -> Bool .

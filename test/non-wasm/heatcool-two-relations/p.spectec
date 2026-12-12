@@ -1,0 +1,44 @@
+;; Two execution relations with sequence contexts on one configuration constructor
+;; whose sequence has hint(maude_proper): each would declare the constructor with its
+;; own ProperConfig codomain. Not supported: translation fails with a diagnostic.
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V
+syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax config = nat; instr*
+
+relation Step: config ~> config
+
+rule Step/a:
+  z; A ~> z; B
+
+rule Step/b:
+  z; B ~> z; V
+
+rule Step/box:
+  z; (BOX instr*) ~> z'; (BOX instr'*)
+  -- Step: z; instr* ~> z'; instr'*
+  hint(k_heatcool_proper "instr*")
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)
+relation Move: config ~> config
+
+rule Move/a:
+  z; A ~> z; B
+
+rule Move/b:
+  z; B ~> z; V
+
+rule Move/box:
+  z; (BOX instr*) ~> z'; (BOX instr'*)
+  -- Move: z; instr* ~> z'; instr'*
+  hint(k_heatcool_proper "instr*")
+
+rule Move/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Move: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)

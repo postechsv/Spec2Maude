@@ -795,8 +795,7 @@ let opens_block ~proper index (context : Hintd.context) (source : Hintd.relation
 
 (* Whether the hole of [premise] of [rule] stays open over an open term
    (KOpen): its rule applies again to its own output (Hintd.reapplies_with_block),
-   and,
-   for a block, no other rule competes with it (opens_block). *)
+   and, for a block, the block opens (opens_block). *)
 let hole_stacks ~proper index (context : Hintd.context) (source : Hintd.relation) rule premise =
   match
     Hintd.reapplies_with_block (Prescan.sort_metadata index)

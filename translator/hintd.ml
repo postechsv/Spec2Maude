@@ -1610,4 +1610,29 @@ let scan_contexts metadata execution_input_count heated =
          unsupported hintdef.at
            ("hint(identifyFocus) on " ^ relation_id.it ^ "/" ^ hinted.it
             ^ ": no identifyFocus rule comes from this rule"));
+  (* A sequence context whose sequence has hint(maude_proper) declares its
+     configuration constructor again with codomain ProperConfig of its
+     relation; two relations would give the constructor two codomains. *)
+  let proper_config (context : context) =
+    Option.is_some
+      (Option.bind (typed_list_owner metadata context.sequence)
+         (proper_list metadata))
+  in
+  let rec shared = function
+    | [] -> ()
+    | (context : context) :: rest ->
+        if proper_config context then
+          rest |> List.iter (fun (other : context) ->
+            if proper_config other
+               && other.source.id.it <> context.source.id.it
+               && Il.Eq.eq_mixop other.frame.mixop context.frame.mixop
+            then
+              unsupported other.rule.at
+                ("sequence contexts of two relations, " ^ context.source.id.it
+                 ^ " and " ^ other.source.id.it
+                 ^ ", on one configuration constructor with a maude_proper"
+                 ^ " sequence are not supported"));
+        shared rest
+  in
+  shared contexts;
   contexts
