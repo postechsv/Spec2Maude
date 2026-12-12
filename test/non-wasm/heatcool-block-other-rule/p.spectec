@@ -1,4 +1,4 @@
-;; Step/interrupt also matches BOX with any inside, so Step/box's hole is plugged after each step and the interrupt can happen at every state.
+;; Step/interrupt also matches BOX with any inside, so the context rules take hint(k_heatcool) (k_heatcool_proper assumes no other rule steps BOX): its hole is plugged after each step and the interrupt can happen at every state.
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
 syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
@@ -15,13 +15,13 @@ rule Step/b:
 rule Step/box:
   z; (BOX instr*) ~> z'; (BOX instr'*)
   -- Step: z; instr* ~> z'; instr'*
-  hint(k_heatcool_proper "instr*")
+  hint(k_heatcool)
 
 rule Step/ctxt:
   z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
   -- Step: z; instr* ~> z'; instr'*
   -- if val* =/= eps \/ instr_1* =/= eps
-  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)
+  hint(k_heatcool "val* instr* instr_1*") hint(multiple_rule)
 
 rule Step/interrupt:
   z; (BOX instr*) ~> z; V
