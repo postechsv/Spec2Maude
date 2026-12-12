@@ -93,8 +93,7 @@ and the interpreter (AL) does not check them either. The formal IL checks them, 
   range first (`-- if n < |l|`). The SpecTec tools disagree in this case anyway: the formal IL fails the call,
   `eval.ml` tries the next clause. In Wasm the places where such a call is compared are numeric functions on
   their domain, operators that return a value (`$vunop`, `$cvtop`, ...), and lookups that validation keeps in
-  range (`s.EXNS[a]`, `TAGS[x]`); with `t :: S` checks added to all of them, fib and arithmetic runs gave the same
-  results (2026-12-12). This is an argument, not a proof for all Wasm programs.
+  range (`s.EXNS[a]`, `TAGS[x]`). This is an argument, not a proof for all Wasm programs.
 - `TheE`, which is not in the current input, and the type value representation of `List1` and `ListN`, which the current translation does not use,
   are not supported. The corresponding backend operations `_!`, `iterList1`,
   `iterListN` are not provided, and an attempt to translate such a form is rejected (`Unsupported`).
@@ -432,7 +431,7 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | --- | --- |
 | `maude_sort` | Gives a source type a separate Maude sort and list representation. Incomparable sorts that share terms get an intersection sort. Without it, the general `SpectecTerminals` representation is used. |
 | `maude_subsort "T"` | Subsort relation between the marked source types. A wrong target or a cycle is rejected. |
-| `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. This condition is not checked (it holds for Wasm `byte`). |
+| `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. A range write must keep the length (`x*[i : n] = y*` with `|y*| = n`): the formal IL (`UPD-SLICE-inb`) and `eval.ml` also allow another length, which a fixed-size array cannot represent, so such a write has no result. These conditions are not checked (they hold for Wasm: `byte`, and every `$with_mem` caller writes `n/8` bytes into a range of `n/8`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
 | `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Optional. Without it, a rule with execution premises is a conditional rule whose rewrite conditions are the premises (below). With it, translates the rule by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
 | `k_heatcool_proper "v_1 ... v_k"` (rule) | As `k_heatcool "v_1 ... v_k"`, and the group is split by sort at its first element that is not a value (`maude_proper` on the element type). A group that is only the input sequence `x*` of an execution premise is no sequence context: the rule splits `x*` so that the start condition takes the parts (`heatcool.ml:split_premise_sequence`). A rule whose premise relation has such a context needs it. |
@@ -729,7 +728,7 @@ and checking them belongs to the hint analyzer:
 - `k_heatcool` (no group): none beyond the shape. Every step cools.
 - `k_heatcool "v_1 ... v_k"`: the context's conditions hold again when the context is applied to itself (nested
   application). `identifyFocus` merges nested applications into one, so a condition that does not compose this way
-  (`|action_1*| = 1`) loses transitions (`heatcool-nested-condition` in the 2026-12-12 review, not a test).
+  (`|action_1*| = 1`) loses transitions.
 - `k_heatcool_proper "v_1 ... v_k"`: the values to the left of the hole are values (`maude_proper`); this is
   checked by sort. A block hole stays open only where its rule reapplies (above); otherwise it cools every step.
   An open block assumes that no other rule steps the configuration while the inner sequence is Proper
