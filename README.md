@@ -1,6 +1,6 @@
 # Spec2Maude
 
-Spec2Maude translates [SpecTec](https://github.com/Wasm-DSL/spectec) language
+Spec2Maude translates [SpecTec](https://github.com/WebAssembly/spec) language
 specifications into executable [Maude](https://maude.cs.illinois.edu/) semantics.
 It connects structured language definitions with rewriting logic, making the
 resulting semantics available for program execution, state-space exploration,
@@ -51,21 +51,6 @@ Together, the two frontends connect a language specification, concrete programs,
 and Maude's execution and analysis tools. The same generated semantics can be
 used to evaluate a program, explore reachable configurations, or check temporal
 properties in a composed model.
-
-## Project structure
-
-| Path | Role |
-| --- | --- |
-| [`spectec/`](spectec/) | SpecTec frontend, IL definitions, and WebAssembly specification |
-| [`translator/`](translator/) | Recursive SpecTec IL-to-Maude translator |
-| [`translator/maude/`](translator/maude/) | Maude intermediate representation and renderer |
-| [`translator/backend/`](translator/backend/) | Common representations and the per-version load files (`main*.maude`) |
-| [`translator/generated/`](translator/generated/) | Generated Maude declarations and semantics (3.0; `wasm-1.0/`, `wasm-2.0/`) |
-| [`translator/builtins/`](translator/builtins/) | Hand-written `hint(builtin)` implementations, shared and per version |
-| [`wasm2maude/`](wasm2maude/) | WebAssembly program encoding and execution drivers |
-| [`bin/`](bin/) | Command-line entry points |
-| [`test/`](test/) | Translation and execution test entry points |
-| [`benchmarks/wasm-spec/`](benchmarks/wasm-spec/) | Official WebAssembly core test suite |
 
 ## Documentation
 
