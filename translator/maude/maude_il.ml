@@ -270,12 +270,9 @@ let schedule_conditions prefer left conditions =
   in
   schedule (term_variables [] left) [] conditions
 
-(* Relation rules: equational conditions are evaluated before rewrite
- * conditions when both are ready. *)
+(* Relation rules: conditions keep the order of the premises. *)
 let schedule_rule_conditions =
-  schedule_conditions (fun _ -> function
-    | EqCondition _ -> true
-    | RewriteCond _ -> false)
+  schedule_conditions (fun _ _ -> true)
 
 (* Function clauses: ready guards are checked before a condition that binds
  * new variables, so a deferred result pattern is constructed only after its

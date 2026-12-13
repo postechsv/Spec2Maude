@@ -587,16 +587,14 @@ conditions are the execution premises and whose other conditions are the remaini
 
 ```maude
 crl Step(Z ; (VAL* (INSTR* INSTR_1*))) => Z' ; (VAL* (INSTR'* INSTR_1*))
-  if _or_(VAL* =/= nil, INSTR_1* =/= nil) /\ Step(Z ; INSTR*) => Z' ; INSTR'* .
+  if Step(Z ; INSTR*) => Z' ; INSTR'* /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .
 ```
 
-Condition order: conditions follow the source premises, except that an equational condition whose variables are
-already bound is placed before a rewrite condition (`maude_il.ml:schedule_rule_conditions`). The conjunction is
-the same, but the order decides termination: with the source order, the split `VAL* = INSTR_1* = nil` makes the
-rewrite condition `Step(Z ; INSTR*)` search the same term again, which does not terminate (a minimal Maude
-module with this rule overflows the stack on `search step(c) =>1 Y:L`; with the guard first it ends with no
-solution). Without a `k_heatcool` sequence context there are no `identifyFocus` rules, so `identifyFocus` hints
-have nothing to apply to and are ignored: the output equals that of the same spec without them.
+Condition order: conditions follow the source premises, except that a condition is placed after the conditions that
+bind its variables (`maude_il.ml:schedule_rule_conditions`). This rule is therefore correct but not executable: for
+the split `VAL* = INSTR_1* = nil` the rewrite condition `Step(Z ; INSTR*)` searches the same term again, which does
+not terminate (Maude overflows the stack). `k_heatcool` with a sequence context removes this rewrite condition.
+Without a `k_heatcool` sequence context there are no `identifyFocus` rules, so `identifyFocus` hints have nothing to apply to and are ignored: the output equals that of the same spec without them.
 
 **With the hint.**
 
