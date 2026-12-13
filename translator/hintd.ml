@@ -613,27 +613,27 @@ let validate_list_families origins lists edges =
         lists)
     lists
 
-(* hint(maude_proper "v") on syntax e: the values of e are the terms of its
+(* hint(k_proper "v") on syntax e: the values of e are the terms of its
    subsort v. Every other constructor of e or of a sort below e (not below v)
    gets the subsort <C>Proper of its own sort C, and each <C>Proper is below
    <E>Proper: a term of sort <E>Proper is an element of e that is not a value. *)
 let proper_of hints annotated edges =
   hints
   |> List.concat_map (fun (source, values) ->
-       hint_values "maude_proper" values
+       hint_values "k_proper" values
        |> List.map (fun hint ->
             let value =
               match hint.hintexp.it with
               | El.Ast.TextE value -> value
               | _ -> unsupported_sort hint.hintid.at
-                  "maude_proper must name the value syntax type"
+                  "k_proper must name the value syntax type"
             in
             if not (List.mem source annotated) then
-              unsupported_sort hint.hintid.at "maude_proper requires maude_sort";
+              unsupported_sort hint.hintid.at "k_proper requires maude_sort";
             if not (List.mem value annotated
                     && is_subsort edges [] value source) then
               unsupported_sort hint.hintid.at
-                "maude_proper must name a maude_sort subsort of its type";
+                "k_proper must name a maude_sort subsort of its type";
             source, value))
 
 (* hint(maude_result) on a variant case: its constructor is not a value, yet
@@ -693,7 +693,7 @@ let result_sort sort = String.capitalize_ascii sort ^ "Result"
 let nonproper_sort sort = String.capitalize_ascii sort ^ "NonProper"
 let nonvalue_sort sort = String.capitalize_ascii sort ^ "NonValue"
 
-(* The maude_proper type above a sort that is not a value. *)
+(* The k_proper type above a sort that is not a value. *)
 let proper_top metadata sort =
   metadata.proper
   |> List.find_opt (fun (top, value) ->
@@ -727,7 +727,7 @@ let result_owners metadata =
        match proper_top metadata sort with
        | Some top -> sort, top
        | None -> unsupported_sort at
-           "maude_result needs hint(maude_proper) on a type above its \
+           "maude_result needs hint(k_proper) on a type above its \
             constructor, and the constructor must not be a value")
   |> List.sort_uniq compare
 
@@ -740,7 +740,7 @@ let proper_families_of metadata =
        |> List.map (fun list -> list, value, top))
 
 (* <C>Proper < C and <C>Result < C, each below <E>Proper or <E>Result of
-   the maude_proper type e. *)
+   the k_proper type e. *)
 let proper_edges metadata =
   let below name (sort, top) =
     (name sort, sort) :: (if sort = top then [] else [name sort, name top])
@@ -763,10 +763,10 @@ let constructor_sort metadata constructor =
   else if List.mem_assoc sort (proper_owners metadata) then proper_sort sort
   else sort
 
-(* The value sort of a maude_proper type. *)
+(* The value sort of a k_proper type. *)
 let proper_value metadata sort = List.assoc_opt sort metadata.proper
 
-(* The typed lists that get the proper-list sorts of hint(maude_proper "v")
+(* The typed lists that get the proper-list sorts of hint(k_proper "v")
    on e: every typed list l <= e that is not a list of values, with the
    greatest typed list of values below l. A list sort between two of them
    (a list of instr below a list of admininstr) needs its own sorts: the shared list
@@ -784,7 +784,7 @@ let proper_families metadata =
             match List.filter (fun v -> List.for_all (fun w -> below w v) values) values with
             | [greatest] -> (list, greatest, top)
             | _ -> unsupported_sort (sort_origin metadata.origins top)
-                ("maude_proper: the typed list of " ^ list
+                ("k_proper: the typed list of " ^ list
                  ^ " has no greatest typed list of values below it")))
 
 (* NonProperEList, K's KResult, for a typed list element e with proper-list
@@ -1610,7 +1610,7 @@ let scan_contexts metadata execution_input_count heated =
          unsupported hintdef.at
            ("hint(identifyFocus) on " ^ relation_id.it ^ "/" ^ hinted.it
             ^ ": no identifyFocus rule comes from this rule"));
-  (* A sequence context whose sequence has hint(maude_proper) declares its
+  (* A sequence context whose sequence has hint(k_proper) declares its
      configuration constructor again with codomain ProperConfig of its
      relation; two relations would give the constructor two codomains. *)
   let proper_config (context : context) =
@@ -1630,7 +1630,7 @@ let scan_contexts metadata execution_input_count heated =
               unsupported other.rule.at
                 ("sequence contexts of two relations, " ^ context.source.id.it
                  ^ " and " ^ other.source.id.it
-                 ^ ", on one configuration constructor with a maude_proper"
+                 ^ ", on one configuration constructor with a k_proper"
                  ^ " sequence are not supported"));
         shared rest
   in

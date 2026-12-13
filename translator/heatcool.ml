@@ -237,7 +237,7 @@ let sequence_variable index typ =
   | IterT ({it = VarT (id, _); _}, _) -> list_variable id.it
   | _ -> String.uppercase_ascii (Term.translate_sort index typ)
 
-(* With hint(k_heatcool_proper) on the sequence context, hint(maude_proper
+(* With hint(k_heatcool_proper) on the sequence context, hint(k_proper
    "v") on its element type e gives the value type v: (v, e). *)
 let proper_types index (context : Hintd.context) =
   if not context.proper then None
@@ -254,7 +254,7 @@ let proper_types index (context : Hintd.context) =
     match Hintd.proper_value metadata element with
     | Some value when List.mem value metadata.lists -> Some (value, element)
     | Some value -> fail ("value type " ^ value ^ " has no typed list")
-    | None -> fail ("requires hint(maude_proper \"v\") on " ^ element)
+    | None -> fail ("requires hint(k_proper \"v\") on " ^ element)
 
 (* The sort of a sequence part: a variable's, or its constructor's. *)
 let part_sort index term =
@@ -487,7 +487,7 @@ let context_hole index (context : Hintd.context) =
   "hole-" ^ rule_name index context.source context.ordinal context.rule
 
 (* ProperConfig: a configuration whose sequence is a Proper list (K's
-   KProper), with hint(maude_proper) on the sequence element. *)
+   KProper), with hint(k_proper) on the sequence element. *)
 let proper_config index (context : Hintd.context) =
   let metadata = Prescan.sort_metadata index in
   Option.bind (Hintd.typed_list_owner metadata context.sequence)
@@ -495,7 +495,7 @@ let proper_config index (context : Hintd.context) =
   |> Option.map (fun list -> helper index context "ProperConfig", list)
 
 (* A configuration in sequence-context holes, KCont: C ~> H1 ~> ... denotes
-   C plugged into H1, ...; with maude_proper a block hole stays open while
+   C plugged into H1, ...; with k_proper a block hole stays open while
    its inner sequence is Proper. KOpen is such an open term: its innermost
    configuration is a ProperConfig. wrap steps the innermost configuration
    of a KOpen, and close plugs every hole, where a premise needs the
@@ -732,7 +732,7 @@ let outside_group index (context : Hintd.context) =
 
 (* The group as the heating pattern matches it. With hint(k_heatcool_proper)
    it is VALS PINSTR GROUP (names from the types val and instr): the values
-   before its first element that is not a value, PINSTR (of sort <E>NonValue, hint(maude_proper "v") on the element
+   before its first element that is not a value, PINSTR (of sort <E>NonValue, hint(k_proper "v") on the element
    type e: proper or hint(maude_result)), and the rest.
    Every sequence with a non-value element has exactly one such split; a
    sequence of values only has nothing to execute and is not heated. *)
@@ -748,11 +748,11 @@ let group_parts index (context : Hintd.context) taken group =
       ; group
       ]
 
-(* With hint(maude_proper) on the sequence element, the hole of a rule whose
+(* With hint(k_proper) on the sequence element, the hole of a rule whose
    premise steps a whole nested sequence (a block such as LABEL) is plugged
    back only when that sequence has nothing left to heat, a NonProper list
    (K's KResult): the inner result's sequence variable x becomes NPx of that
-   sort. [] without maude_proper. The hole of the sequence context itself is
+   sort. [] without k_proper. The hole of the sequence context itself is
    always plugged: its focus is a redex whose result may need the values
    around it, e.g. the arguments of the CALL_REF that CALL steps to. *)
 let nonproper_binding index (context : Hintd.context) result at =
@@ -775,7 +775,7 @@ let execution_input_count index name =
 (* Whether the hole of [premise] of [rule] stays open while its sequence is
    Proper, read off the hint and the rule itself: the rule has
    hint(k_heatcool_proper "x*") ([proper]), its sequence type has
-   hint(maude_proper "v"), and the rule steps a block,
+   hint(k_proper "v"), and the rule steps a block,
      z; (LABEL_ n `{instr_0*} instr* )  ~>  z'; (LABEL_ n `{instr_0*} instr'* )
    (Hintd.reapplies_with_block: x* is a whole constructor argument and the
    output is the input with each premise input variable replaced by its

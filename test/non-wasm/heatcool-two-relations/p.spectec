@@ -1,9 +1,9 @@
 ;; Two execution relations with sequence contexts on one configuration constructor
-;; whose sequence has hint(maude_proper): each would declare the constructor with its
+;; whose sequence has hint(k_proper): each would declare the constructor with its
 ;; own ProperConfig codomain. Not supported: translation fails with a diagnostic.
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | A | B | BOX instr*
 syntax config = nat; instr*
 
 relation Step: config ~> config

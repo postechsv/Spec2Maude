@@ -1,7 +1,7 @@
 ;; Step/interrupt's sequence is a variable that matches BOX(B): Step/box's hole is plugged after each step, so 1 ; V is reached from 1 ; BOX(B).
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | A | B | BOX instr*
 syntax config = nat; instr*
 
 relation Step: config ~> config

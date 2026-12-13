@@ -1,7 +1,7 @@
 ;; Step/interrupt also matches BOX with any inside, so the context rules take hint(k_heatcool) (k_heatcool_proper assumes no other rule steps BOX): its hole is plugged after each step and the interrupt can happen at every state.
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | A | B | BOX instr*
 syntax config = nat; instr*
 
 relation Step: config ~> config

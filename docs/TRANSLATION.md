@@ -434,9 +434,9 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. A range write must keep the length (`x*[i : n] = y*` with `|y*| = n`): the formal IL (`UPD-SLICE-inb`) and `eval.ml` also allow another length, which a fixed-size array cannot represent, so such a write has no result. These conditions are not checked (they hold for Wasm: `byte`, and every `$with_mem` caller writes `n/8` bytes into a range of `n/8`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
 | `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Optional. Without it, a rule with execution premises is a conditional rule whose rewrite conditions are the premises (below). With it, translates the rule by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
-| `k_heatcool_proper "v_1 ... v_k"` (rule) | As `k_heatcool "v_1 ... v_k"`, and the group is split by sort at its first element that is not a value (`maude_proper` on the element type). A group that is only the input sequence `x*` of an execution premise is no sequence context: the rule splits `x*` so that the start condition takes the parts (`heatcool.ml:split_premise_sequence`). A rule whose premise relation has such a context needs it. |
-| `maude_proper "v"` (`syntax e`) | `v` (a `maude_sort` subsort of `e`) is the value type of `e`. Lists of `e` get the sorts `Proper<E>List` (first element that is not a value is not `maude_result`) and `NonProper<E>List` (values only, or the first such element is `maude_result`), and `<E>NonValue` for one element that is not a value (`hintd.ml:proper_of`, `typd.ml:proper_list`). |
-| `maude_result` (variant case) | The constructor is not a value but ends the work of a context (a jump or a trap); it needs `maude_proper` on a type above it (`hintd.ml:results_of`). |
+| `k_heatcool_proper "v_1 ... v_k"` (rule) | As `k_heatcool "v_1 ... v_k"`, and the group is split by sort at its first element that is not a value (`k_proper` on the element type). A group that is only the input sequence `x*` of an execution premise is no sequence context: the rule splits `x*` so that the start condition takes the parts (`heatcool.ml:split_premise_sequence`). A rule whose premise relation has such a context needs it. |
+| `k_proper "v"` (`syntax e`) | `v` (a `maude_sort` subsort of `e`) is the value type of `e`. Lists of `e` get the sorts `Proper<E>List` (first element that is not a value is not `maude_result`) and `NonProper<E>List` (values only, or the first such element is `maude_result`), and `<E>NonValue` for one element that is not a value (`hintd.ml:proper_of`, `typd.ml:proper_list`). |
+| `maude_result` (variant case) | The constructor is not a value but ends the work of a context (a jump or a trap); it needs `k_proper` on a type above it (`hintd.ml:results_of`). |
 | `multiple_rule` (rule) | On a `k_heatcool "v_1 ... v_k"` rule: the heating rule becomes instances whose substitutions partition the sequence variables of its pattern by the first nonempty one; every instance keeps all conditions (`heatcool.ml:heat_rules`). |
 | `identifyFocus "i_1 ... i_k"` (rule) | The `identifyFocus` rule made from this rule keeps its premises `i_1 < ... < i_k` (counted from 1 in the source rule), in source order, as conditions. Use it for enabling conditions: premises that decide whether the rule applies to the focus without computing its result, such as a premise that fixes the length of an input part (the `n` of `val^n`, `Step_read/block`: `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`) or one that tells rules with the same input pattern apart (`Step/call_ref-func` and `-hostfunc-res`: `-- if fi.CODE = FUNC x (LOCAL t)* (instr*)` / `_HOSTFUNC hf`). A premise that computes the step's effect (`$hostcall`) is left to the rule, so the focus does not compute it twice. Ignored when the spec has no `k_heatcool` sequence context (there are no `identifyFocus` rules). Rejected: a rule that gives no `identifyFocus` rule while a sequence context exists, a missing or repeated position, an execution premise, `otherwise`, an iterated premise. |
 | `maude_kind` | Declares the result of a function with the partial arrow `~>`. A general function without this hint is declared with `->`. A function that contains a case premise check is also `~>` ([value construction and type constraints](#value-construction-and-type-constraints)). |
@@ -695,7 +695,7 @@ value). The answer is `true` or no result, so these are equations; a rewrite con
 
 **Open holes.** A relation R with a sequence context also gets `KCont` (its configurations and open terms, below R's
 request sort), `KOpen < KCont`, `wrap : KCont -> Request` with `wrap(c) = R(c)`, and `close : KCont -> Config` with
-`close(c) = c`; with `maude_proper` on the sequence element also `ProperConfig < Config`, the configuration
+`close(c) = c`; with `k_proper` on the sequence element also `ProperConfig < Config`, the configuration
 constructor on a `Proper<E>List` sequence (`heatcool.ml:open_declarations`). There is no `KCont ~> H`: a hole term is
 a `KCont` only when open (`KOpen`), so a configuration whose cooling fails is no driver state. For a hole `H` of a
 rule of R whose premise steps R (`heatcool.ml:open_hole`, `heatcool.ml:hole_stacks`):
@@ -708,7 +708,7 @@ rule of R whose premise steps R (`heatcool.ml:open_hole`, `heatcool.ml:hole_stac
   these variables. Otherwise `K-OPEN ~> H = close(K-OPEN) ~> H`.
 - A block hole, whose premise input sequence is by itself a whole constructor argument in the conclusion's
   configuration sequence (exactly one such argument), stays open only if it also opens over a `ProperConfig`
-  (`heatcool.ml:opens_block`): its rule has `k_heatcool_proper` and `maude_proper` exists. Then also `op _~>_ : ProperConfig H -> KOpen`, `wrap(K-PROPER ~> H) = R(K-PROPER) ~> H`, and
+  (`heatcool.ml:opens_block`): its rule has `k_heatcool_proper` and `k_proper` exists. Then also `op _~>_ : ProperConfig H -> KOpen`, `wrap(K-PROPER ~> H) = R(K-PROPER) ~> H`, and
   `ceq close(K-PROPER ~> H) = close(C') if c' := K-PROPER`; the cooling plugs only an inner sequence of sort
   `NonProper<E>List` (`NPINSTR'*`, `heatcool.ml:nonproper_binding`).
 - A premise of a rule of another relation on R (`Steps/trans` on `Step`) closes the returned term:
@@ -727,11 +727,11 @@ and checking them belongs to the hint analyzer:
 - `k_heatcool "v_1 ... v_k"`: the context's conditions hold again when the context is applied to itself (nested
   application). `identifyFocus` merges nested applications into one, so a condition that does not compose this way
   (`|action_1*| = 1`) loses transitions.
-- `k_heatcool_proper "v_1 ... v_k"`: the values to the left of the hole are values (`maude_proper`); this is
+- `k_heatcool_proper "v_1 ... v_k"`: the values to the left of the hole are values (`k_proper`); this is
   checked by sort. A block hole stays open only where its rule reapplies (above); otherwise it cools every step.
   An open block assumes that no other rule steps the configuration while the inner sequence is Proper
   (`test/non-wasm/heatcool-block-other-rule`, `heatcool-stack-other-rule` use `k_heatcool` because they break it).
-- Sequence contexts of two relations on one configuration constructor with a `maude_proper` sequence would declare
+- Sequence contexts of two relations on one configuration constructor with a `k_proper` sequence would declare
   the constructor with two `ProperConfig` codomains, and are rejected (`test/non-wasm/heatcool-two-relations`).
 
 **State correspondence.** Every driver takes one step as one rule application whose condition runs the heating:

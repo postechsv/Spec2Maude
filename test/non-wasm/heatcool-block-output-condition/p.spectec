@@ -1,7 +1,7 @@
 ;; Step/box has a condition on the premise output (z' =/= 0): the hole is never kept open, and a failed cooling is no state, so 1 ; BOX(A) is stuck as in the source.
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | A | B | BOX instr*
 syntax config = nat; instr*
 
 relation Step: config ~> config

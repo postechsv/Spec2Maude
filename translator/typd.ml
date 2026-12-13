@@ -357,7 +357,7 @@ module Lists = struct
     ; Eq (App (sequence.lift, [App ("_?", [element])]), element, [])
     ]
 
-  (* hint(maude_proper "v") on a typed list element e (K's KProper and
+  (* hint(k_proper "v") on a typed list element e (K's KProper and
      KResult): a list of e is ProperEList if its first element that is not a
      value is proper, and NonProperEList otherwise: values only (VList), or
      EResultList, whose first element that is not a value is an

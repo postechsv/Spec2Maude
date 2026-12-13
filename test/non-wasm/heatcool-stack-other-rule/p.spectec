@@ -1,7 +1,7 @@
 ;; Step/interrupt competes with Step/box, so the context rules take hint(k_heatcool) (k_heatcool_proper assumes no other rule steps BOX): the BOX hole over the open LOOP is plugged after each step, so 0 ; LOOP(B) is reached.
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr* | LOOP instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | A | B | BOX instr* | LOOP instr*
 syntax config = nat; instr*
 
 relation Step: config ~> config

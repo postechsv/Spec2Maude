@@ -1,7 +1,7 @@
 ;; Step/box's premise output z' is also the BOXN label, so the step must end in that label: the hole is not kept open, and 0 ; BOXN(0, B) is stuck because Step/b ends in 5.
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOXN nat instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | A | B | BOXN nat instr*
 syntax config = nat; instr*
 
 relation Step: config ~> config

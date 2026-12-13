@@ -1,7 +1,7 @@
 ;; Step/box repeats z in its input (z; z) but its premise returns two values: the step must not run on with the second, so the hole is not kept open.
 
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V | C | D
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | C | D | A | B | BOX instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | C | D | A | B | BOX instr*
 syntax config = nat; nat; instr*
 relation Step: config ~> config
 

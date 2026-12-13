@@ -3,7 +3,7 @@
 syntax on hint(maude_sort) hint(maude_subsort "flag") = ON
 syntax flag hint(maude_sort) = ON | OFF
 syntax val hint(maude_sort) hint(maude_subsort "instr") = V
-syntax instr hint(maude_sort) hint(maude_proper "val") = V | A | B | BOX instr*
+syntax instr hint(maude_sort) hint(k_proper "val") = V | A | B | BOX instr*
 syntax config = flag; instr*
 
 relation Step: config ~> config
