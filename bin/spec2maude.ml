@@ -61,16 +61,6 @@ let operators file =
 
 let operator_names file = List.map fst (operators file)
 
-(* The operators that a Maude file gives equations: the word after eq or
-   ceq, up to "(". *)
-let implemented file =
-  let rec heads = function
-    | ("eq" | "ceq") :: word :: rest -> List.hd (String.split_on_char '(' word) :: heads rest
-    | _ :: rest -> heads rest
-    | [] -> []
-  in
-  List.sort_uniq compare (heads (words file))
-
 let module_name name = Maude_il.ModuleName name
 
 let emit_script builtin_names script =
@@ -116,54 +106,7 @@ let write_file path contents =
     ~finally:(fun () -> close_out_noerr channel)
     (fun () -> output_string channel contents)
 
-(* spec2maude analyze [--strict] -o DIR [SPECTEC ...]: copy the SpecTec files
-   to DIR with the Maude hints that the spec determines (analyzer/), and
-   report each with its reason. *)
-let analyze arguments =
-  let output = ref "" and strict = ref false and files = ref [] and builtins = ref [] in
-  let options =
-    [ "-o", Arg.Set_string output, "DIR write the SpecTec files with hints to DIR"
-    ; "--strict", Arg.Set strict, " add only proven hints"
-    ]
-  in
-  let usage = "usage: spec2maude analyze [--strict] -o DIR [BUILTIN.maude ...] [SPECTEC ...]" in
-  (* The builtin files tell which builtins are partial (declared with ~>)
-     and which definitions without clauses they implement (their
-     equations); a builtin that no file declares is taken as partial. *)
-  let argument file =
-    if Filename.check_suffix file ".maude" then builtins := file :: !builtins
-    else files := file :: !files
-  in
-  try
-    Arg.parse_argv ~current:(ref 0) arguments options argument usage;
-    if !output = "" then die "analyze needs -o DIR";
-    let files =
-      match List.rev !files with
-      | [] -> sorted_spectec_files default_source_dir
-      | [dir] when Sys.is_directory dir -> sorted_spectec_files dir
-      | files -> files
-    in
-    let open Spec2maude_analyze in
-    let builtins_files = List.rev !builtins in
-    let builtins = List.concat_map operators builtins_files in
-    let implemented = List.concat_map implemented builtins_files in
-    let results, notes = Annotate.analyze ~strict:!strict ~builtins ~implemented (Source.load files) in
-    let added = Annotate.annotate files !output results in
-    Annotate.report added notes;
-    Printf.eprintf "[spec2maude] analyze: %d hints added to %d SpecTec files in %s\n"
-      (List.length added) (List.length files) !output
-  with
-  | Arg.Bad message | Arg.Help message -> prerr_string message; exit 2
-  | Util.Error.Error (region, message) ->
-      Util.Error.print_error region message;
-      exit 1
-  | Sys_error message -> die message
-
 let () =
-  if Array.length Sys.argv > 1 && Sys.argv.(1) = "analyze" then begin
-    analyze (Array.sub Sys.argv 1 (Array.length Sys.argv - 1));
-    exit 0
-  end;
   let output = ref default_output in
   let files = ref [] in
   let builtins = ref [] in
