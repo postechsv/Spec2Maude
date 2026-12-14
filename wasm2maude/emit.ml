@@ -103,7 +103,7 @@ let runtime_terms name =
   let function_export =
     T.app "sized-map"
       [variable "MAP-SIZE";
-       T.app "_,_"
+       T.app "_`,_"
          [T.app "_|=>_"
             [variable "MAP-INDEX"; export_instance export_name (function_address address)];
           variable "MAP"]]
