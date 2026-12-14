@@ -79,7 +79,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `k_heatcool` | 실행 premise(`~>`, `~>*`)가 있는 규칙 | 선택이다. 없으면 실행 premise를 rewrite condition으로 쓰는 `crl` 하나로 번역한다. 붙이면 heating(rule)과 cooling(등식)으로 번역한다. | [실행] |
 | `k_heatcool "v_1 ... v_k"` | 위와 같음 | 추가로 이 규칙을 sequence context로 본다. `v_1 ... v_k`는 결론 입력 sequence에서 하나의 변수로 묶어 매칭할 연속된 변수들(그룹)이고, 그중 정확히 하나(hole)가 실행 premise의 입력 sequence여야 한다. 그룹 밖 부분은 heating 패턴에 그대로 남는다. 다른 premise(`-- if x =/= eps` 등)는 heating rule의 조건으로 남는다. relation에 `identifyFocus` 규칙이 생긴다 (6절). 매개변수가 있는 relation의 sequence context는 Unsupported. | [실행] |
 | `k_heatcool_proper "v_1 ... v_k"` | 위와 같음 | `k_heatcool "v_1 ... v_k"`와 같고, 그룹을 sort로 값이 아닌 첫 원소에서 `VALS PINSTR INSTRS`(이름은 source 타입에서)로 나눈다. 값만 있는 sequence는 heating하지 않는다. 그룹이 실행 premise의 입력 sequence `x*` 하나뿐이면 sequence context가 아니고, 규칙 전체에서 `x*`를 그렇게 나눌 뿐이다. premise relation의 context가 `k_heatcool_proper`이면 이 hint가 필요하다. | [코드] |
-| `multiple_rule` | `k_heatcool "v_1 ... v_k"` 규칙 | heating rule을, 패턴의 sequence 변수 중 처음으로 비어 있지 않은 것으로 나눈 instance들로 만든다. 조건은 모두 유지한다. | [코드] |
+| `substitution_partition` | `k_heatcool "v_1 ... v_k"` 규칙 | heating rule을, 패턴의 sequence 변수 중 처음으로 비어 있지 않은 것으로 나눈 instance들로 만든다. 조건은 모두 유지한다. | [코드] |
 | `identifyFocus "i_1 ... i_k"` | sequence context relation의 규칙 (bridge로 패턴이 되는 규칙 포함) | 이 규칙에서 만든 `identifyFocus` 규칙에 source premise `i_1 < ... < i_k`번(1부터)을 조건으로 넣는다. `val^n`의 `n`처럼 focus 길이를 정하는 premise에 쓴다. 실행 premise, `otherwise`, 반복 premise, 없는 번호, sequence context가 있는데 `identifyFocus` 규칙이 안 생기는 규칙은 Unsupported. spec에 `k_heatcool` sequence context가 하나도 없으면 `identifyFocus` 규칙이 없으므로 이 hint는 무시된다(출력이 hint를 지운 spec과 같다). | [실행] |
 
 ## 5. 지원 범위: 거부되는 모양

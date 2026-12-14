@@ -631,7 +631,7 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
       equation_conditions
   ]
 
-(* hint(multiple_rule): the heating rule's instances under substitutions that
+(* hint(substitution_partition): the heating rule's instances under substitutions that
    partition the sequence variables x_1 ... x_k of its heating pattern, in
    order, by the first nonempty one:
      theta_i     = {x_1 |-> nil, ..., x_(i-1) |-> nil, x_i |-> x_i+}
@@ -685,11 +685,11 @@ let rec without_nil = function
   | (Var _ | Const _) as term -> term
 
 let heat_rules index (context : Hintd.context) label parts left right conditions =
-  if not context.multiple then [rule ~label:(label "heat") left right conditions]
+  if not context.partitioned then [rule ~label:(label "heat") left right conditions]
   else
     match partition_variables index parts with
     | [] -> unsupported context.rule.at
-        "multiple_rule: the heating pattern has no sequence variable"
+        "substitution_partition: the heating pattern has no sequence variable"
     | variables ->
         partition variables
         |> List.mapi (fun position bindings ->

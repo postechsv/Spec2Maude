@@ -193,7 +193,7 @@ pattern; the other premises stay conditions. A relation has at most one, and
 its relation must have no parameters (`heatcool.ml:open_declarations`).
 With `k_heatcool_proper` the group is `VALS PINSTR XS`, split by sort at its
 first element that is not a value (`heatcool.ml:group_parts`); a group that is
-only the premise's input sequence is no sequence context. With `multiple_rule`
+only the premise's input sequence is no sequence context. With `substitution_partition`
 the heating rule is one instance per partition of its sequence variables by the
 first nonempty one (`heatcool.ml:heat_rules`). Its relation gets `identifyFocus`:
 
@@ -516,7 +516,7 @@ the rule, clause, or iteration, naming the definition and the reason. An omitted
 | `ElsePr` in a rule of a computed or checked relation, in the premises of a type, or in an `IterPr` body | rejected | `reld.ml:translate_rule`, `prem.ml:translate_eq_conditions`, `iter_helpers.ml:premise_conditions` |
 | `ElsePr` or `IterPr` in a `k_heatcool` rule, a rule whose shape does not fit section 2, and a rewrite condition in an `identifyFocus<Rel-rule>` equation | rejected | `hintd.ml:scan_heatcool`, `hintd.ml:scan_contexts`, `heatcool.ml` |
 | A `k_heatcool "v_1 ... v_k"` group that is not one run of variables of one conclusion input sequence, names a part more than once, or does not contain exactly one input sequence of the rule's one execution premise; a relation with more than one sequence context, or a sequence context of a relation with parameters | rejected | `hintd.ml:heatcool_group`, `hintd.ml:extract_context`, `heatcool.ml:sequence_context`, `heatcool.ml:open_declarations` |
-| `k_heatcool_proper` without a group, on a group that is not a typed list, without `k_proper "v"` on its element; a sequence with no element that is not a value; a rule whose premise relation has a `k_heatcool_proper` context without `k_heatcool_proper` on the premise sequence; `multiple_rule` without a `k_heatcool` group | rejected | `hintd.ml:scan_heatcool`, `heatcool.ml:proper_types`, `heatcool.ml:split_at_nonvalue`, `heatcool.ml:start_condition`, `hintd.ml:check_multiple` |
+| `k_heatcool_proper` without a group, on a group that is not a typed list, without `k_proper "v"` on its element; a sequence with no element that is not a value; a rule whose premise relation has a `k_heatcool_proper` context without `k_heatcool_proper` on the premise sequence; `substitution_partition` without a `k_heatcool` group | rejected | `hintd.ml:scan_heatcool`, `heatcool.ml:proper_types`, `heatcool.ml:split_at_nonvalue`, `heatcool.ml:start_condition`, `hintd.ml:check_substitution_partition` |
 | An `ElsePr` execution rule whose earlier rule needs an `r̂-r-enabled` predicate but has a rewrite condition | rejected | `reld.ml:helper_conditions` |
 | A call of a `maude_rule` function from a function without `maude_rule`, or in an argument or result of a `maude_rule` clause | rejected | `decd.ml:equation_clause`, `decd.ml:translate_rule_clause` |
 | `ElsePr` or a `maude_rule` call in the premises before a membership choice | rejected | `decd.ml:translate_choice_clause` |

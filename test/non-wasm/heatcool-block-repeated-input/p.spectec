@@ -19,4 +19,4 @@ rule Step/ctxt:
   z; n; val* instr* instr_1* ~> z'; n'; val* instr'* instr_1*
   -- Step: z; n; instr* ~> z'; n'; instr'*
   -- if val* =/= eps \/ instr_1* =/= eps
-  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(substitution_partition)
