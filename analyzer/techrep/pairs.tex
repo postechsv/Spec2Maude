@@ -146,17 +146,16 @@ functions with ambiguous bindings, as for relations.
 \paragraph{Implementation.}
 \cd|analyzer/disjoint.ml| (\cd|exclusive|, \cd|contradicts|, \cd|unfolded|)
 follows the judgement and gives the hint only when some pair of clauses
-overlaps, but it renames apart by appending \cd|'| to the variables of the second
-clause (and \cd|'1|, \cd|'2| in \cd|unfolded|), which can capture a variable of
-the first clause or of the caller. On \cd|def $f(n) = 10 -- if n' = 0| and
-\cd|def $f(n) = 20 -- if n = 1|, the second clause's \cd|n| becomes the first
-clause's \cd|n'|, (C2) applies, and the analysis adds the hint; the equations
-\cd|f(N) = 10 if N' := 0| and \cd|f(N) = 20 if N == 1| both apply to
-\cd|f(1)|. The same happens with \cd|$f(x', y)| and \cd|$f(z, x)| (C1), and with a
-(C3) unfolding. It does not check that the conditions avoid rewriting calls. The
-three hints it gives in Wasm~3.0 (\cd|$signed_|, \cd|$inv_signed_|,
-\cd|$vcvtop__|) involve no primed variables and are proven again with fresh
-names.
+overlaps. It renames both clauses (and the unfolded clauses of (C3)) with a
+suffix after \cd|@|, a character that no SpecTec or IL identifier contains
+(the IL's own fresh names use \cd|#|), keeping each variable's type; its
+unification has an occurs check, which makes a cyclic binding unknown; and a
+condition that calls a function translated by rules (inferred or written
+\cd|maude_rule|, or a membership choice) contradicts nothing. The inputs that
+showed these gaps in an earlier version (\cd|codex2c/dis-capture|,
+\cd|dis-capture-c3|, \cd|review2c/dis-collide3|, \cd|dis-rule|,
+\cd|codex3/dis-explicit-rule|, \cd|dis-cycle|) get no hint, and the hints in
+Wasm~1.0--3.0 are unchanged.
 
 \subsection{Subsumption}
 
@@ -273,41 +272,34 @@ rejects the relation. An extra hint (one where the judgement fails) loses
 outputs, as the measurements below show.
 
 \paragraph{Implementation.}
-\cd|analyzer/relations.ml| (\cd|subsumptions|) checks the form of the rule and
-(S2) with \cd|analyzer/transitive.ml| (\cd|prove|). It reports the hint as proven
-independently of (S1), which \cd|maude_compute| for \cd|R| decides (and may only
-assume). It is weaker than the judgement in the following places, each shown on
-an input where it reports the hint as proven (experiment directory
-\cd|20261211-catalog|; source and Maude outputs are the results of a search from
-\cd|Step(0)|):
-\begin{itemize}
-\item (S0) inputs: \cd|R/sub: A n : o| with another rule \cd|R/b: B n : n|; the
-  premise \cd|R: B n : n| becomes \cd|R-sub(B(N), N)|, for which there is no
-  equation (\cd|review2c/sub-head|: source $\{5,6\}$, Maude $\{6\}$);
-\item (S0) argument and side premises: \cd!S: m |- m' <= m! uses the output as
-  the argument (\cd|codex2c/sub-arg|: source $\{10,12\}$, Maude $\{10\}$); a
-  premise of $Q$ that depends on $o'$ (reported by the reviewer, not rerun);
-\item (T1): the premises' first arguments are not compared with the
-  conclusion's (\cd|codex2c/trans-t1|: the translator rejects the transitivity
-  rule, so nothing unsafe is generated);
-\item (T2): erased matching of $r_3$ applies \cd|S/narrow: narrow_1 <: narrow_2|
-  to values of the larger type (\cd|codex2c/trans-narrow|: source $\{10,12\}$,
-  Maude $\{10\}$);
-\item (S3): \cd|subsume-side|, where \cd|S| is reflexive and transitive but the
-  side premise \cd!Big: |- m : OK! fails at the computed output \cd|0|
-  (source $\{10,11\}$, Maude $\{11\}$); \cd|subsume-trans-norefl| also loses the
-  computed output \cd|10|, together with the losses due to (S4);
-\item (S4): \cd|subsume-trans|, where \cd|Step/out: n ~> m -- R: n : m| uses
-  \cd|R| with an unbound output (source \cd|m| in $\{0,1,2\}$, Maude only
-  \cd|0|).
-\end{itemize}
+\cd|analyzer/relations.ml| (\cd|subsumptions|) reports the hint as proven only
+when (S0)--(S4) hold: \cd|subsume_shape| checks (S0) on the chosen inner and
+check premises, \cd|analyzer/transitive.ml| proves (S2) (\cd|prove|) and the
+reflexivity of (S3) (\cd|reflexive|), \cd|reflexive_outputs| checks the other
+premises of (S3) from the facts of each other rule, the uses collected for
+\cd|maude_compute| give (S4), and (S1) is \cd|maude_compute|'s functionality
+judgement. A check relation that carries \cd|maude_assume| does not count.
+Matching a goal with a rule's conclusion, in (T1), (T2) and (S3), uses the
+conclusion as written, with its variables' types (\cd|admits|): an injection, a
+variable of a smaller type, or an iteration of a given length fails; (T1)
+requires the two premises to share the conclusion's first arguments and the
+three variables to be distinct. Otherwise the hint is assumed (and left out with
+\cd|--strict|). The inputs that showed the gaps of an earlier version (experiment
+directory \cd|20261211-catalog|: \cd|review2c/sub-head|, \cd|sub-prefix|,
+\cd|codex2c/sub-arg|, \cd|sub-pick|, \cd|trans-t1|, \cd|trans-narrow|,
+\cd|sub-s1|, \cd|subsume-side|, \cd|subsume-trans|, \cd|subsume-trans-norefl|, and
+\cd|codex3/*|) now get it as assumed, while \cd|subsume-trans-ok| (all of (S0)--(S4)
+hold) gets it as proven. (S1) is only as strong as the functionality judgement,
+whose implementation does not yet check (F2) (Section~\ref{sec:an-mode}): a base
+rule that binds its output through an ambiguous pattern is accepted.
+
 In Wasm~3.0 the only subsumption rule is \cd|Ref_ok/sub|
 (\cd|4.1-execution.values.spectec:65|). Its conclusion's inputs are variables and
 $p$ is \cd|{}|; \cd|Reftype_sub| is reflexive at every reference type through
 \cd|Heaptype_sub/refl|; the side premise \cd|Reftype_ok| carries
 \cd|maude_assume|; and the only use of \cd|Ref_ok| with an unbound output is the
-inner premise (line~67). So the hint is exact there by the argument above,
-rather than by the analysis, under two conditions outside this section: the
+inner premise (line~67); the analysis proves the hint. It is exact there under
+two conditions outside this section: the
 assumption that \cd|Reftype_ok({}, rt)| holds at every use (otherwise
 \cd|R-sub| accepts more types, e.g.\ a null reference at a type index that is not
 well formed), and the translation of \cd|Heaptype_sub| by \cd|maude_trans|,

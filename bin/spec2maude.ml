@@ -127,10 +127,9 @@ let analyze arguments =
     ]
   in
   let usage = "usage: spec2maude analyze [--strict] -o DIR [BUILTIN.maude ...] [SPECTEC ...]" in
-  (* The builtin files tell which builtins are partial (declared with ~>),
-     where those have results (their memberships), and which definitions
-     without clauses they implement (their equations); a builtin that no
-     file declares is taken as partial. *)
+  (* The builtin files tell which builtins are partial (declared with ~>)
+     and which definitions without clauses they implement (their
+     equations); a builtin that no file declares is taken as partial. *)
   let argument file =
     if Filename.check_suffix file ".maude" then builtins := file :: !builtins
     else files := file :: !files
@@ -146,12 +145,9 @@ let analyze arguments =
     in
     let open Spec2maude_analyze in
     let builtins_files = List.rev !builtins in
-    let memberships =
-      List.concat_map (fun file -> Membership.parse (In_channel.with_open_bin file In_channel.input_all)) builtins_files
-    in
     let builtins = List.concat_map operators builtins_files in
     let implemented = List.concat_map implemented builtins_files in
-    let results, notes = Annotate.analyze ~strict:!strict ~builtins ~memberships ~implemented (Source.load files) in
+    let results, notes = Annotate.analyze ~strict:!strict ~builtins ~implemented (Source.load files) in
     let added = Annotate.annotate files !output results in
     Annotate.report added notes;
     Printf.eprintf "[spec2maude] analyze: %d hints added to %d SpecTec files in %s\n"

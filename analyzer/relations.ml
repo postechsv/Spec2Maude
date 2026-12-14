@@ -19,10 +19,14 @@
    maude_subsume: a rule of a computed relation R that uses R on its own
    inputs, R: in : o', and only checks its output o against o' (Ref_ok/sub:
    -- Ref_ok: s |- ref : rt'  -- Reftype_sub: {} |- rt' <: rt). Its output is
-   not computed, so it is R's check form. Assumed: a derivation that nests
-   the rule gives no output beyond one use of it, i.e. the relation that
-   checks o against o' is transitive. Proven when that transitivity follows
-   from the rules (Transitive); otherwise Assumed. *)
+   not computed, so it is R's check form. Proven (techrep, Lemma subsume)
+   when (S0) the rule's inputs are distinct variables, its check's first
+   arguments depend only on them and no other premise mentions o'; (S1) R
+   without the rule is functional; (S2) the check is transitive by its rules
+   (Transitive.prove); (S3) the check is reflexive at the output of every
+   other rule, whose premises also give the rule's other premises that are
+   not assumed (Transitive.reflexive); and (S4) no other use of R leaves its
+   output unbound. Otherwise Assumed. *)
 
 open Util.Source
 open Il.Ast
@@ -111,6 +115,80 @@ let membership_choice inputs prems =
       choice)
     prems
 
+(* (S0) The subsumption rule applies to every input and its check is the
+   same at every step: the conclusion's inputs are distinct variables (so
+   the check equation's head matches every input), the check's first
+   arguments mention only them, and no premise other than the inner use and
+   the check mentions the inner output o'. *)
+let subsume_shape ~inner ~check inputs prefix o' prems =
+  let variable (e : exp) =
+    match e.it with
+    | VarE x -> Some x.it
+    | IterE ({it = VarE x; _}, ((List | Opt), [(x', {it = VarE xs; _})])) when x.it = x'.it -> Some xs.it
+    | _ -> None  (* an injection or a constructor matches only some inputs *)
+  in
+  let names = List.map variable inputs in
+  List.for_all Option.is_some names
+  && (let names = List.filter_map Fun.id names in
+      List.length (List.sort_uniq compare names) = List.length names)
+  && Names.subset (free_vars prefix) (free_vars inputs)
+  && List.for_all
+       (fun (k, prem) -> k = inner || k = check || not (Names.mem o' Il.Free.(free_prem prem).varid))
+       (List.mapi (fun k prem -> k, prem) prems)
+
+(* (S3) At the output o_r of every other rule r of R, check(p, o_r, o_r)
+   holds, and so does every premise of the subsumption rule on its output
+   that is not assumed, from the facts r's premises give. The subsumption
+   rule is renamed apart, and its inputs and output replaced by r's. *)
+let reflexive_outputs source ~assumed ~inner ~check mixop count sub rules =
+  let RuleD (sub_id, _, _, sub_exp, sub_prems) = sub.it in
+  let _, sub_exp, sub_prems = Disjoint.rename "sub" ([], sub_exp, sub_prems) in
+  let sub_parts = components mixop sub_exp in
+  let sub_inputs = take count sub_parts in
+  let check_name, checked =
+    match Transitive.judgement (List.nth sub_prems check) with
+    | Some (r, xs) -> r, (match Transitive.split xs with Some (prefix, _, o) -> Some (prefix, o) | None -> None)
+    | None -> "", None
+  in
+  (* every premise but the inner use and the check, unless assumed *)
+  let side =
+    List.filteri
+      (fun k prem ->
+        k <> inner && k <> check
+        && match prem.it with RulePr (id, _, _, _) -> not (List.mem id.it assumed) | _ -> true)
+      sub_prems
+  in
+  let check = check_name in
+  match checked, drop count sub_parts with
+  | Some (prefix, ({it = VarE o; _})), [{it = VarE o'; _}] when o.it = o'.it ->
+      List.for_all
+        (fun rule ->
+          let RuleD (rule_id, _, _, exp, prems) = rule.it in
+          rule_id.it = sub_id.it
+          ||
+          let parts = components mixop exp in
+          match drop count parts with
+          | [output] ->
+              let subst =
+                List.fold_left2
+                  (fun subst (input : exp) (actual : exp) ->
+                    match input.it with
+                    | VarE x -> Il.Subst.add_varid subst x actual
+                    | _ -> subst)
+                  (Il.Subst.add_varid Il.Subst.empty o output) sub_inputs (take count parts)
+              in
+              let facts = Transitive.invert source 3 [] (List.filter_map Transitive.judgement prems) in
+              Transitive.reflexive source 3 check (List.map (Il.Subst.subst_exp subst) prefix) output facts
+              && List.for_all
+                   (fun prem ->
+                     match Transitive.judgement (Il.Subst.subst_prem subst prem) with
+                     | Some j -> List.exists (Transitive.same [] j) facts
+                     | None -> false)
+                   side
+          | _ -> false)
+        rules
+  | _ -> false
+
 (* The subsumption rules of computed relation R (see above): a premise
    R: in : o' on the conclusion's inputs, and an output that no premise
    binds. Premises of computed relations and if/let premises bind their
@@ -161,40 +239,47 @@ let subsumptions source ~computed relation mixop count rules =
         let proven =
           match outputs, Names.elements unbound with
           | [output], [o] when (match output.it with VarE x -> x.it = o | _ -> false) ->
+              let indexed = List.mapi (fun k prem -> k, prem) prems in
               let inner =
                 List.find_map
-                  (fun prem ->
+                  (fun (k, prem) ->
                     match prem.it with
-                    | RulePr (id, _, mixop', exp') when id.it = relation.it ->
+                    | RulePr (id, _, mixop', exp') when id.it = relation.it
+                        && Il.Eq.eq_list Il.Eq.eq_exp (take count (components mixop' exp')) inputs ->
                         begin match drop count (components mixop' exp') with
-                        | [{it = VarE o'; _}] -> Some o'.it
+                        | [{it = VarE o'; _}] -> Some (k, o'.it)
                         | _ -> None
                         end
                     | _ -> None)
-                  prems
+                  indexed
               in
-              let judgements = List.filter_map Transitive.judgement prems in
-
               begin match inner with
               | None -> false
-              | Some o' ->
+              | Some (i, o') ->
                   List.exists
-                    (fun (check, xs) ->
-                      match Transitive.split xs with
-                      | Some (prefix, {it = VarE x'; _}, {it = VarE x; _})
-                        when x'.it = o' && x.it = o && check <> relation.it ->
-                          (* Nested, the inner use's output o is the middle of a
-                             chain of checks, and the inner use's premises on o
-                             (3.0: Reftype_ok) hold of it. *)
-                          let facts =
-                            List.filter
-                              (fun (r, xs) -> r <> check && r <> relation.it
-                                              && Names.mem o (free_vars xs))
-                              judgements
-                          in
-                          Transitive.prove source check prefix output facts
+                    (fun (j, prem) ->
+                      match Transitive.judgement prem with
+                      | Some (check, xs) when check <> relation.it && not (List.mem check assumed) ->
+                          begin match Transitive.split xs with
+                          | Some (prefix, {it = VarE x'; _}, {it = VarE x; _}) when x'.it = o' && x.it = o ->
+                              (* Nested, the inner use's output o is the middle of a
+                                 chain of checks, and the rule's other premises on o
+                                 (3.0: Reftype_ok) hold of it. *)
+                              let facts =
+                                List.filter_map
+                                  (fun (k, prem) ->
+                                    match Transitive.judgement prem with
+                                    | Some (r, xs) when k <> i && k <> j && Names.mem o (free_vars xs) -> Some (r, xs)
+                                    | _ -> None)
+                                  indexed
+                              in
+                              subsume_shape ~inner:i ~check:j inputs prefix o' prems
+                              && Transitive.prove source check prefix output facts
+                              && reflexive_outputs source ~assumed ~inner:i ~check:j mixop count rule rules
+                          | _ -> false
+                          end
                       | _ -> false)
-                    judgements
+                    indexed
               end
           | _ -> false
         in
@@ -202,7 +287,96 @@ let subsumptions source ~computed relation mixop count rules =
       else None)
     rules
 
-let functional source ?(subsumed = []) relation mixop count rules =
+(* (F2) Unambiguous patterns: a sequence has at most one part of open
+   length (an iteration or sequence variable not yet bound, e^n with n
+   unbound), so matching binds its variables in one way. *)
+let rec unambiguous source bound (exp : exp) =
+  let known (e : exp) = Names.subset Il.Free.(free_exp e).varid bound in
+  let open_part (p : exp) =
+    match p.it with
+    | IterE (_, (ListN (n, _), _)) -> not (known n)
+    | IterE (_, ((List | List1 | Opt), _)) -> not (known p)
+    | VarE _ -> not (known p) && (match (reduce source p.note).it with IterT _ -> true | _ -> false)
+    | _ -> false
+  in
+  let rec parts (e : exp) =
+    match e.it with
+    | CatE (a, b) -> parts a @ parts b
+    | SubE (inner, _, _) -> parts inner
+    | _ -> [e]
+  in
+  match exp.it with
+  | CatE _ ->
+      let ps = parts exp in
+      List.length (List.filter open_part ps) <= 1 && List.for_all (unambiguous source bound) ps
+  | ListE es | TupE es -> List.for_all (unambiguous source bound) es
+  | CaseE (_, e, _) | SubE (e, _, _) | OptE (Some e) | IterE (e, _) -> unambiguous source bound e
+  | StrE (fields, _) -> List.for_all (fun (_, e) -> unambiguous source bound e) fields
+  | VarE _ | NumE _ | BoolE _ | TextE _ | OptE None -> true
+  (* not a pattern (an index, a membership, a call): it binds nothing *)
+  | _ -> known exp
+
+(* (F2) Every premise of a rule binds its new variables in one way: a
+   binding p = e with e bound and no rewriting call and p unambiguous; a
+   computed premise on a functional relation with bound inputs and an
+   unambiguous output; f(x) = e by an inverse hint (assumed); an iterated
+   premise whose body does. A condition or a checked premise binds
+   nothing. *)
+let deterministic source ~functional ~rewriting mixop count rule =
+  let RuleD (rule_id, _, _, exp, prems) = rule.it in
+  let inputs = take count (components mixop exp) in
+  let known bound (e : exp) = Names.subset Il.Free.(free_exp e).varid bound in
+  let calls_rewriting (e : exp) =
+    let found = ref false in
+    let module V =
+      Il.Iter.Make (struct
+        include Il.Iter.Skip
+        let visit_exp (e : exp) = match e.it with CallE (f, _) when rewriting f.it -> found := true | _ -> ()
+      end)
+    in
+    V.exp e; !found
+  in
+  let rec binds bound (prem : prem) =
+    let fresh = Names.diff Il.Free.(free_prem prem).varid bound in
+    Names.is_empty fresh
+    ||
+    match prem.it with
+    | IfPr {it = CmpE (`EqOp, _, {it = CallE (f, [{it = ExpA a; _}]); _}, r); _}
+      when known bound r && has "inverse" (definition_hints source f.it) -> unambiguous source bound a
+    | IfPr {it = CmpE (`EqOp, _, l, r); _} when known bound r && not (calls_rewriting r) -> unambiguous source bound l
+    | IfPr {it = CmpE (`EqOp, _, l, r); _} when known bound l && not (calls_rewriting l) -> unambiguous source bound r
+    | LetPr (_, l, r) when known bound r && not (calls_rewriting r) -> unambiguous source bound l
+    | RulePr (id, _, mixop', exp') when List.mem id.it functional ->
+        begin match compute_input_count mixop' with
+        | Some n ->
+            let parts = components mixop' exp' in
+            List.for_all (known bound) (take n parts)
+            && List.for_all (unambiguous source bound) (drop n parts)
+        | None -> false
+        end
+    | IterPr (inner, (iter, generators)) ->
+        let length = match iter with ListN (n, _) -> [n] | _ -> [] in
+        List.for_all (fun (_, (g : exp)) -> known bound g) generators
+        && List.for_all (known bound) length
+        && binds (Names.union bound (Names.of_list (List.map (fun ((x : id), _) -> x.it) generators))) inner
+    | IfPr _ | LetPr _ | RulePr _ | ElsePr -> false
+  in
+  let bound = free_vars inputs in
+  if not (List.for_all (unambiguous source Names.empty) inputs) then
+    Error ("rule " ^ rule_id.it ^ " matches its inputs in several ways")
+  else
+    match
+      List.fold_left
+        (fun (bound, bad) (prem : prem) ->
+          (Names.union bound Il.Free.(free_prem prem).varid,
+           match bad with Some _ -> bad | None -> if binds bound prem then None else Some prem))
+        (bound, None) prems
+    with
+    | _, None -> Ok ()
+    | _, Some prem ->
+        Error ("rule " ^ rule_id.it ^ " may bind its variables in several ways at " ^ region_string prem.at)
+
+let functional source ?(subsumed = []) ?(functional = []) ~rewriting relation mixop count rules =
   let rules =
     List.filter
       (fun rule ->
@@ -230,10 +404,19 @@ let functional source ?(subsumed = []) relation mixop count rules =
       (fun rule -> let RuleD (_, _, _, _, prems) = rule.it in membership_choice (inputs rule) prems)
       rules
   in
-  match overlapping rules, choices with
-  | None, [] -> Ok "its rules have clashing inputs"
-  | Some (r1, r2), _ -> Error ("rules " ^ r1 ^ " and " ^ r2 ^ " may both apply to one input")
-  | None, rule :: _ -> Error ("rule " ^ name rule ^ " chooses a value by membership")
+  let undetermined =
+    List.find_map
+      (fun rule ->
+        match deterministic source ~functional ~rewriting mixop count rule with
+        | Ok () -> None
+        | Error why -> Some why)
+      rules
+  in
+  match overlapping rules, choices, undetermined with
+  | None, [], Some why -> Error why
+  | None, [], None -> Ok "its rules have clashing inputs and bind their variables in one way"
+  | Some (r1, r2), _, _ -> Error ("rules " ^ r1 ^ " and " ^ r2 ^ " may both apply to one input")
+  | None, rule :: _, _ -> Error ("rule " ^ name rule ^ " chooses a value by membership")
 
 let analyze ~strict source =
   let execution = execution_relations source in
@@ -276,6 +459,56 @@ let analyze ~strict source =
       (fun (relation, _, _, _) -> if computes uses relation.it then Some relation.it else None)
       all
   in
+  (* Functions whose value is found by rewriting: a binding on their call
+     may have several values. *)
+  let inferred =
+    List.filter_map
+      (fun (r : result) -> match r.target with Definition name -> Some name | _ -> None)
+      (Rewrites.rule_definitions source)
+  in
+  let rewriting name =
+    List.mem name inferred
+    || has "maude_rule" (definition_hints source name)
+    || List.exists (fun (id, _, clauses) -> id.it = name && List.exists Rewrites.choice clauses)
+         (definitions source)
+  in
+  (* The functional computed relations, together: the greatest set whose
+     members are functional when the members they use are (induction on
+     the height of derivations). *)
+  let info =
+    List.filter_map
+      (fun (relation, mixop, _, rules) ->
+        match compute_input_count mixop with
+        | Some count when List.mem relation.it computed ->
+            (* only a subsumption rule shown exact (S0, S2, S3, S4) is left
+               out; otherwise it counts as a rule of R *)
+            let mine = List.filter (fun use -> use.relation = relation.it && use.unbound <> []) uses in
+            let subsumed =
+              List.filter_map
+                (fun (r, _, _, proven) ->
+                  let site = relation.it ^ "/" ^ r ^ " (" in
+                  if proven && List.length mine <= 1
+                     && List.for_all (fun use -> String.starts_with ~prefix:site use.site) mine
+                  then Some r else None)
+                (subsumptions source ~computed relation mixop count rules)
+            in
+            Some (relation, mixop, count, rules, subsumed)
+        | _ -> None)
+      all
+  in
+  let rec greatest set =
+    let set' =
+      List.filter_map
+        (fun (relation, mixop, count, rules, subsumed) ->
+          if List.mem relation.it set
+             && Result.is_ok (functional source ~subsumed ~functional:set ~rewriting relation mixop count rules)
+          then Some relation.it
+          else None)
+        info
+    in
+    if List.length set' = List.length set then set else greatest set'
+  in
+  let functional_set = greatest (List.map (fun (r, _, _, _, _) -> r.it) info) in
   let notes = ref [] in
   let subsume_results = ref [] in
   let results =
@@ -298,8 +531,27 @@ let analyze ~strict source =
                 notes := ("relation " ^ name ^ ": " ^ why ^ ", but it has no one : or ~~ marker") :: !notes;
                 None
             | Some count ->
+                let candidates = subsumptions source ~computed relation mixop count rules in
+                let functional_result =
+                  functional source ~subsumed:(List.map (fun (rule, _, _, _) -> rule) candidates)
+                    ~functional:functional_set ~rewriting relation mixop count rules
+                in
+                (* (S4) the only use of R with an unbound output is the inner
+                   premise of the subsumption rule; (S1) R is functional. *)
+                let only_inner rule =
+                  let site = name ^ "/" ^ rule ^ " (" in
+                  let unbound = List.filter (fun use -> use.unbound <> []) mine in
+                  List.for_all (fun use -> String.starts_with ~prefix:site use.site) unbound
+                  && List.length unbound <= 1
+                in
+                let candidates =
+                  List.map
+                    (fun (rule, unbound, checks, proven) ->
+                      rule, unbound, checks, proven && only_inner rule && Result.is_ok functional_result)
+                    candidates
+                in
                 let subsumed =
-                  match subsumptions source ~computed relation mixop count rules with
+                  match candidates with
                   | [] -> []
                   | [(rule, unbound, checks, proven)] when proven || not strict ->
                       let checked =
@@ -310,10 +562,13 @@ let analyze ~strict source =
                       subsume_results :=
                         (if proven then
                            {target = Rule (name, rule); hint = "maude_subsume"; status = Proven;
-                            reason = checked ^ String.concat ", " checks ^ " is transitive by its rules"}
+                            reason = checked ^ String.concat ", " checks ^ " is transitive by its rules and \
+                                    reflexive at the other rules' outputs; the rule applies to every \
+                                    input; no other use leaves "^ name ^ "'s output unbound"}
                          else
                            {target = Rule (name, rule); hint = "maude_subsume"; status = Assumed;
-                            reason = checked ^ "assumed (" ^ String.concat ", " checks ^ " transitive)"})
+                            reason = checked ^ "assumed (" ^ String.concat ", " checks ^ " transitive, reflexive at the \
+                                    computed outputs; the rule applies to every input; no other unbound use)"})
                         :: !subsume_results;
                       [rule]
                   | [(rule, _, _, _)] ->
@@ -324,7 +579,7 @@ let analyze ~strict source =
                                 ^ String.concat ", " (List.map (fun (rule, _, _, _) -> rule) several)) :: !notes;
                       []
                 in
-                match functional source ~subsumed relation mixop count rules with
+                match functional source ~subsumed ~functional:functional_set ~rewriting relation mixop count rules with
                 | Ok proof ->
                     Some {target = Relation name; hint = "maude_compute"; status = Proven;
                           reason = why ^ "; functional: " ^ proof}
@@ -336,8 +591,30 @@ let analyze ~strict source =
                           reason = why ^ "; assumed functional: " ^ doubt}
             end
         | first :: _ ->
-            Some {target = Relation name; hint = "maude_check"; status = Proven;
-                  reason = "premise in " ^ first.site ^ "; every use gives all arguments"})
+            (* A rule whose premise is the rule's own conclusion makes the
+               check equation loop (P: |- v -- P: |- v); other recursion is
+               assumed to terminate (techrep, A2). *)
+            let loops =
+              List.exists
+                (fun rule ->
+                  let RuleD (_, _, _, exp, prems) = rule.it in
+                  let rec repeats prem =
+                    match prem.it with
+                    | RulePr (id, _, _, exp') -> id.it = name && Il.Eq.eq_exp exp exp'
+                    | IterPr (inner, _) -> repeats inner
+                    | _ -> false
+                  in
+                  List.exists repeats prems)
+                rules
+            in
+            if loops && strict then begin
+              notes := ("strict: relation " ^ name ^ " is not checked: a rule repeats its conclusion as a premise") :: !notes;
+              None
+            end
+            else
+              Some {target = Relation name; hint = "maude_check"; status = (if loops then Assumed else Proven);
+                    reason = "premise in " ^ first.site ^ "; every use gives all arguments"
+                             ^ if loops then "; a rule repeats its conclusion as a premise, so the check may not terminate" else ""})
       all
   in
   results @ List.rev !subsume_results, List.rev !notes

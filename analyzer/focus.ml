@@ -82,12 +82,12 @@ let focus_rules source =
 
 (* The sequence in the inputs: the input itself, or a component of the
    configuration that holds it, as instr* in z; instr*. *)
-let rec subject source (exp : exp) =
+let rec subjects source (exp : exp) =
   match (reduce source exp.note).it, exp.it with
-  | IterT _, _ -> Some exp
-  | _, CaseE (_, payload, _) -> subject source payload
-  | _, TupE exps -> List.find_map (subject source) exps
-  | _ -> None
+  | IterT _, _ -> [exp]
+  | _, CaseE (_, payload, _) -> subjects source payload
+  | _, TupE exps -> List.concat_map (subjects source) exps
+  | _ -> []
 
 let rec parts (exp : exp) =
   match exp.it with
@@ -102,20 +102,23 @@ let rec strip (exp : exp) = match exp.it with SubE (inner, _, _) -> strip inner 
    variables of a part x*. The free variables of the inputs other than those
    n are bound by matching. *)
 let open_lengths source inputs =
-  let sequence = List.find_map (subject source) inputs in
-  let parts = Option.fold ~none:[] ~some:parts sequence in
+  (* every sequence of the inputs: the context splits one of them, and
+     treating the others as open only adds premises *)
+  let parts = List.concat_map parts (List.concat_map (subjects source) inputs) in
   let lengths =
-    List.filter_map
+    List.concat_map
       (fun part ->
         match (strip part).it with
-        | IterE (_, (ListN ({it = VarE n; _}, _), _)) -> Some n.it
-        | _ -> None)
+        | IterE (_, (ListN (n, _), _)) -> Names.elements Il.Free.(free_exp n).varid
+        | _ -> [])
       parts
+    |> List.sort_uniq compare
   in
   let without_lengths (exp : exp) =
     let rec go (exp : exp) =
       match exp.it with
-      | IterE (body, (ListN ({it = VarE n; _}, index), generators)) when List.mem n.it lengths ->
+      | IterE (body, (ListN (n, index), generators))
+        when List.exists (fun x -> List.mem x lengths) (Names.elements Il.Free.(free_exp n).varid) ->
           {exp with it = IterE (go body, (ListN ({exp with it = TupE []}, index), generators))}
       | CatE (left, right) -> {exp with it = CatE (go left, go right)}
       | SubE (inner, t1, t2) -> {exp with it = SubE (go inner, t1, t2)}
@@ -128,18 +131,21 @@ let open_lengths source inputs =
   in
   let bound = free_vars (List.map without_lengths inputs) in
   let lengths = List.filter (fun n -> not (Names.mem n bound)) lengths in
+  (* the variables of the parts of open length: x*, and a variable of a
+     sequence type (vals) *)
   let sequences =
     List.concat_map
       (fun part ->
         match (strip part).it with
         | IterE (_, ((List | List1), _)) -> Names.elements Il.Free.(free_exp part).varid
+        | VarE x -> (match (reduce source (strip part).note).it with IterT _ -> [x.it] | _ -> [])
         | _ -> [])
       parts
   in
   bound, lengths, sequences
 
 (* The positions (from 1) of the premises that decide the open lengths. *)
-let deciding source rule mixop =
+let deciding ~partial source rule mixop =
   let RuleD (_, _, _, exp, prems) = rule.it in
   let inputs =
     match execution_input_count mixop with
@@ -155,22 +161,30 @@ let deciding source rule mixop =
     | RulePr (_, _, mixop, _) -> not (is_execution mixop)
     | ElsePr | IterPr _ -> false
   in
+  (* an iterated premise cannot be a focus condition; if it decides, the
+     focus is reported instead *)
+  let is_iter prem = match prem.it with IterPr _ -> true | _ -> false in
   (* Walk the premises in order: which premise binds each variable, and
      which decide an open length. *)
-  let _, binders, decide =
+  (* Dep: the open lengths and sequence variables, and every variable that a
+     premise mentioning Dep binds; a selectable premise mentioning Dep
+     decides (techrep, Deciding premises). *)
+  let _, _, binders, decide =
     List.fold_left
-      (fun (bound, binders, decide) (index, prem) ->
+      (fun (bound, dep, binders, decide) (index, prem) ->
         let free = Il.Free.(free_prem prem).varid in
         let fresh = Names.diff free bound in
-        let decides =
-          selectable prem
-          && (List.exists (fun n -> Names.mem n fresh) lengths
-              || (Names.is_empty fresh && List.exists (fun x -> Names.mem x free) sequences))
-        in
+        let mentions = not (Names.is_empty (Names.inter free dep)) in
+        (* a premise that cannot fail (a binding of fresh variables to a
+           defined expression) never narrows the split *)
+        let may_fail = not (Kind.safe source partial [] bound prem) in
+        let binds_length = List.exists (fun n -> Names.mem n fresh) lengths in
         ( Names.union bound free
+        , (if mentions then Names.union dep fresh else dep)
         , List.map (fun x -> x, index) (Names.elements fresh) @ binders
-        , if decides then index :: decide else decide ))
-      (bound, [], []) numbered
+        , if (selectable prem || is_iter prem) && (binds_length || (mentions && may_fail))
+          then index :: decide else decide ))
+      (bound, Names.of_list (lengths @ sequences), [], []) numbered
   in
   let rec close selected = function
     | [] -> selected
@@ -230,7 +244,7 @@ let unfold source name args =
         List.filter_map
           (fun clause ->
             let DefD (_, params, body, prems) = clause.it in
-            let params, body, prems = D.rename "'u" (params, body, prems) in
+            let params, body, prems = D.rename "u" (params, body, prems) in
             match D.unify_args [] params args with
             | s -> Some (Some (s, body, prems))
             | exception D.Clash -> None
@@ -393,7 +407,7 @@ let renamed suffix focus =
 (* Fine when the inputs clash, or the kept premises make the rules equal or
    exclusive; None when the overlap is unknown. *)
 let fine source f1 f2 k1 k2 =
-  let i1, n1 = renamed "'1" f1 and i2, n2 = renamed "'2" f2 in
+  let i1, n1 = renamed "1" f1 and i2, n2 = renamed "2" f2 in
   match List.fold_left2 (overlap source) [] i1 i2 with
   | exception D.Clash -> Some true
   | exception (D.Unknown | Invalid_argument _) -> None
@@ -414,16 +428,16 @@ let repair source f1 f2 =
       | _ -> None)
     candidates
 
-let analyze source =
+let analyze ~partial source =
   let notes = ref [] in
   let note text = notes := text :: !notes in
   let foci =
     focus_rules source
     |> List.filter_map (fun (relation, mixop, rule) ->
          let name = rule_name rule in
-         let positions, unselectable, why, extended = deciding source rule mixop in
+         let positions, unselectable, why, extended = deciding ~partial source rule mixop in
          if unselectable then begin
-           note (relation.it ^ "/" ^ name ^ ": a premise deciding the focus is not an if, let, or relation premise");
+           note (relation.it ^ "/" ^ name ^ ": a premise deciding the focus is not an if, let, or relation premise (an iterated one), so it gets no identifyFocus");
            None
          end
          else Some ({relation = relation.it; name; rule; mixop; positions; extended}, why))

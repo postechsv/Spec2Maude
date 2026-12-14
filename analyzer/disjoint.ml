@@ -19,7 +19,9 @@
      where no vcvtop has both a half and a ZERO).
 
    A pair that cannot be proven exclusive keeps its complement: no hint.
-   Definitions with an otherwise clause are not given it. *)
+   Definitions with an otherwise clause are not given it, and a condition
+   that calls a function translated by rules contradicts nothing. Both
+   clauses are renamed apart. *)
 
 open Util.Source
 open Il.Ast
@@ -44,10 +46,20 @@ let rec strip (exp : exp) =
     when (match (strip body).it with VarE x -> x.it = x'.it | _ -> false) -> strip source
   | _ -> exp
 
+(* Whether variable x occurs in e under s (bounded, as apply below). *)
+let rec occurs s fuel x (e : exp) =
+  fuel > 0
+  && Names.exists
+       (fun y -> y = x || (match List.assoc_opt y s with Some e' -> occurs s (fuel - 1) x e' | None -> false))
+       Il.Free.(free_exp e).varid
+
 let rec unify s (a : exp) (b : exp) =
   let a = strip (resolve s a) and b = strip (resolve s b) in
   match a.it, b.it with
   | VarE x, VarE y when x.it = y.it -> s
+  (* a cyclic binding has no finite instance; Unknown keeps it unproven *)
+  | VarE x, _ when occurs s 16 x.it b -> raise Unknown
+  | _, VarE y when occurs s 16 y.it a -> raise Unknown
   | VarE x, _ -> (x.it, b) :: s
   | _, VarE y -> (y.it, a) :: s
   | CaseE (m1, a1, _), CaseE (m2, a2, _) ->
@@ -88,14 +100,30 @@ let apply s exp =
   in
   go 16 exp
 
-(* Rename the variables of a clause apart, with a suffix. *)
+(* Rename the variables of a clause apart, with a suffix after @, which no
+   SpecTec or IL identifier contains (IL fresh names use #): a renamed
+   variable never equals a variable of the source or of a clause renamed
+   with another suffix. *)
 let rename suffix (args, exp, prems) =
   let free = Il.Free.(free_args args ++ free_exp exp ++ free_prems prems).varid in
+  (* the type of each variable, so that a renamed variable keeps it *)
+  let types = ref [] in
+  let module V =
+    Il.Iter.Make (struct
+      include Il.Iter.Skip
+      let visit_exp (e : exp) =
+        match e.it with
+        | VarE x when not (List.mem_assoc x.it !types) -> types := (x.it, e.note) :: !types
+        | _ -> ()
+    end)
+  in
+  V.args args; V.exp exp; V.prems prems;
+  let typ x = Option.value (List.assoc_opt x !types) ~default:(TupT [] $ no_region) in
   let subst =
     Names.fold
       (fun x subst ->
         Il.Subst.add_varid subst (x $ no_region)
-          (VarE ((x ^ suffix) $ no_region) $$ no_region % (TupT [] $ no_region)))
+          (VarE ((x ^ "@" ^ suffix) $ no_region) $$ no_region % typ x))
       free Il.Subst.empty
   in
   Il.Subst.subst_args subst args, Il.Subst.subst_exp subst exp, Il.Subst.subst_prems subst prems
@@ -141,11 +169,11 @@ let unfolded source (f, args, r1) (g, args', r2) =
       List.for_all
         (fun c1 ->
           let DefD (_, a1, e1, _) = c1.it in
-          let a1, e1, _ = rename "'1" (a1, e1, []) in
+          let a1, e1, _ = rename "f" (a1, e1, []) in
           List.for_all
             (fun c2 ->
               let DefD (_, a2, e2, _) = c2.it in
-              let a2, e2, _ = rename "'2" (a2, e2, []) in
+              let a2, e2, _ = rename "g" (a2, e2, []) in
               match unify_args (unify_args [] a1 args) a2 args with
               | s -> clash s e1 r1 || clash s e2 r2
               | exception Clash -> true
@@ -154,7 +182,30 @@ let unfolded source (f, args, r1) (g, args', r2) =
         cf
   | _ -> false
 
+(* A function translated by rules (maude_rule, or a membership choice): a
+   condition on its call can hold for several of its results, so it
+   contradicts nothing. *)
+let rewriting source name =
+  has "maude_rule" (definition_hints source name)
+  || List.exists (fun (id, _, clauses) -> id.it = name && List.exists Rewrites.choice clauses)
+       (definitions source)
+
+let calls_rewriting source (exp : exp) =
+  let found = ref false in
+  let module V =
+    Il.Iter.Make (struct
+      include Il.Iter.Skip
+      let visit_exp (e : exp) =
+        match e.it with
+        | CallE (f, _) when rewriting source f.it -> found := true
+        | _ -> ()
+    end)
+  in
+  V.exp exp; !found
+
 let contradicts source s a b =
+  not (calls_rewriting source a || calls_rewriting source b)
+  &&
   let a = apply s a and b = apply s b in
   match relation a, relation b with
   | Some (r1, x1, y1), Some (r2, x2, y2) ->
@@ -173,8 +224,8 @@ let contradicts source s a b =
    clash, Some true if they are proven exclusive, Some false otherwise. *)
 let exclusive source c1 c2 =
   let DefD (_, a1, e1, p1) = c1.it and DefD (_, a2, e2, p2) = c2.it in
-  ignore e1;
-  let a2, _, p2 = rename "'" (a2, e2, p2) in
+  let a1, _, p1 = rename "1" (a1, e1, p1) in
+  let a2, _, p2 = rename "2" (a2, e2, p2) in
   match unify_args [] a1 a2 with
   | exception Clash -> None
   | exception Unknown -> Some false

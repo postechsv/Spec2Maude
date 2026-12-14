@@ -101,32 +101,24 @@ well as the source's \cd|2| (\cd|subsort-wrong-list|; without the edge, only
 \end{ex}
 
 \paragraph{Implementation.}
-\cd|analyzer/sorts.ml| gives \cd|maude_sort| to the element types of the sequences
-of execution relations, and \cd|maude_subsort "u"| to a sorted type $t$ for each
-least sorted $u$ with \cd|Il.Eval.sub_typ t u|. (It also means to keep the types
-already marked, but it analyzes the source with the hints it decides removed, so
-that list is empty.) It is weaker than the judgement in three places, and the
-translator in one:
-\begin{itemize}
-\item it gives \cd|maude_sort| to aliases of number types and to records
-  (\cd|review2d/alias-nat|: the source's step is lost);
-\item \cd|sub_typ| admits a larger payload type (\cd|review2d/payload-an3|,
-  above);
-\item \cd|sub_typ| compares premises syntactically without renaming the payload's
-  binders: for \cd|val = C nat_1 nat_2 -- if nat_1 < nat_2| and
-  \cd!any = C nat_2 nat_1 -- if nat_1 < nat_2 | Z! it relates \cd|val| to \cd|any|,
-  and \cd|C(2, 1)|, an \cd|any| value that is not a \cd|val|, reaches the rule on
-  \cd|val*| (\cd|review2d/binder|, $\{1,2\}$ against $\{2\}$). The formal
-  \cd|Sub_typ/variant| shares the premises syntactically in the same way, which
-  we record as a question about the formal definition;
-\item the translator gives a constructor the intersection sort of its owners
-  when the intersection exists for their typed lists, without checking that the
-  owners give the constructor the same payload type and premises: for
-  \cd|val = C nat -- if nat < 5| and \cd!any = C nat | Z! without an edge,
-  \cd|C : Nat -> any&val|, and \cd|C(7) :: val| holds (\cd|sort-premise|;
-  we have not reached such a term from a well-typed initial state, since the
-  frontend admits no coercion from \cd|any| to \cd|val| there).
-\end{itemize}
+\cd|analyzer/sorts.ml| gives \cd|maude_sort| to the variant types among the
+element types of the sequences of execution relations, and
+\cd|maude_subsort "u"| to a sorted type $t$ for each least sorted $u$ that
+includes $t$ case by case (\cd|same_case_inclusion|: same constructor, payload
+type and premises, the payload's binders named by position). An earlier version
+used \cd|Il.Eval.sub_typ|, which admits a larger payload and compares premises
+without renaming binders, and gave sorts to number aliases; on
+\cd|review2d/alias-nat|, \cd|payload-an3| and \cd|binder| it now gives no such
+hint (the last two are then rejected by the translator, since their rules need
+the edge), and on Wasm~1.0--3.0 its sorts and edges are unchanged.
+The translator has two gaps of its own, outside the analysis: it gives a
+constructor the intersection sort of its owners when the intersection exists
+for their typed lists, without checking that the owners give the constructor
+the same payload type and premises (\cd!val = C nat -- if nat < 5! and
+\cd!any = C nat | Z! without an edge: \cd|C : Nat -> any&val|, and
+\cd|C(7) :: val| holds, \cd|sort-premise|; not reached from a well-typed initial
+state in our attempts); and it does not check that a hand-written edge is an
+inclusion.
 For equivalent types the analysis adds edges both ways, and the translator
 rejects the cycle. The translator checks the graph (acyclic, both ends sorted)
 and the owners of constructors, but not that an edge is an inclusion, so an edge
@@ -196,20 +188,21 @@ translated (with a warning), and every call of it is then rejected
 \cd|analyzer/stored.ml| collects the uses of the candidate fields (those of
 records reachable from the execution relations) and keeps a hint only when every
 use is supported (\cd|supported|); it chooses an array only when the source fills
-the field with zeros or reads a slice. Reads (also at the size), writes of
-\cd|0|, appends, slice updates of the same length, record equality and the type
-check agree with the list translation on our inputs. Two uses that the analysis
-supports are translated differently:
-\begin{itemize}
-\item a slice update with a replacement of another length: the analysis supports
-  every slice update (\cd|Path_slice_update|), and
-  \cd|ar[.F[1 : 1] = 4 5]| on \cd|7 0 9| is not reduced with either kind, while
-  the list translation gives \cd|7 4 5 9| (\cd|stored-slice-len|);
-\item a record pattern matched as a list, in a record with another field: the
-  translator binds the other field to a variable of the wrong sort
-  (\cd|translator/prem.ml|, \cd|bind_pattern|), Maude rejects the statement, and
-  the clause is lost (\cd|review2d/st2|: \cd|$f| gives \cd|4|, the source \cd|3|).
-\end{itemize}
+the field with zeros or reads a slice. A slice update counts as of the same length
+when its replacement is \cd|e^n| or a list of $n$ elements for the slice's
+\cd|n|; otherwise the hint is assumed (and left out with \cd|--strict|). In
+Wasm~1.0--3.0 this makes \cd|meminst.BYTES| (and \cd|tableinst.REFS| in 1.0)
+assumed: \cd|$with_mem(z, x, i, j, b*)| receives the length \cd|j| and the bytes
+\cd|b*| as arguments, and its callers pass \cd|n/8| and \cd|$nbytes_(nt, c)|,
+whose length is \cd|n/8| only by the definition of \cd|$nbytes_|. With the
+assumption, \cd|stored-slice-len| (a replacement of another length) is no
+longer proven. Reads (also at the size), writes of \cd|0|, appends, slice updates
+of the same length, record equality and the type check agree with the list
+translation on our inputs. The translator mistranslates one supported use: a
+record pattern matched as a list, in a record with a field of another sort, binds
+that field to a variable of the wrong sort (\cd|translator/prem.ml|,
+\cd|bind_pattern|), Maude rejects the statement, and the clause is lost
+(\cd|review2d/st2|).
 
 \subsection{Heating and cooling}
 

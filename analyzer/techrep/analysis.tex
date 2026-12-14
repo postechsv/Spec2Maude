@@ -241,19 +241,27 @@ is the same.
 \end{proof}
 
 \paragraph{Implementation.}
-The analysis (\cd|analyzer/relations.ml|) checks (F1) and excludes membership.
-It does not check the rest of (F2): unambiguous patterns (in bindings and in the
-outputs of computed premises), functionality of the computed relations used in
-premises, and free indices in checked premises. Each gap has a counterexample
-judged functional whose translation loses outputs: with
-\cd!R/a: v* : i -- C: |- v*[i]! the equation enumerates the index and
-\cd|Step(A B)| gets only \cd|0| (the source gives \cd|0| and \cd|1|); with
-\cd|R/a: v* : v_1* -- Id: v* : v_1* v_2*| it gets only \cd|nil|. The rule
-\cd|R/prefix: n* : m* -- if n* = m* k*| is then judged functional, and its
-equation \cd|ceq R(N*) = M* if M* K* := N*| gives only the successor
-\cd|nil| of \cd|Step(1 2)| under \cd|Step/go: n* ~> m* -- R: n* : m*|, while
-the source gives \cd|eps|, \cd|1|, and \cd|1 2|. The judgement above closes this
-gap; the implementation must follow it.
+The analysis (\cd|analyzer/relations.ml|, \cd|functional| and
+\cd|deterministic|) checks (F1) and (F2), and decides the functionality of the
+computed relations together, as the greatest set whose members are functional
+when the computed relations they use are (sound by induction on the height of
+derivations). A function translated by rules (\cd|maude_rule|, written or
+inferred, or a membership choice) makes a binding on its call non-deterministic.
+An earlier version checked only (F1) and membership, and judged three relations
+functional whose translations lose outputs: with \cd!R/a: v* : i -- C: |- v*[i]!
+the equation enumerates the index and \cd|Step(A B)| gets only \cd|0| (the
+source gives \cd|0| and \cd|1|); with \cd|R/a: v* : v_1* -- Id: v* : v_1* v_2*| it
+gets only \cd|nil|; and \cd|R/prefix: n* : m* -- if n* = m* k*| gives only the
+successor \cd|nil| of \cd|Step(1 2)|, while the source gives \cd|eps|, \cd|1|, and
+\cd|1 2|. All three are now assumed, as are the cases a review of the new version
+found: an \cd|inverse| call whose argument pattern is ambiguous, an index or a
+membership on the pattern side of a binding (which binds nothing), and a caller
+of a relation whose subsumption rule is only assumed (the fixpoint leaves out
+only subsumption rules shown exact). In Wasm~1.0--3.0 the verdicts are unchanged.
+
+The analysis does not prove termination (A2). It assumes the check form of a
+relation unless a rule repeats its conclusion as a premise, also inside an
+iterated premise (\cd!P/rec: |- v -- P: |- v!), whose check equation loops.
 
 \subsection{Rewriting: \texttt{maude\_rule}}
 \label{sec:an-rule}
@@ -348,7 +356,10 @@ $\mathit{Dep}(r)$ is the least set of variables that contains
 $\mathit{Len}(r)\cup\mathit{Seq}(r)$ and every variable that a premise binds
 when it mentions a variable of $\mathit{Dep}(r)$. A selectable premise (a
 condition, a binding, or a premise on a relation that is not an execution
-relation) \emph{decides} if it mentions a variable of $\mathit{Dep}(r)$. $D(r)$
+relation) \emph{decides} if it binds a length of $\mathit{Len}(r)$, or if it
+mentions a variable of $\mathit{Dep}(r)$ and may fail. A premise that cannot fail
+(a binding of distinct fresh variables to a defined expression, in the sense of
+Section~\ref{sec:an-kind}) never removes a split, so it decides nothing. $D(r)$
 is the least set of premise positions that contains the deciding premises and,
 with each premise, the earlier premises that bind its variables.
 \end{definition}
@@ -413,17 +424,26 @@ $r$, as the analysis does to remove duplicate foci, is allowed by
 Lemma~\ref{lem:focus-safe}.
 
 \paragraph{Implementation.}
-The analysis (\cd|analyzer/focus.ml|) computes a smaller set than $D(r)$: it
-starts the walk with the variables of $\mathit{Seq}(r)$ bound, counts only parts
-\cd|x*| (not variables of a sequence type) as open, and takes a premise that
-mentions a variable of $\mathit{Seq}(r)$ only if it binds nothing new. For the
-rule \cd!z; vals POP ~> z; MARK -- if |vals| = z! it adds no hint, and the
-search finds stuck states as in the example; for the \cd|TRAP| rule above it
-selects only the first premise. In Wasm, the rules with a part \cd|x*| at the
-top (\cd|Step_pure/trap-instrs|, \cd|Step_read/throw_ref-instrs|) have the one
-premise \cd|-- if val* =/= eps \/ instr* =/= eps|, which both sets select;
-whether the other selections in Wasm contain $D(r)$ is to be checked when the
-implementation is aligned with this definition.
+The analysis (\cd|analyzer/focus.ml|, \cd|deciding|) computes $D(r)$: the open
+parts include the variables of a sequence type, $\mathit{Dep}(r)$ grows along
+the premises, and whether a premise may fail is the judgement of
+Section~\ref{sec:an-kind} with the partial functions it finds. An earlier version
+computed a smaller set; for \cd!z; vals POP ~> z; MARK -- if |vals| = z! it added
+no hint and the search reached stuck heated states, and for the \cd|TRAP| rule
+above it selected only the first premise. Both now get $D(r)$, and the search
+from \cd|Step(1 ; ONE TWO POP)| reaches only \cd|1 ; ONE MARK|. In Wasm the set
+grows for five rules: \cd|Step/throw| and \cd|Step/struct.new| add the premise that
+builds the result, with an index (\cd|$f(z).MODULE.TAGS[x]|) or a call the core
+analysis does not show total (\cd|$packfield_|), and \cd|Step_read/call_addr| and the
+\cd|Step/call_ref| rules add the premise that builds the frame with
+\cd|$default_|, which the core analysis does not show total. The translations load
+without diagnostics. All sequences of the inputs count (the context splits one
+of them; the others only add premises), and the variables of a compound length
+(\cd|instr^(n+1)|) are open lengths. A deciding premise that is iterated cannot
+be a condition of the focus rule; the analysis then reports the rule and gives
+no hint, and the translation keeps a focus rule without that premise, which can
+give a dead focus (\cd!z; instr* POP -- if |instr*| = z -- (if instr = ONE)*!).
+This is a limit of the translation.
 
 \subsection{Summary}
 

@@ -25,11 +25,10 @@ a function that has a result at every input. Besides the hint, the translator
 declares with \cd|~>| every function one of whose clauses evaluates a case of a
 type with premises (\cd|iN|: \cd|i < 2^N|; \cd|translator/def.ml|
 \cd|case_premise_script|, \cd|Prescan.is_partial_def|). Such a function needs no
-hint, but it is partial, and its callers are not total for that reason. We
-formalize the core of the analysis, which uses patterns and propagation only;
-the arithmetic on bounds, the memberships of the builtin files, and the
-instantiation of callees at call sites are extensions that the measurements of
-the plan show to change only precision, and they are not covered here.
+hint, but it is partial, and its callers are not total for that reason; the
+judgement below treats such a construction as a failure point. The judgement
+uses patterns and propagation only: it does not reason about arithmetic bounds,
+the memberships of the builtin files, or the arguments of particular calls.
 
 \subsection{Property}
 
@@ -96,8 +95,7 @@ base $B$ contains the functions that are partial for a reason other than their
 clauses: a function without clauses for which the builtin files give no
 equations, or that has a \cd|maude_kind| written by the user; a builtin whose
 operator is declared with \cd|~>| or in no builtin file; a function translated
-by rules (Section~\ref{sec:an-rule}); and a function that the translator
-declares with \cd|~>| for a case with premises.
+by rules (Section~\ref{sec:an-rule}).
 
 \paragraph{Defined expressions.}
 $P\vdash e\ \mathsf{def}$ holds when every subexpression of $e$ is defined and
@@ -114,6 +112,8 @@ $e$ itself is not a \emph{failure point}:
   and $e$ are);
 \item a concatenation of two options, or a composition of records with an
   option field, unless one of the options is \cd|eps|;
+\item a construction \cd|C e| of a case with premises, or a record whose fields
+  have premises (the translator checks the premises there);
 \item a call of a function in $P$, a call of a \cd|def| parameter, or a call of
   a function that is in no set we judge.
 \end{itemize}
@@ -227,58 +227,47 @@ is the value itself.
 
 \subsection{Implementation}
 
-The analysis (\cd|analyzer/kind.ml|) implements the judgement with the walk of
-each group in \cd|walk| and \cd|premises|, the failure points in \cd|fails|,
-the safe premises in \cd|premise_fails| and \cd|irrefutable|, the head patterns
-in \cd|pattern|, coverage in \cd|covers| and \cd|inputs|, and the fixpoint in
-\cd|analyze|. Beyond the judgement it has the extensions named above: linear
-bounds (\cd|arith.ml|), which make more comparisons hold and more failure
-points defined and let contradictory facts cover a group; memberships of the
-builtin files (\cd|membership.ml|), which make some calls of builtins with
-\cd|~>| defined; the instances of finite-valued variables; and the
-instantiation of a callee's clauses at a call site, which makes a call of a
-function in $\mathit{Partial}$ defined at particular arguments. The plan
-removes them, at the measured cost of three, twenty-four, and twelve extra
-\cd|~>| operators in Wasm~1.0, 2.0, and~3.0, none missing.
+The analysis (\cd|analyzer/kind.ml|) implements the judgement and nothing
+more: the failure points in \cd|fails|, the safe premises in \cd|safe| and
+\cd|irrefutable|, the operands known to be numbers in \cd|numbers|, the head
+patterns in \cd|pattern| (an injection only when \cd|same_cases| holds),
+coverage in \cd|covers| and \cd|inputs| (a dependent parameter other than the
+first, and a family applied to arguments with variables that has several
+instances, are matched only by a wildcard), the judgement in \cd|judge|, which checks
+(K2) for every clause, and the least fixpoint over the base in \cd|analyze|. It
+adds the hint to every function in $\mathit{Partial}$ with clauses, also where
+the translator declares the arrow itself, so that the two agree.
 
-The implementation is weaker than the judgement in the following places. Each
-is a missing \cd|maude_kind| (or, for the last two, a missing check),
-reproduced on a small input whose call has no result in the source and is left
-with the result sort by the generated Maude (experiment directory
-\cd|20261211-catalog|, subdirectories \cd|codex2b| and \cd|review2b|):
-\begin{enumerate}
-\item \cd|irrefutable| checks each occurrence of a variable separately, so
-  \cd|(k, k) = (n, m)| counts as safe (\cd|f(1, 2)|); and it looks through an
-  injection, so \cd|bb = aa| with \cd|aa <: bb| counts as safe.
-\item \cd|pattern| reads an injection in a head as the wildcards of the
-  smaller type's cases even when their argument types are smaller
-  (\cd|$f(small) = 1| for \cd|small = BOX zero <: big = BOX bit| leaves
-  \cd|f(BOX(I))|), and as a wildcard when the type has no variant signature
-  (records: \cd|$f(r1) = 0| for \cd|r1 = {F nat, G nat} <: r2 = {F nat}|).
-\item The functions that the translator declares with \cd|~>| for a case with
-  premises are not in the base, so their callers are judged total
-  (\cd|$wrap(n) = $make(n)| with \cd|$make(n) = BOX n| and
-  \cd|box = BOX n -- if n > 0|: \cd|wrap(0)| is not reduced but has a sort).
-\item A call of a \cd|def| parameter counts as defined, so
-  \cd|$h(def $p, n) = $p(n)| is total and \cd|$k(n) = 0 -- if m = $h($g, n)|
-  is declared with \cd|->|.
-\item \cd|fails| does not visit the length of an iteration without a list
-  (\cd|1^($g(n))|).
-\item Option concatenation and record composition are not failure points
-  (\cd|$f(n?, m?) = 1 -- if k? = n? ++ m?| leaves \cd|f(1?, 2?)|).
-\item \cd|inputs| splits only the first dependent parameter into instances and
-  reads a later one by reducing its family at a variable, which picks one
-  instance (\cd|$f(tag, fam(tag), fam(tag))| leaves \cd|f(T1, A, A)|; this
-  input relies on overlapping family instances, whose validity in the formal
-  typing we have not checked).
-\end{enumerate}
-The section's statements are about the judgement; aligning the implementation
-with it is step~3 of the plan. The \cd|nonzero| divisor test also uses the
-lower bounds of \cd|Arith.range| rather than the judgement's literal or power,
-which is part of the same alignment.
+An earlier version also reasoned about linear bounds, the memberships of the
+builtin files, finite-valued variables, and the arguments of particular calls.
+It had the gaps that the reviews of this section found: repeated variables and
+injections in bindings, injections of smaller payloads or of records in heads,
+translator-partial callees, calls of \cd|def| parameters, lengths of
+iterations, concatenations of options, and dependent parameters after the
+first. The inputs that showed them (experiment directory
+\cd|20261211-catalog|, \cd|codex2b|, \cd|review2b|, \cd|kind-missing|) all get
+the hint now, and the functions in \cd|kind-total| none. On Wasm~1.0, 2.0
+and~3.0, with the hints removed and analyzed again, no operator is declared
+with \cd|->| where the hand-written hints give \cd|~>|; the core declares 7, 27
+and 16 more operators with \cd|~>| (for example \cd|$sizenn|, which is total
+on its argument type only through a call-site argument), which is the cost of
+leaving the arithmetic out. The translations of these with \cd|~>| are
+correct, by Lemma~\ref{lem:kind-extra}.
 
-A function with \cd|def| parameters cannot carry \cd|maude_kind| (the
+A review of the core found three more gaps, now closed: the element variable
+of an iterated premise counted as fresh (\cd|-- (if n = 0)*| on an input
+list), an open family application (\cd|proxy(tag) = fam(tag)|) reduced to one
+of its instances, and records with field premises (\cd|codex4|).
+
+Three limits remain, each outside what the hint analysis can decide.
+(i) A function with \cd|def| parameters cannot carry \cd|maude_kind| (the
 translator rejects the hint there), so the analysis only reports it (in
-Wasm~3.0, \cd|$ivextunop__| and \cd|$ivextbinop__|); its callers are covered by
-the failure point for \cd|def| parameter calls only inside its body, and
-whether its specialized copies can be stuck under \cd|->| is open.
+Wasm~3.0, \cd|$ivextunop__| and \cd|$ivextbinop__|), and its callers count it as
+partial. The translator's specialized copies of such a function are declared
+with \cd|->| regardless: for \cd|$h(def $p, 0) = $p(0)| called as \cd|$h($g, n)|,
+the copy \cd|hg| has a sort at \cd|1|. This is a translation defect.
+(ii) A builtin declared with \cd|->| in the builtin files is total by (A4), which
+the files' author guarantees; the analysis does not check it.
+(iii) Termination (A2$'$) is not checked: mutually recursive
+\cd|$f(n) = $g(n)| and \cd|$g(n) = $f(n)| are judged total, and \cd|f(0)| does
+not terminate.

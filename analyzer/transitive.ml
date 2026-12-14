@@ -64,13 +64,45 @@ let rec options (exp : exp) =
   | _ -> [exp]
 
 (* A rule renamed apart, one instance per choice of its closed optionals:
-   conclusion arguments and premises. *)
+   conclusion arguments as written (with their types), renamed, and the
+   renamed premises. *)
+type instance = {original : exp list; args : exp list; prems : prem list}
+
 let instances source name rule =
   incr fresh;
   let mixop = fst (Option.get (rules_of source name)) in
   let RuleD (_, _, _, exp, prems) = rule.it in
-  let _, exp, prems = D.rename ("'" ^ string_of_int !fresh) ([], exp, prems) in
-  List.map (fun args -> args, prems) (product (List.map options (components mixop exp)))
+  let original = product (List.map options (components mixop exp)) in
+  let _, exp, prems = D.rename (string_of_int !fresh) ([], exp, prems) in
+  List.map2 (fun original args -> {original; args; prems})
+    original (product (List.map options (components mixop exp)))
+
+(* Whether a conclusion pattern, as written, matches every value of the goal
+   at its position. Unification erases injections, variable types and
+   iteration lengths (Disjoint.strip); a rule used to conclude a goal must
+   not depend on them. Only the shapes below are accepted: a variable whose
+   type includes the goal's (the goal's note is the type of its position,
+   which includes the values it stands for), a case, tuple, list or option
+   compared part by part, an identity iteration x* against an iteration, a
+   literal. Anything else, an injection or an iteration of a given length
+   (x^n, x+) among them, fails. *)
+let rec admits source (pattern : exp) (goal : exp) =
+  match pattern.it, goal.it with
+  | VarE _, _ -> Il.Eval.sub_typ source.env goal.note pattern.note
+  | CaseE (m1, a1, _), CaseE (m2, a2, _) -> Xl.Mixop.eq m1 m2 && admits source a1 a2
+  | TupE p1, TupE g1 | ListE p1, ListE g1 ->
+      List.length p1 = List.length g1 && List.for_all2 (admits source) p1 g1
+  | OptE None, OptE None -> true
+  | OptE (Some p1), OptE (Some g1) -> admits source p1 g1
+  | IterE ({it = VarE x; _}, ((List | Opt), [(x', {it = VarE _; _})])), IterE _ when x.it = x'.it ->
+      Il.Eval.sub_typ source.env goal.note pattern.note
+  | (NumE _ | BoolE _ | TextE _), _ -> Il.Eq.eq_exp pattern goal
+  | _ -> false
+
+let admits source pattern goal = try admits source pattern goal with _ -> false
+
+let admits_all source patterns goals =
+  List.length patterns = List.length goals && List.for_all2 (admits source) patterns goals
 
 (* s' only binds new variables: the terms xs are not specialized. *)
 let keeps s s' xs = List.for_all (fun x -> Il.Eq.eq_exp (D.apply s x) (D.apply s' x)) xs
@@ -89,7 +121,7 @@ let rec invert source depth s facts =
           | Some (_, [rule]) ->
               let matching =
                 List.filter_map
-                  (fun (conclusion, prems) ->
+                  (fun {args = conclusion; prems; _} ->
                     match unify_all s conclusion args with
                     | s' -> Some (Some (s', prems))
                     | exception D.Clash -> None
@@ -121,20 +153,23 @@ let rec transitive source depth s name prefix a m c facts =
   match rules_of source name with
   | None -> false
   | Some (_, rules) ->
-      List.exists (by_rule source s name prefix m facts) (List.concat_map (instances source name) rules)
+      List.exists (by_rule source s name prefix a m c facts) (List.concat_map (instances source name) rules)
       || compose source depth s name prefix a m c facts rules
 
 (* A transitivity rule whose other premises hold of the middle. *)
-and by_rule source s name prefix m facts (conclusion, prems) =
+and by_rule source s name prefix a m c facts {original; args = conclusion; prems} =
   match split conclusion with
-  | Some (p, ({it = VarE x; _}), ({it = VarE z; _})) ->
+  | Some (p, ({it = VarE x; _}), ({it = VarE z; _}))
+    when x.it <> z.it && admits_all source original (List.map (D.apply s) prefix @ [a; c]) ->
+      (* both S premises have the conclusion's first arguments p *)
+      let same_prefix q = Il.Eq.eq_list Il.Eq.eq_exp q p in
       let middles =
         List.filter_map
           (fun prem ->
             match judgement prem with
             | Some (r, xs) when r = name ->
                 begin match split xs with
-                | Some (_, {it = VarE x'; _}, {it = VarE y; _}) when x'.it = x.it -> Some y.it
+                | Some (q, {it = VarE x'; _}, {it = VarE y; _}) when x'.it = x.it && same_prefix q -> Some y.it
                 | _ -> None
                 end
             | _ -> None)
@@ -142,13 +177,15 @@ and by_rule source s name prefix m facts (conclusion, prems) =
       in
       List.exists
         (fun y ->
+          y <> x.it && y <> z.it
+          &&
           let closes =
             List.exists
               (fun prem ->
                 match judgement prem with
                 | Some (r, xs) when r = name ->
                     begin match split xs with
-                    | Some (_, {it = VarE y'; _}, {it = VarE z'; _}) -> y'.it = y && z'.it = z.it
+                    | Some (q, {it = VarE y'; _}, {it = VarE z'; _}) -> y'.it = y && z'.it = z.it && same_prefix q
                     | _ -> false
                     end
                 | _ -> false)
@@ -166,8 +203,9 @@ and by_rule source s name prefix m facts (conclusion, prems) =
                   match judgement prem with
                   | Some (r, xs) when r = name
                       && (match split xs with
-                          | Some (_, {it = VarE u; _}, {it = VarE w; _}) ->
-                              (u.it = x.it && w.it = y) || (u.it = y && w.it = z.it)
+                          | Some (q, {it = VarE u; _}, {it = VarE w; _}) ->
+                              same_prefix q
+                              && ((u.it = x.it && w.it = y) || (u.it = y && w.it = z.it))
                           | _ -> false) -> true
                   | Some j -> List.exists (same s j) facts
                   | None -> false)
@@ -180,19 +218,20 @@ and by_rule source s name prefix m facts (conclusion, prems) =
 and compose source depth s name prefix a m c facts rules =
   let fresh () = List.concat_map (instances source name) rules in
   List.for_all
-    (fun (c1, p1) ->
+    (fun {args = c1; prems = p1; _} ->
       List.for_all
-        (fun (c2, p2) ->
+        (fun {args = c2; prems = p2; _} ->
           match unify_all (unify_all s c1 (prefix @ [a; m])) c2 (prefix @ [m; c]) with
           | exception D.Clash -> true
           | exception D.Unknown -> false
           | s ->
               let facts = invert source 3 s facts in
               List.exists
-                (fun (c3, p3) ->
+                (fun {original = o3; args = c3; prems = p3} ->
                   match unify_all s c3 (prefix @ [a; c]) with
                   | exception (D.Clash | D.Unknown) -> false
                   | s3 when not (keeps s s3 (prefix @ [a; c])) -> false
+                  | _ when not (admits_all source o3 (List.map (D.apply s) (prefix @ [a; c]))) -> false
                   | s ->
                       List.for_all
                         (fun prem ->
@@ -241,3 +280,35 @@ let prove source name prefix (middle : exp) facts =
   let a = var "a#" middle and m = var "m#" middle and c = var "c#" middle in
   let facts = List.map (fun (r, xs) -> r, List.map (fun x -> if Il.Eq.eq_exp x middle then m else x) xs) facts in
   transitive source 2 [] name prefix a m c facts
+
+(* S(p, o, o) for the pattern o (S3): a rule of S concludes it without
+   instantiating it, and each of its premises is a fact or T(q, u, u) with T
+   reflexive at u by the same argument, one level deeper. *)
+let rec reflexive source depth name prefix (o : exp) facts =
+  depth > 0
+  &&
+  match rules_of source name with
+  | None -> false
+  | Some (_, rules) ->
+      let goal = prefix @ [o; o] in
+      List.exists
+        (fun {original; args; prems} ->
+          match unify_all [] args goal with
+          | exception (D.Clash | D.Unknown) -> false
+          | s when not (keeps [] s goal) -> false
+          | _ when not (admits_all source original goal) -> false
+          | s ->
+              let facts = invert source 3 s facts in
+              List.for_all
+                (fun prem ->
+                  match judgement prem with
+                  | Some j when List.exists (same s j) facts -> true
+                  | Some (t, xs) ->
+                      begin match split xs with
+                      | Some (q, u, w) when Il.Eq.eq_exp (D.apply s u) (D.apply s w) ->
+                          reflexive source (depth - 1) t (List.map (D.apply s) q) (D.apply s u) facts
+                      | _ -> false
+                      end
+                  | None -> false)
+                prems)
+        (List.concat_map (instances source name) rules)

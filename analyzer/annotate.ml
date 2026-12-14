@@ -71,17 +71,30 @@ let fixed_hints source =
 (* Hints that later analyses read are added to the source first: the fixed
    maude_assume and maude_trans decide which relations the translation
    reaches, k_heatcool decides the sequence contexts of identifyFocus. *)
-let analyse ~strict ~builtins ~memberships ~implemented source =
+let analyse ~strict ~builtins ~implemented ?(written_rules = []) source =
   let fixed = if strict then [] else fixed_hints source in
   let source = with_results source fixed in
   let sorts = Sorts.analyze source in
   let relations, relation_notes = Relations.analyze ~strict source in
-  let stored, stored_notes = Stored.analyze source in
+  let stored, stored_notes = Stored.analyze ~strict source in
   let heatcool, heatcool_notes = if strict then [], [] else Rewrites.heatcool source in
-  let rule = Rewrites.rule_definitions source in
-  let focus, focus_notes = Focus.analyze (with_results source heatcool) in
-  let kind, kind_notes = Kind.analyze ~builtins ~memberships ~implemented (with_results source rule) in
-  let disjoint = Disjoint.analyze source in
+  (* the user's maude_rule seeds the rule analysis and the others *)
+  let source' = with_results source written_rules in
+  (* the rule analysis of the source, plus what the user's maude_rule adds
+     to it (callers of a function the analysis does not find rewriting) *)
+  let rule =
+    let inferred = Rewrites.rule_definitions source in
+    inferred
+    @ List.filter
+        (fun (r : result) ->
+          not (List.exists (fun (r' : result) -> r'.target = r.target) (inferred @ written_rules)))
+        (Rewrites.rule_definitions source')
+  in
+  let kind, kind_notes, partial = Kind.analyze ~builtins ~implemented (with_results source' rule) in
+  let focus, focus_notes = Focus.analyze ~partial (with_results source heatcool) in
+  (* the user's maude_rule counts too: a condition on such a call
+     contradicts nothing *)
+  let disjoint = Disjoint.analyze (with_results source' rule) in
   fixed @ sorts @ relations @ stored @ heatcool @ rule @ kind @ focus @ disjoint,
   relation_notes @ stored_notes @ heatcool_notes @ kind_notes @ focus_notes
 
@@ -170,9 +183,18 @@ let written ~strict ~implemented source =
 (* The analysis of the source without its decided hints. A decided hint
    written in the source that the analysis does not give is reported, and a
    hint of the same name on the same declaration is not added. *)
-let analyze ~strict ?(builtins = []) ?(memberships = []) ?(implemented = []) source =
+let analyze ~strict ?(builtins = []) ?(implemented = []) source =
+  let written_rules =
+    List.filter_map
+      (fun (id, _, _) ->
+        if has "maude_rule" (definition_hints source id.it) then
+          Some {target = Definition id.it; hint = "maude_rule"; status = Proven; reason = "written in the source"}
+        else None)
+      (definitions source)
+  in
   let results, notes =
-    analyse ~strict ~builtins ~memberships ~implemented (without_decided ~strict ~implemented source)
+    analyse ~strict ~builtins ~implemented ~written_rules
+      (without_decided ~strict ~implemented source)
   in
   let written = written ~strict ~implemented source in
   (* Hints that exclude each other are of one kind. *)

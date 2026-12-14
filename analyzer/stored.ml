@@ -120,7 +120,7 @@ type context =
   | Appended of (string * string) * bool  (* _ ++ s as the value of F'; s = 0^n *)
   | Body of string                (* the body of a clause of $d *)
   | Path_index                    (* e[.F[i] ...] *)
-  | Path_slice_update             (* e[.F[i : n] = s] *)
+  | Path_slice_update of bool     (* e[.F[i : n] = s]; whether |s| = n is shown *)
   | Path_slice                    (* e[.F[i : n] ...] otherwise *)
   | Path_update                   (* e[.F = s] *)
   | Path_extend                   (* e[.F =++ s] *)
@@ -179,6 +179,7 @@ let collect source keys accessors =
     | LetPr (_, pattern, _) -> field_bindings pattern
     | _ -> []
   in
+  let same_length = ref false in
   let rec exp context (e : exp) =
     match e.it with
     | VarE x ->
@@ -204,6 +205,14 @@ let collect source keys accessors =
         exp Plain body; List.iter (fun (_, source) -> exp Plain source) generators
     | SubE (inner, _, _) -> exp context inner
     | UpdE (base, p, replacement) ->
+        (* a slice update e[.F[i : n] = s] replaces n elements by |s|; the
+           representations need |s| = n, shown when s is e'^n or a list of
+           n elements *)
+        same_length :=
+          (match p.it, replacement.it with
+           | SliceP (_, _, n), IterE (_, (ListN (n', _), _)) -> Il.Eq.eq_exp n n'
+           | SliceP (_, _, {it = NumE (`Nat k); _}), ListE es -> Z.equal k (Z.of_int (List.length es))
+           | _ -> false);
         exp Plain base; path `Update p; exp Plain replacement
     | ExtE (base, p, extension) ->
         exp Plain base; path `Extend p; exp Plain extension
@@ -242,7 +251,7 @@ let collect source keys accessors =
           | `Update -> Path_update
           | `Extend -> Path_extend
           | `Index -> Path_index
-          | `Slice_update -> Path_slice_update
+          | `Slice_update -> Path_slice_update !same_length
           | `Slice -> Path_slice
           | `Other -> Plain
         in
@@ -373,7 +382,7 @@ let accessor_candidates source keys =
 let supported keys accessors kind context =
   let same target kind' = List.assoc_opt target keys = Some kind' in
   match kind, context with
-  | _, (Length | Indexed | Path_update | Path_slice_update | Filled) -> true
+  | _, (Length | Indexed | Path_update | Path_slice_update _ | Filled) -> true
   | k, Stored target -> same target k
   | Array, Sliced -> true
   | Array, Appended (target, zeros) -> zeros && same target Array
@@ -390,7 +399,7 @@ let describe = function
   | Stored (r, f) -> "stored into " ^ r ^ "." ^ f
   | Appended ((r, f), _) -> "appended into " ^ r ^ "." ^ f
   | Body d -> "body of $" ^ d
-  | Path_index -> "path [.F[i]]" | Path_slice_update -> "update [.F[i : n] = s]"
+  | Path_index -> "path [.F[i]]" | Path_slice_update _ -> "update [.F[i : n] = s]"
   | Path_slice -> "path [.F[i : n]] outside an update"
   | Path_update -> "update [.F = s]" | Path_extend -> "extend [.F =++ s]"
   | Pattern -> "record pattern outside m = {F x*}"
@@ -398,7 +407,7 @@ let describe = function
   | Filled -> "filled with 0^n"
   | Listed -> "record pattern (matched as a list)"
 
-let analyze source =
+let analyze ~strict source =
   let fields = candidates source in
   let maps = List.map (fun (key, _) -> key, Map) fields in
   let all_accessors = accessor_candidates source maps in
@@ -443,11 +452,21 @@ let analyze source =
     |> List.map (fun use -> describe use.context)
     |> List.sort_uniq compare |> String.concat ", "
   in
+  (* A slice update whose replacement length is not shown is assumed to
+     keep the length (the representations need it; techrep, Stored fields). *)
+  let unshown key =
+    List.exists (fun use -> use.subject = Field key && use.context = Path_slice_update false) uses
+  in
   let fields =
-    List.map
+    List.filter_map
       (fun ((record, field) as key, kind) ->
-        {target = Source.Field (record, field); hint = kind_hint kind; status = Proven;
-         reason = "execution-state record; uses: " ^ count (Field key)})
+        let reason = "execution-state record; uses: " ^ count (Field key) in
+        if not (unshown key) then
+          Some {target = Source.Field (record, field); hint = kind_hint kind; status = Proven; reason}
+        else if strict then None
+        else
+          Some {target = Source.Field (record, field); hint = kind_hint kind; status = Assumed;
+                reason = reason ^ "; assumed: each slice update keeps the slice's length"})
       keys
   in
   let defs =
