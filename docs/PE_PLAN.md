@@ -1,6 +1,6 @@
 # Partial Evaluation Plan
 
-1. multiple_rule 조각별 조건 단순화
+1. substitution_partition 조각별 조건 단순화
    - 조각마다 정해진 부분을 조건에 넣어 미리 계산
    - 예: θ₂에서는 val*가 항상 nil이니 조건이 instr_1* =/= eps로 줄어듬
    - 나머지 단계가 모두 쓰는 "미리 계산" 도구를 여기서 만들자
