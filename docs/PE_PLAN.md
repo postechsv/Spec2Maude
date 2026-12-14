@@ -1,18 +1,10 @@
 # Partial Evaluation Plan
 
-1. multiple_rule 조각별 조건 단순화
-   - 조각마다 정해진 부분을 조건에 넣어 미리 계산
-   - 예: θ₂에서는 val*가 항상 nil이니 조건이 instr_1* =/= eps로 줄어듬
-   - 나머지 단계가 모두 쓰는 "미리 계산" 도구를 여기서 만들자
-2. step-ctxt-instrs-heat-3 제거
-   - narrowing으로 일반화해서 val*와 instr_1*가 항상 비는 조각을 버림
-   - heat-1의 "focus가 전체인 경우"도 이걸로 같이 빠짐
-   - 이미 측정한 값(−13%, 결과 동일)으로 맞는지 바로 확인할 수 있음
-3. identifyFocus: 결정적인 경우는 eq로, 비결정적인 경우는 rl로 나누기
+2. identifyFocus: 결정적인 경우는 eq로, 비결정적인 경우는 rl로 나누기
    - 효과가 제일 큼. store를 들고 다니는 search가 없어짐.
-4. Step/pure, Step/read: heat/cool을 거치지 않게 하기(bridge heat 없애기)
-   - 3번에서 바뀐 identifyFocus가 Step_pure/Step_read 요청을 바로 돌려주게 해서 없앰
-5. block heat(label/frame/handler): 
+3. Step/pure, Step/read: heat/cool을 거치지 않게 하기(bridge heat 없애기)
+   - 2번에서 바뀐 identifyFocus가 Step_pure/Step_read 요청을 바로 돌려주게 해서 없앰
+4. block heat(label/frame/handler): 
    - 진입할 때 하는 identifyFocusContext 검사를 narrowing/variant로 미리 계산
    - 효과가 제일 작아서 마지막에
 

@@ -1,0 +1,7 @@
+search in SPEC2MAUDE-GENERATED : Move(1 ; A) =>1 X:Move-Request .
+X:Move-Request --> 1 ; B
+search in SPEC2MAUDE-GENERATED : Move(1 ; V A) =>+ X:KCont .
+X:KCont --> 1 ; V B
+search in SPEC2MAUDE-GENERATED : Move(1 ; A B) =>+ X:KCont .
+X:KCont --> 1 ; B B
+search in SPEC2MAUDE-GENERATED : Move(0 ; A B) =>+ X:KCont .

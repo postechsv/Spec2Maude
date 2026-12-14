@@ -1,12 +1,7 @@
 (executable
  (name spec2maude)
  (modules spec2maude)
- (libraries frontend util spec2maude_translate spec2maude_analyze))
-
-(executable
- (name il2json)
- (modules il2json)
- (libraries frontend il el util xl zarith))
+ (libraries frontend util spec2maude_translate))
 
 (executable
  (name wasm2maude)

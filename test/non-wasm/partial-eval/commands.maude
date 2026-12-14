@@ -1,0 +1,4 @@
+search Move(1 ; A) =>1 X:Move-Request .
+search Move(1 ; V A) =>+ X:KCont .
+search Move(1 ; A B) =>+ X:KCont .
+search Move(0 ; A B) =>+ X:KCont .

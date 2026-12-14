@@ -2302,10 +2302,6 @@ mod SPEC2MAUDE-GENERATED is
     if identifyFocus(Z, nil, PADMININSTR, ADMININSTRS+) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
       /\ _or_(VAL* =/= nil, ADMININSTR_1* =/= nil) .
 
-  crl [step-ctxt-instrs-heat-3] : Step(Z ; PADMININSTR) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
-    if identifyFocus(Z, nil, PADMININSTR, nil) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
-      /\ _or_(VAL* =/= nil, ADMININSTR_1* =/= nil) .
-
   eq [step-ctxt-instrs-cool] : (Z' ; ADMININSTR'*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*) = Z' ; (VAL* (ADMININSTR'* ADMININSTR_1*)) .
 
   eq [focus-pure-unreachable] : identifyFocusStep-pure(UNREACHABLE) = true .

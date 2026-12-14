@@ -437,7 +437,8 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `k_heatcool_proper "v_1 ... v_k"` (rule) | As `k_heatcool "v_1 ... v_k"`, and the group is split by sort at its first element that is not a value (`k_proper` on the element type). A group that is only the input sequence `x*` of an execution premise is no sequence context: the rule splits `x*` so that the start condition takes the parts (`heatcool.ml:split_premise_sequence`). A rule whose premise relation has such a context needs it. |
 | `k_proper "v"` (`syntax e`) | `v` (a `maude_sort` subsort of `e`) is the value type of `e`. Lists of `e` get the sorts `Proper<E>List` (first element that is not a value is not `maude_result`) and `NonProper<E>List` (values only, or the first such element is `maude_result`), and `<E>NonValue` for one element that is not a value (`hintd.ml:proper_of`, `typd.ml:proper_list`). |
 | `maude_result` (variant case) | The constructor is not a value but ends the work of a context (a jump or a trap); it needs `k_proper` on a type above it (`hintd.ml:results_of`). |
-| `multiple_rule` (rule) | On a `k_heatcool "v_1 ... v_k"` rule: the heating rule becomes instances whose substitutions partition the sequence variables of its pattern by the first nonempty one; every instance keeps all conditions (`heatcool.ml:heat_rules`). |
+| `substitution_partition` (rule) | On a `k_heatcool "v_1 ... v_k"` rule: the heating rule becomes instances whose substitutions partition the sequence variables of its pattern by the first nonempty one; every instance keeps all conditions (`heatcool.ml:heat_rules`). |
+| `partial_eval "i"` (rule) | On a partitioned `k_heatcool_proper` sequence context, omit a singleton group instance only if the selected source premise is false with empty residual sequences. |
 | `identifyFocus "i_1 ... i_k"` (rule) | The `identifyFocus` rule made from this rule keeps its premises `i_1 < ... < i_k` (counted from 1 in the source rule), in source order, as conditions. Use it for enabling conditions: premises that decide whether the rule applies to the focus without computing its result, such as a premise that fixes the length of an input part (the `n` of `val^n`, `Step_read/block`: `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`) or one that tells rules with the same input pattern apart (`Step/call_ref-func` and `-hostfunc-res`: `-- if fi.CODE = FUNC x (LOCAL t)* (instr*)` / `_HOSTFUNC hf`). A premise that computes the step's effect (`$hostcall`) is left to the rule, so the focus does not compute it twice. Ignored when the spec has no `k_heatcool` sequence context (there are no `identifyFocus` rules). Rejected: a rule that gives no `identifyFocus` rule while a sequence context exists, a missing or repeated position, an execution premise, `otherwise`, an iterated premise. |
 | `maude_kind` | Declares the result of a function with the partial arrow `~>`. A general function without this hint is declared with `->`. A function that contains a case premise check is also `~>` ([value construction and type constraints](#value-construction-and-type-constraints)). |
 | `maude_rule` | Translates a function that needs a rewrite premise to a request/rule. It keeps the source result and the possible branches. |
@@ -647,8 +648,25 @@ the rest. Every sequence with such an element has exactly one such split; a sequ
 `identifyFocus` and `identifyFocusContext` then take the configuration components except the sequence, followed by
 the three parts (`heatcool.ml:focus_args`, `heatcool.ml:split_at_nonvalue`); a focus pattern whose sequence has no
 element that is not a value, or with a part before it whose sort is neither a value sort nor below `<E>NonValue`,
-is Unsupported. With `multiple_rule` the heating
+is Unsupported. With `substitution_partition` the heating
 rule is split by the first nonempty sequence variable of `VALS PINSTR INSTRS` (example 3).
+
+**partial_eval "i".** This optional hint requires both `k_heatcool_proper` and
+`substitution_partition`. The positive index counts premises written in the source
+rule from one, before condition scheduling. It selects one `IfPr` comparing a residual
+sequence variable with `eps` by equality or inequality, or a disjunction of such tests.
+Duplicate hints, other expressions and non-list residual slots are Unsupported.
+
+For each generated focus pattern, the translator checks that the focus itself
+contains a non-value element. Every successful focus decomposes the group into
+the concatenation of left slots, focus and right slots. If the partition substitution
+leaves just one element in the group, the lengths sum to one and the focus takes
+at least one. All residual slots must therefore be empty. If the selected condition
+is false under that substitution, no ground instance can apply. Failed focus searches
+cannot enable the rule either. The translator omits just these instances and keeps
+all other rules, conditions and labels unchanged. Parts outside the group do not
+contribute to its length. This argument assumes the generated focus rules define
+all focus results and the sequence representation preserves length and concatenation.
 
 The relation of a sequence context gets `identifyFocus`, which finds a part of the sequence that the relation can
 step:
@@ -801,7 +819,7 @@ rule Step/ctxt-instrs:
   z; val* instr* instr_1*  ~>  z'; val* instr'* instr_1*
   -- Step: z; instr* ~> z'; instr'*
   -- if (val* =/= eps \/ instr_1* =/= eps)
-  hint(k_heatcool_proper "val* instr* instr_1*") hint(multiple_rule)
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(substitution_partition) hint(partial_eval "2")
 ```
 
 ```maude
@@ -809,7 +827,6 @@ crl [step-ctxt-instrs-heat-1] : Step(Z ; (VALS+ (PINSTR INSTRS))) => Step(Z ; IN
   if identifyFocus(Z, VALS+, PINSTR, INSTRS) => { VAL* | (Z ; INSTR*) | INSTR_1* }
     /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .
 crl [step-ctxt-instrs-heat-2] : Step(Z ; (PINSTR INSTRS+)) => ...   --- VALS = nil, INSTRS nonempty
-crl [step-ctxt-instrs-heat-3] : Step(Z ; PINSTR) => ...             --- VALS = INSTRS = nil
 eq [step-ctxt-instrs-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*) = Z' ; (VAL* (INSTR'* INSTR_1*)) .
 
 op _~>_ : KOpen Hole-Step-ctxt-instrs -> KOpen [frozen (2)] .
@@ -818,8 +835,11 @@ ceq close(K-OPEN ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)) = close(Z' ; (VAL* (I
   if Z' ; INSTR'* := close(K-OPEN) .
 ```
 
-The group is `VALS PINSTR INSTRS` (`k_heatcool_proper`); `multiple_rule` splits the heating rule by the first
-nonempty one of `VALS`, `INSTRS`. The rule reapplies and `instr*` is part of a concatenation (no block), so its hole
+The group is `VALS PINSTR INSTRS`. Partitioning alone also produces
+`step-ctxt-instrs-heat-3` for `Step(Z ; PINSTR)`. With `partial_eval "2"`, both
+residuals in the second premise must be empty in that case, so the disjunction is
+false and the translator omits that rule. Both other instances keep the full disjunction.
+The rule reapplies and `instr*` is part of a concatenation (no block), so its hole
 stays open over a `KOpen`. Some `identifyFocus` rules:
 
 ```maude

@@ -961,7 +961,8 @@ type context =
   ; sequence : typ
   ; frame : frame
   ; patterns : focus_pattern list
-  ; multiple : bool
+  ; partitioned : bool
+  ; partial_eval : exp option
   ; proper : bool
   }
 
@@ -970,7 +971,7 @@ type heatcool =
   ; ordinal : int
   ; rule : rule
   ; group : id list option  (* the variables of hint(k_heatcool "...") *)
-  ; multiple : bool  (* hint(multiple_rule) *)
+  ; partitioned : bool  (* hint(substitution_partition) *)
   ; proper : bool  (* hint(k_heatcool_proper) *)
   }
 
@@ -1281,16 +1282,16 @@ let focus_patterns (metadata : t) execution_input_count contexts
   in
   visit [] [] context.inner_relation
 
-(* hint(multiple_rule) on a rule with hint(k_heatcool "v_1 ... v_k"): its
+(* hint(substitution_partition) on a rule with hint(k_heatcool "v_1 ... v_k"): its
    heating rule is split into instances whose substitutions partition the
    sequence variables of its heating pattern. *)
-let check_multiple (metadata : t) =
+let check_substitution_partition (metadata : t) =
   metadata.context_hints
   |> List.iter (fun (relation_id, rule_id, values, (hintdef : hintdef)) ->
-       hint_values "multiple_rule" values |> List.iter (fun hint ->
+       hint_values "substitution_partition" values |> List.iter (fun hint ->
          let fail reason =
            Util.Error.error hintdef.at "translation"
-             ("Unsupported: multiple_rule on " ^ relation_id.it ^ "/"
+             ("Unsupported: substitution_partition on " ^ relation_id.it ^ "/"
               ^ rule_id.it ^ ": " ^ reason)
          in
          begin match hint.hintexp.it with
@@ -1446,7 +1447,7 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
   | IfPr _ | LetPr _ | ElsePr | IterPr _ -> None
 
 let scan_heatcool (metadata : t) execution_input_count =
-  check_multiple metadata;
+  check_substitution_partition metadata;
   metadata.context_hints
   |> List.filter_map (fun (relation_id, rule_id, values, hintdef) ->
        match context_hint values with
@@ -1470,14 +1471,43 @@ let scan_heatcool (metadata : t) execution_input_count =
              | IterPr _ -> fail "IterPr is not supported in a heated rule") premises;
            if execution_premises execution_input_count premises = [] then
              fail "hint requires a direct execution RulePr";
-           let multiple =
+           let partitioned =
              rule_hint_values metadata relation_id rule_id
-             |> hint_values "multiple_rule" <> []
+             |> hint_values "substitution_partition" <> []
            in
            let proper = hint.hintid.it = "k_heatcool_proper" in
            if proper && Option.is_none group then
              fail "k_heatcool_proper requires a group of variables";
-           Some ({source; ordinal; rule; group; multiple; proper} : heatcool))
+           Some ({source; ordinal; rule; group; partitioned; proper} : heatcool))
+
+(* Like identifyFocus, count source premises before lowering and scheduling. *)
+let partial_eval metadata (heated : heatcool) =
+  let RuleD (id, _, _, _, premises) = heated.rule.it in
+  let fail at reason =
+    unsupported at ("hint(partial_eval) on " ^ heated.source.id.it ^ "/"
+                    ^ id.it ^ ": " ^ reason)
+  in
+  match hint_values "partial_eval" (rule_hint_values metadata heated.source.id id) with
+  | [] -> None
+  | _ :: second :: _ -> fail second.hintexp.at "duplicate hint"
+  | [hint] ->
+      let at = hint.hintexp.at in
+      if not (heated.proper && heated.partitioned) then
+        fail at "requires k_heatcool_proper and substitution_partition";
+      let position =
+        match hint.hintexp.it with
+        | El.Ast.TextE text -> int_of_string_opt text
+        | _ -> None
+      in
+      let written = List.filter (fun p -> within heated.rule.at p.at) premises in
+      match position with
+      | Some i when i > 0 ->
+          begin match List.nth_opt written (i - 1) with
+          | Some {it = IfPr exp; _} -> Some exp
+          | Some prem -> fail prem.at "expected an IfPr"
+          | None -> fail at ("no premise " ^ string_of_int i)
+          end
+      | _ -> fail at "expected one positive premise number"
 
 (* The sequence context of a rule with hint(k_heatcool "v_1 ... v_k"): the
    conclusion input sequence that contains the group v_1 ... v_k as
@@ -1576,7 +1606,8 @@ let extract_context (metadata : t) execution_input_count (heated : heatcool) =
          ; sequence = subject.note
          ; frame = sequence_frame subject inputs rule.at
          ; patterns = []
-         ; multiple = heated.multiple
+         ; partitioned = heated.partitioned
+         ; partial_eval = partial_eval metadata heated
          ; proper = heated.proper
          }, owner)
 
@@ -1599,6 +1630,13 @@ let scan_contexts metadata execution_input_count heated =
      rules, have nothing to apply to: the direct translation ignores them. *)
   metadata.context_hints
   |> List.iter (fun (relation_id, hinted, values, (hintdef : hintdef)) ->
+       if hint_values "partial_eval" values <> []
+          && not (List.exists (fun (context : context) ->
+                    context.source.id.it = relation_id.it
+                    && (rule_id context.rule).it = hinted.it) contexts)
+       then unsupported hintdef.at
+         ("hint(partial_eval) on " ^ relation_id.it ^ "/" ^ hinted.it
+          ^ ": requires a partitioned k_heatcool_proper sequence context");
        if contexts <> [] && hint_values "identifyFocus" values <> []
           && not (List.exists (fun (context : context) ->
                     List.exists (fun (pattern : focus_pattern) ->

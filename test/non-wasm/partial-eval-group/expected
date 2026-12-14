@@ -1,0 +1,2 @@
+search in SPEC2MAUDE-GENERATED : Move(1 ; A B) =>+ X:KCont .
+X:KCont --> 1 ; B B

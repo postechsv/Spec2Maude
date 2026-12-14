@@ -1,0 +1,17 @@
+;; Only heat-3 can focus A with B in the group. In heat-4 and heat-5 the group is a singleton, even when the outer suffix is nonempty.
+syntax item hint(maude_sort) hint(maude_subsort "cmd") = V
+syntax cmd hint(maude_sort) hint(k_proper "item") = V | A | B
+syntax state = nat; cmd*
+
+relation Move: state ~> state
+
+rule Move/a:
+  z; A ~> z; B
+
+rule Move/inside:
+  z; item_2* item* item_1* cmd* cmd_1* cmd_2* ~> z'; item_2* item* item_1* cmd'* cmd_1* cmd_2*
+  -- if z = 1
+  -- Move: z; cmd* ~> z'; cmd'*
+  -- if item* =/= eps \/ cmd_1* =/= eps
+  hint(k_heatcool_proper "item* item_1* cmd* cmd_1*")
+  hint(substitution_partition) hint(partial_eval "3")

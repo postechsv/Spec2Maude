@@ -1,0 +1,3 @@
+search in SPEC2MAUDE-GENERATED : Move(1 ; A) =>1 X:Move-Request .
+X:Move-Request --> 1 ; B
+X:Move-Request --> Move(1 ; A) ~> hole-Move-inside(nil, nil)

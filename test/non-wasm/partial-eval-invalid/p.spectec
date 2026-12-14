@@ -1,0 +1,16 @@
+syntax item hint(maude_sort) hint(maude_subsort "cmd") = V
+syntax cmd hint(maude_sort) hint(k_proper "item") = V | A | B
+syntax state = nat; cmd*
+
+relation Move: state ~> state
+
+rule Move/a:
+  z; A ~> z; B
+
+rule Move/inside:
+  z; item* cmd* cmd_1* ~> z'; item* cmd'* cmd_1*
+  -- if z = 1
+  -- Move: z; cmd* ~> z'; cmd'*
+  -- if item* =/= eps \/ cmd_1* =/= eps
+  hint(k_heatcool_proper "item* cmd* cmd_1*")
+  hint(substitution_partition) hint(partial_eval "2")

@@ -584,9 +584,16 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
   let slots = slots_apart call_variables (slots index context) in
   let hole_typ = snd context.hole in
   let concat = (Prescan.sequence_representation index hole_typ).concat in
+  let focus_parts = flatten concat focus in
+  (* The singleton proof needs a non-value in the focus itself, even
+     when there are other parts around it in the identifyFocus input. *)
+  if Option.is_some context.partial_eval then
+    Option.iter (fun types ->
+      ignore (split_at_nonvalue index types pattern.rule.at focus_parts))
+      (proper_types index context);
   let sequence =
     Term.sequence_of_typ index hole_typ
-      (variable_terms slots.left @ flatten concat focus @ variable_terms slots.right)
+      (variable_terms slots.left @ focus_parts @ variable_terms slots.right)
   in
   let left =
     App (name "identifyFocus", focus_args index context pattern.rule.at (rebuild sequence))
@@ -631,13 +638,13 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
       equation_conditions
   ]
 
-(* hint(multiple_rule): the heating rule's instances under substitutions that
+(* hint(substitution_partition): the heating rule's instances under substitutions that
    partition the sequence variables x_1 ... x_k of its heating pattern, in
    order, by the first nonempty one:
      theta_i     = {x_1 |-> nil, ..., x_(i-1) |-> nil, x_i |-> x_i+}
      theta_(k+1) = {x_1 |-> nil, ..., x_k |-> nil} .
    Every ground instance of the rule is an instance of exactly one of them.
-   Each instance keeps all conditions; none is dropped. *)
+   Partitioning alone keeps every condition. *)
 let partition_variables index parts =
   let metadata = Prescan.sort_metadata index in
   let list_sorts =
@@ -684,19 +691,69 @@ let rec without_nil = function
   | App (name, args) -> App (name, List.map without_nil args)
   | (Var _ | Const _) as term -> term
 
-let heat_rules index (context : Hintd.context) label parts left right conditions =
-  if not context.multiple then [rule ~label:(label "heat") left right conditions]
+(* For a singleton group, every successful focus has
+   1 = |left| + |focus| + |right| and |focus| >= 1 (translate_pattern).
+   Thus each residual sequence is nil. Check only the selected source IfPr
+   under this substitution, never change the bindings of a retained rule. *)
+let false_on_singleton index (context : Hintd.context) slots exp =
+  let fail reason =
+    unsupported exp.at
+      ("hint(partial_eval) on " ^ context.source.id.it ^ "/"
+       ^ (Hintd.rule_id context.rule).it ^ ": " ^ reason)
+  in
+  let residuals = slots.left @ slots.right in
+  let lists = partition_variables index (variable_terms residuals) in
+  if List.length lists <> List.length residuals then
+    fail "expected sequence variables around the focus";
+  let sigma = List.map (fun v -> v, Const "nil") lists in
+  let empty_slot e =
+    match Term.translate_exp index e with
+    | Var _ as term when substitute sigma term = Const "nil" -> ()
+    | _ -> fail "expected a residual sequence variable"
+  in
+  let rec eval e =
+    match e.it with
+    | BinE (`OrOp, `BoolT, a, b) ->
+        let x = eval a and y = eval b in x || y
+    | CmpE ((`EqOp | `NeOp) as op, _, a, b) ->
+        begin match a.it, b.it with
+        | ListE [], _ -> empty_slot b
+        | _, ListE [] -> empty_slot a
+        | _ -> fail "expected a comparison with eps"
+        end;
+        op = `EqOp
+    | _ -> fail "expected IfPr with residual sequence comparisons to eps or their disjunction"
+  in
+  not (eval exp)
+
+let heat_rules index (context : Hintd.context) label (before, group, after) slots
+    left right conditions =
+  if not context.partitioned then [rule ~label:(label "heat") left right conditions]
   else
-    match partition_variables index parts with
+    match partition_variables index (before @ group @ after) with
     | [] -> unsupported context.rule.at
-        "multiple_rule: the heating pattern has no sequence variable"
+        "substitution_partition: the heating pattern has no sequence variable"
     | variables ->
+        let prune_singletons =
+          match context.partial_eval with
+          | None -> false
+          | Some exp -> false_on_singleton index context slots exp
+        in
         partition variables
         |> List.mapi (fun position bindings ->
              let apply term = without_nil (substitute bindings term) in
-             rule ~label:(label ("heat-" ^ string_of_int (position + 1)))
-               (apply left) (apply right)
-               (List.map (map_rule_condition_terms apply) conditions))
+             let singleton =
+               match group with
+               | [prefix; _; suffix] ->
+                   apply prefix = Const "nil" && apply suffix = Const "nil"
+               | _ -> false
+             in
+             if prune_singletons && singleton then None
+             else
+               Some (rule ~label:(label ("heat-" ^ string_of_int (position + 1)))
+                 (apply left) (apply right)
+                 (List.map (map_rule_condition_terms apply) conditions)))
+        |> List.filter_map Fun.id
 
 (* The context rule lowered, with its sequence, the configuration around it,
    and the sequence parts before and after the group, which is a run of slot
@@ -901,7 +958,7 @@ let context_transitions index (context : Hintd.context) =
      open_hole ~stacks:(holds (hole_stacks ~proper:context.proper))
        ~opens:(holds (opens_block ~proper:context.proper))
        index context hole_sort hole inner_result lowered.right)
-  @ heat_rules index context label (before @ parts @ after)
+  @ heat_rules index context label (before, parts, after) slots
       left (App ("_~>_", [inner_call; hole])) conditions
   @ [ Eq (App ("_~>_", [inner_result; hole]), lowered.right, [Label (label "cool")]) ]
 
