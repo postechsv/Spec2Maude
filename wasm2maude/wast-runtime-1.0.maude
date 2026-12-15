@@ -16,7 +16,7 @@ mod WASM-WAST-DRIVER is
   var WSHINSTRS : InstrList .
   vars WSHBODY WSHREST : AdmininstrList .
   var WSHCMDS : Commands .
-  var WSHK : KCont .
+  var WSHK : KState .
   var WSHIMPORTS : ImportRefs .
   var WSHENV : InstanceEnv .
   vars WSHID WSHN WSHMIN WSHREQUIRED : Nat .

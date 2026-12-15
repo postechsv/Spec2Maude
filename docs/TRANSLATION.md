@@ -694,22 +694,35 @@ the heating also enters a request that the rule then rejects (`CONST 1  BLOCK` w
 value). The answer is `true` or no result, so these are equations; a rewrite condition there is Unsupported.
 
 **Open holes.** A relation R with a sequence context also gets `KCont` (its configurations and open terms, below R's
-request sort), `KOpen < KCont`, `wrap : KCont -> Request` with `wrap(c) = R(c)`, and `close : KCont -> Config` with
-`close(c) = c`; with `k_proper` on the sequence element also `ProperConfig < Config`, the configuration
-constructor on a `Proper<E>List` sequence (`heatcool.ml:open_declarations`). There is no `KCont ~> H`: a hole term is
-a `KCont` only when open (`KOpen`), so a configuration whose cooling fails is no driver state. For a hole `H` of a
+request sort), `KOpen < KCont`, and `close : KCont -> Config` with `close(c) = c`; with `k_proper` on the sequence
+element also `ProperConfig < Config`, the configuration constructor on a `Proper<E>List` sequence
+(`heatcool.ml:open_declarations`). One step of R returns a `KCont`. There is no `KCont ~> H`: a hole term is a `KCont`
+only when open (`KOpen`), so a configuration whose cooling fails is no driver state.
+
+Between steps, the open holes are a stack behind the configuration that the next step executes, as in K's
+`<k> C ~> K </k>`: `op <_|_> : KCont HoleStack -> KState`, and `close : KState -> Config`. The stack is a list
+with identity, as `LIST` in the Maude prelude: `subsort Hole < HoleStack`, `op nil : -> HoleStack`,
+`op __ : HoleStack HoleStack -> HoleStack [ctor assoc id: nil]`. `< C | H1 H2 >` denotes C plugged into H1, then into
+H2, and `< C | nil >` is C itself. A driver steps C alone
+(`Step(C) => K`) and keeps the stack, so a step does not depend on the number of open holes. For a hole `H` of a
 rule of R whose premise steps R (`heatcool.ml:open_hole`, `heatcool.ml:hole_stacks`):
 
-- `H` stays open over an open term (`op _~>_ : KOpen H -> KOpen`, `wrap(K-OPEN ~> H) = wrap(K-OPEN) ~> H`,
-  `ceq close(K-OPEN ~> H) = close(C') if c' := close(K-OPEN)`) only if its rule reapplies
-  (`hintd.ml:reapplies_with_block`): the rule output is its input with the premise-input variables replaced by the
-  premise-output variables at the same places; those output variables are fresh, distinct, and of the same declared
-  type as their inputs, and the input variables are distinct; every other premise is an `IfPr` that mentions none of
-  these variables. Otherwise `K-OPEN ~> H = close(K-OPEN) ~> H`.
+- `H` stays open over an open term (`op _~>_ : KOpen H -> KOpen`, `ceq close(K-OPEN ~> H) = close(C') if c' :=
+  close(K-OPEN)`) only if its rule reapplies (`hintd.ml:reapplies_with_block`): the rule output is its input with the
+  premise-input variables replaced by the premise-output variables at the same places; those output variables are
+  fresh, distinct, and of the same declared type as their inputs, and the input variables are distinct; every other
+  premise is an `IfPr` that mentions none of these variables. A rule with `k_heatcool`, which is not a sequence
+  context, also needs its execution premise to be its last premise: a premise after it is checked only by the
+  cooling, which an open hole postpones (`test/non-wasm/heatcool-block-late-condition`). A sequence context checks its
+  other premises in the heating. Otherwise `K-OPEN ~> H = close(K-OPEN) ~> H`.
+- An open `H` is a `Hole`. The hole that one step leaves open moves onto the stack
+  (`eq < K-OPEN ~> H | HS > = < K-OPEN | H HS >`), and the hole's cooling equation `c' ~> H = C'` is repeated on
+  the stack (`eq < c' | H HS > = < C' | HS >`), with `ceq close(< C | H HS >) = close(< C' | HS >) if c' := C`.
 - A block hole, whose premise input sequence is by itself a whole constructor argument in the conclusion's
   configuration sequence (exactly one such argument), stays open only if it also opens over a `ProperConfig`
-  (`heatcool.ml:opens_block`): its rule has `k_heatcool_proper` and `k_proper` exists. Then also `op _~>_ : ProperConfig H -> KOpen`, `wrap(K-PROPER ~> H) = R(K-PROPER) ~> H`, and
-  `ceq close(K-PROPER ~> H) = close(C') if c' := K-PROPER`; the cooling plugs only an inner sequence of sort
+  (`heatcool.ml:opens_block`): its rule has `k_heatcool_proper` and `k_proper` exists. Then also
+  `op _~>_ : ProperConfig H -> KOpen`, `ceq close(K-PROPER ~> H) = close(C') if c' := K-PROPER`, and
+  `eq < K-PROPER ~> H | HS > = < K-PROPER | H HS >`; the cooling plugs only an inner sequence of sort
   `NonProper<E>List` (`NPINSTR'*`, `heatcool.ml:nonproper_binding`).
 - A premise of a rule of another relation on R (`Steps/trans` on `Step`) closes the returned term:
   `ceq K-CONT ~> H = ... if c' := close(K-CONT)`.
@@ -737,15 +750,16 @@ and checking them belongs to the hint analyzer:
 **State correspondence.** Every driver takes one step as one rule application whose condition runs the heating:
 
 ```maude
-crl [step] : exec(K) => exec(K2) if wrap(K) => K2 .     --- K K2 : KCont (wasm2maude/*-runtime.maude)
+crl [step] : exec(< C | HS >) => exec(< K | HS >) if Step(C) => K .   --- K : KCont (wasm2maude/*-runtime.maude)
 ```
 
 In the Kripke structure of a module, a state is an equivalence class of terms of the state kind modulo the equations,
 and a transition is one application of a rule at some position of a state term (Maude manual §12.2). The argument of
-`exec` is frozen (§5.3), so the only transition from `exec(K)` is `[step]` at the top. The heating, the
+`exec` is frozen (§5.3), so the only transition from `exec(S)` is `[step]` at the top. The heating, the
 `identifyFocus` search, the inner rule, and the cooling happen inside the proof of its rewrite condition (§5.3), so
-they are not transitions. One transition is one `Step` of the innermost configuration of `K`; the open-hole
-conditions above are meant to make it one source `Step` of `close(K)`. This is a design argument, not a proof.
+they are not transitions; the stack equations are equations. One transition is one `Step` of the configuration `C`
+at the front; the open-hole conditions above are meant to make it one source `Step` of `close(S)`. This is a design
+argument, not a proof.
 
 `Steps` and `Eval_expr` call `Step` through their own heating rules inside rewrite conditions of initialization; the
 context rules are rules of `Step`, so expressions with `LABEL_`, `HANDLER_`, `FRAME_` are stepped as well.
@@ -813,9 +827,11 @@ crl [step-ctxt-instrs-heat-3] : Step(Z ; PINSTR) => ...             --- VALS = I
 eq [step-ctxt-instrs-cool] : (Z' ; INSTR'*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*) = Z' ; (VAL* (INSTR'* INSTR_1*)) .
 
 op _~>_ : KOpen Hole-Step-ctxt-instrs -> KOpen [frozen (2)] .
-eq wrap(K-OPEN ~> K-HOLE) = wrap(K-OPEN) ~> K-HOLE .
 ceq close(K-OPEN ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)) = close(Z' ; (VAL* (INSTR'* INSTR_1*)))
   if Z' ; INSTR'* := close(K-OPEN) .
+subsort Hole-Step-ctxt-instrs < Hole .
+eq < (K-OPEN ~> K-HOLE) | K-STACK > = < K-OPEN | (K-HOLE K-STACK) > .
+eq < (Z' ; INSTR'*) | (hole-Step-ctxt-instrs(VAL*, INSTR_1*) K-STACK) > = < (Z' ; (VAL* (INSTR'* INSTR_1*))) | K-STACK > .
 ```
 
 The group is `VALS PINSTR INSTRS` (`k_heatcool_proper`); `substitution_partition` splits the heating rule by the first
@@ -854,15 +870,16 @@ eq [step-ctxt-label-cool] : (Z' ; NPINSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N
 
 op _~>_ : KOpen Hole-Step-ctxt-label -> KOpen [frozen (2)] .
 op _~>_ : ProperConfig Hole-Step-ctxt-label -> KOpen [frozen (2)] .
-eq wrap(K-PROPER ~> K-HOLE-2) = Step(K-PROPER) ~> K-HOLE-2 .
 ceq close(K-PROPER ~> hole-Step-ctxt-label(INSTR_0*, N-3)) = close(Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*))
   if Z' ; INSTR'* := K-PROPER .
+eq < (K-PROPER ~> K-HOLE-2) | K-STACK > = < K-PROPER | (K-HOLE-2 K-STACK) > .
+eq < (Z' ; NPINSTR'*) | (hole-Step-ctxt-label(INSTR_0*, N-3) K-STACK) > = < (Z' ; (LABEL- N-3 { INSTR_0* } NPINSTR'*)) | K-STACK > .
 ```
 
 `instr*` is the premise's input sequence, so the hint is no sequence context: it splits `instr*` into
 `VALS PINSTR INSTRS`, and a body of values only is not heated. `instr*` is a whole argument of `LABEL_` (a block), so
 the hole stays open while the body is a `ProperInstrList`, and cools only a `NonProperInstrList` body (`NPINSTR'*`).
-The `KOpen` equations for `wrap` and `close` are as in example 3.
+The `KOpen` and stack equations are as in example 3.
 
 ### 5. Step/ctxt-handler
 

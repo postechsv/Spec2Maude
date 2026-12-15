@@ -1,2 +1,2 @@
-search in DRV : exec(1 ; BOX(A)) =>* exec(K) .
-K --> 1 ; BOX(A)
+search in DRV : exec(< 1 ; BOX(A) | nil >) =>* exec(K) .
+K --> < 1 ; BOX(A) | nil >

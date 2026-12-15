@@ -1,4 +1,4 @@
-search in DRV : exec(1 ; 1 ; BOX(A)) =>* exec(K) .
-K --> 0 ; 0 ; BOX(B)
-K --> 0 ; 0 ; BOX(C)
-K --> 1 ; 1 ; BOX(A)
+search in DRV : exec(< 1 ; 1 ; BOX(A) | nil >) =>* exec(K) .
+K --> < 0 ; 0 ; BOX(B) | nil >
+K --> < 0 ; 0 ; BOX(C) | nil >
+K --> < 1 ; 1 ; BOX(A) | nil >

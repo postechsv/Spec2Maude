@@ -263,9 +263,10 @@ independent of `--semantics FILE`, which selects the translated Wasm semantics.
 The WAST runtime is a test runner, not part of the translated semantics:
 
 - It runs one execution per script with `rew`, like the reference
-  interpreter. A running command holds its configuration in `run(C)`, and one
-  rewrite `run(C) => run(C2) if Step(C) => C2` is one source step, as in the
-  `run` runtime; there is no step bound, and `suite-run --timeout` bounds the
+  interpreter. A running command holds its state in `run(< C | HS >)`, the
+  configuration C and its open sequence-context holes HS, and one rewrite
+  `run(< C | HS >) => run(< K | HS >) if Step(C) => K` is one source step, as in
+  the `run` runtime; there is no step bound, and `suite-run --timeout` bounds the
   run. The rewrite condition takes the first successor in Maude's search order,
   the rule declared first. The reference interpreter grows a memory or table
   whenever growth can succeed, and the success rules of `memory.grow` and

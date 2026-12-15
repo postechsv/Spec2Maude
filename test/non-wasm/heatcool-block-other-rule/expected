@@ -1,5 +1,5 @@
-search in DRV : exec(1 ; BOX(A)) =>* exec(K) .
-K --> 1 ; BOX(A)
-K --> 1 ; BOX(B)
-K --> 1 ; BOX(V)
-K --> 1 ; V
+search in DRV : exec(< 1 ; BOX(A) | nil >) =>* exec(K) .
+K --> < 1 ; BOX(A) | nil >
+K --> < 1 ; BOX(B) | nil >
+K --> < 1 ; BOX(V) | nil >
+K --> < 1 ; V | nil >
