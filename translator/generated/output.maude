@@ -38,11 +38,21 @@ mod SPEC2MAUDE-GENERATED is
 
   subsort KCont < Step-Request .
 
+  sort Hole .
+
+  sort HoleStack .
+
+  sort KState .
+
+  subsort Hole < HoleStack .
+
   sort ProperConfig .
 
   subsort ProperConfig < SpectecTerminal .
 
   sort Hole-Step-ctxt-instrs .
+
+  subsort Hole-Step-ctxt-instrs < Hole .
 
   sort Hole-Step-pure .
 
@@ -50,9 +60,15 @@ mod SPEC2MAUDE-GENERATED is
 
   sort Hole-Step-ctxt-label .
 
+  subsort Hole-Step-ctxt-label < Hole .
+
   sort Hole-Step-ctxt-handler .
 
+  subsort Hole-Step-ctxt-handler < Hole .
+
   sort Hole-Step-ctxt-frame .
+
+  subsort Hole-Step-ctxt-frame < Hole .
 
   sort Steps-Request .
 
@@ -1806,9 +1822,15 @@ mod SPEC2MAUDE-GENERATED is
 
   op {_|_|_} : ValList SpectecTerminal InstrList -> FocusTarget [ctor] .
 
-  op wrap : KCont -> Step-Request .
-
   op close : KCont -> SpectecTerminal .
+
+  op nil : -> HoleStack [ctor] .
+
+  op __ : HoleStack HoleStack -> HoleStack [ctor assoc id: nil] .
+
+  op <_|_> : KCont HoleStack -> KState [ctor] .
+
+  op close : KState -> SpectecTerminal .
 
   op _;_ : SpectecTerminal ProperInstrList -> ProperConfig [ctor] .
 
@@ -2274,9 +2296,13 @@ mod SPEC2MAUDE-GENERATED is
 
   vars VALUE-20 VAL* VAL'* VAL*-1 VALS VAL_G* VAL*-REST : ValList .
 
+  var K-CONT : KCont .
+
   var K-OPEN : KOpen .
 
   var K-HOLE : Hole-Step-ctxt-instrs .
+
+  var K-STACK : HoleStack .
 
   var VALS+ : NeValList .
 
@@ -2286,15 +2312,13 @@ mod SPEC2MAUDE-GENERATED is
 
   var K-HOLE-2 : Hole-Step-ctxt-label .
 
-  var K-PROPER : ProperConfig .
-
   var NPINSTR'* : NonProperInstrList .
+
+  var K-PROPER : ProperConfig .
 
   var K-HOLE-3 : Hole-Step-ctxt-handler .
 
   var K-HOLE-4 : Hole-Step-ctxt-frame .
-
-  var K-CONT : KCont .
 
   eq valLift(nil) = nil .
 
@@ -7484,9 +7508,9 @@ mod SPEC2MAUDE-GENERATED is
       /\ size(MUT?) <= 1
       /\ RESULT-3 := with-array(Z, A, I, packfield-(ZT, VAL)) ; nil .
 
-  eq wrap(K-CONFIG) = Step(K-CONFIG) .
-
   eq close(K-CONFIG) = K-CONFIG .
+
+  eq close(< K-CONT | nil >) = close(K-CONT) .
 
   rl [focus-unreachable] : identifyFocus(Z, VAL*, UNREACHABLE, INSTR_1*) => { VAL* | (Z ; UNREACHABLE) | INSTR_1* } .
 
@@ -8290,10 +8314,15 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-array-set-oob] : identifyFocusContext(Z, VAL* (REF.ARRAY-ADDR(A) (CONST(I32, # I) VAL)), ARRAY.SET(X-4), INSTR_1*) = true
     if typecheck(VAL, val) .
 
-  eq wrap(K-OPEN ~> K-HOLE) = wrap(K-OPEN) ~> K-HOLE .
-
   ceq close(K-OPEN ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)) = close(Z' ; (VAL* (INSTR'* INSTR_1*)))
     if Z' ; INSTR'* := close(K-OPEN) .
+
+  eq < (K-OPEN ~> K-HOLE) | K-STACK > = < K-OPEN | (K-HOLE K-STACK) > .
+
+  eq < (Z' ; INSTR'*) | (hole-Step-ctxt-instrs(VAL*, INSTR_1*) K-STACK) > = < (Z' ; (VAL* (INSTR'* INSTR_1*))) | K-STACK > .
+
+  ceq close(< K-CONFIG | (hole-Step-ctxt-instrs(VAL*, INSTR_1*) K-STACK) >) = close(< (Z' ; (VAL* (INSTR'* INSTR_1*))) | K-STACK >)
+    if Z' ; INSTR'* := K-CONFIG .
 
   crl [step-ctxt-instrs-heat-1] : Step(Z ; (VALS+ (PINSTR INSTRS))) => Step(Z ; INSTR*) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
     if identifyFocus(Z, VALS+, PINSTR, INSTRS) => { VAL* | (Z ; INSTR*) | INSTR_1* }
@@ -8630,45 +8659,60 @@ mod SPEC2MAUDE-GENERATED is
 
   eq [step-read-cool] : INSTR'* ~> hole-Step-read(Z) = Z ; INSTR'* .
 
-  eq wrap(K-OPEN ~> K-HOLE-2) = wrap(K-OPEN) ~> K-HOLE-2 .
-
   ceq close(K-OPEN ~> hole-Step-ctxt-label(INSTR_0*, N-3)) = close(Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*))
     if Z' ; INSTR'* := close(K-OPEN) .
 
-  eq wrap(K-PROPER ~> K-HOLE-2) = Step(K-PROPER) ~> K-HOLE-2 .
+  eq < (K-OPEN ~> K-HOLE-2) | K-STACK > = < K-OPEN | (K-HOLE-2 K-STACK) > .
+
+  eq < (Z' ; NPINSTR'*) | (hole-Step-ctxt-label(INSTR_0*, N-3) K-STACK) > = < (Z' ; (LABEL- N-3 { INSTR_0* } NPINSTR'*)) | K-STACK > .
+
+  ceq close(< K-CONFIG | (hole-Step-ctxt-label(INSTR_0*, N-3) K-STACK) >) = close(< (Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*)) | K-STACK >)
+    if Z' ; INSTR'* := K-CONFIG .
 
   ceq close(K-PROPER ~> hole-Step-ctxt-label(INSTR_0*, N-3)) = close(Z' ; (LABEL- N-3 { INSTR_0* } INSTR'*))
     if Z' ; INSTR'* := K-PROPER .
+
+  eq < (K-PROPER ~> K-HOLE-2) | K-STACK > = < K-PROPER | (K-HOLE-2 K-STACK) > .
 
   crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } (VALS (PINSTR INSTRS)))) => Step(Z ; (VALS (PINSTR INSTRS))) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
     if identifyFocusContext(Z, VALS, PINSTR, INSTRS) .
 
   eq [step-ctxt-label-cool] : (Z' ; NPINSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } NPINSTR'*) .
 
-  eq wrap(K-OPEN ~> K-HOLE-3) = wrap(K-OPEN) ~> K-HOLE-3 .
-
   ceq close(K-OPEN ~> hole-Step-ctxt-handler(CATCH*, N-3)) = close(Z' ; (HANDLER- N-3 { CATCH* } INSTR'*))
     if Z' ; INSTR'* := close(K-OPEN) .
 
-  eq wrap(K-PROPER ~> K-HOLE-3) = Step(K-PROPER) ~> K-HOLE-3 .
+  eq < (K-OPEN ~> K-HOLE-3) | K-STACK > = < K-OPEN | (K-HOLE-3 K-STACK) > .
+
+  eq < (Z' ; NPINSTR'*) | (hole-Step-ctxt-handler(CATCH*, N-3) K-STACK) > = < (Z' ; (HANDLER- N-3 { CATCH* } NPINSTR'*)) | K-STACK > .
+
+  ceq close(< K-CONFIG | (hole-Step-ctxt-handler(CATCH*, N-3) K-STACK) >) = close(< (Z' ; (HANDLER- N-3 { CATCH* } INSTR'*)) | K-STACK >)
+    if Z' ; INSTR'* := K-CONFIG .
 
   ceq close(K-PROPER ~> hole-Step-ctxt-handler(CATCH*, N-3)) = close(Z' ; (HANDLER- N-3 { CATCH* } INSTR'*))
     if Z' ; INSTR'* := K-PROPER .
+
+  eq < (K-PROPER ~> K-HOLE-3) | K-STACK > = < K-PROPER | (K-HOLE-3 K-STACK) > .
 
   crl [step-ctxt-handler-heat] : Step(Z ; (HANDLER- N-3 { CATCH* } (VALS (PINSTR INSTRS)))) => Step(Z ; (VALS (PINSTR INSTRS))) ~> hole-Step-ctxt-handler(CATCH*, N-3)
     if identifyFocusContext(Z, VALS, PINSTR, INSTRS) .
 
   eq [step-ctxt-handler-cool] : (Z' ; NPINSTR'*) ~> hole-Step-ctxt-handler(CATCH*, N-3) = Z' ; (HANDLER- N-3 { CATCH* } NPINSTR'*) .
 
-  eq wrap(K-OPEN ~> K-HOLE-4) = wrap(K-OPEN) ~> K-HOLE-4 .
-
   ceq close(K-OPEN ~> hole-Step-ctxt-frame(N-3, F)) = close((S' ; F) ; (FRAME- N-3 { F'' } INSTR'*))
     if (S' ; F'') ; INSTR'* := close(K-OPEN) .
 
-  eq wrap(K-PROPER ~> K-HOLE-4) = Step(K-PROPER) ~> K-HOLE-4 .
+  eq < (K-OPEN ~> K-HOLE-4) | K-STACK > = < K-OPEN | (K-HOLE-4 K-STACK) > .
+
+  eq < ((S' ; F'') ; NPINSTR'*) | (hole-Step-ctxt-frame(N-3, F) K-STACK) > = < ((S' ; F) ; (FRAME- N-3 { F'' } NPINSTR'*)) | K-STACK > .
+
+  ceq close(< K-CONFIG | (hole-Step-ctxt-frame(N-3, F) K-STACK) >) = close(< ((S' ; F) ; (FRAME- N-3 { F'' } INSTR'*)) | K-STACK >)
+    if (S' ; F'') ; INSTR'* := K-CONFIG .
 
   ceq close(K-PROPER ~> hole-Step-ctxt-frame(N-3, F)) = close((S' ; F) ; (FRAME- N-3 { F'' } INSTR'*))
     if (S' ; F'') ; INSTR'* := K-PROPER .
+
+  eq < (K-PROPER ~> K-HOLE-4) | K-STACK > = < K-PROPER | (K-HOLE-4 K-STACK) > .
 
   crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } (VALS (PINSTR INSTRS)))) => Step((S-2 ; F') ; (VALS (PINSTR INSTRS))) ~> hole-Step-ctxt-frame(N-3, F)
     if identifyFocusContext(S-2 ; F', VALS, PINSTR, INSTRS) .

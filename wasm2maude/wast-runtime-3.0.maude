@@ -17,7 +17,7 @@ mod WASM-WAST-DRIVER is
   vars WSHARGS WSHACTUAL : ValList .
   vars WSHBODY WSHINSTRS WSHREST : InstrList .
   var WSHCMDS : Commands .
-  var WSHK : KCont .
+  var WSHK : KState .
   var WSHENV : InstanceEnv .
   vars WSHID WSHTARGET WSHA WSHADDR WSHN WSHMIN WSHREQUIRED WSHBITS : Nat .
 
@@ -75,34 +75,34 @@ mod WASM-WAST-DRIVER is
 
   rl [assert-uninstantiable-exception] :
     script.uninstantiable(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
-        (REF.EXN-ADDR(WSHA) THROW-REF)))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
+        (REF.EXN-ADDR(WSHA) THROW-REF) | nil >))
     => script.ready(WSHS, WSHENV, WSHCMDS) .
 
   rl [call-exception] :
     script.ready(WSHS, WSHENV, commands.cons(command.exception(WSHID,
       action.invoke(WSHTARGET, WSHNAME, WSHARGS)), WSHCMDS))
     => script.exception(WSHID, WSHENV, WSHCMDS,
-      run(invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS))) .
+      run(< invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS) | nil >)) .
   rl [exception-done] :
     script.exception(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
-        (REF.EXN-ADDR(WSHA) THROW-REF)))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
+        (REF.EXN-ADDR(WSHA) THROW-REF) | nil >))
     => script.ready(WSHS, WSHENV, WSHCMDS) .
   rl [exception-trap] :
     script.exception(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP | nil >))
     => script.wrong-assertion(WSHID) .
   crl [exception-normal] :
     script.exception(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL | nil >))
     => script.wrong-assertion(WSHID)
     if runtimeResults(WSHACTUAL) = true .
 
   rl [exhaustion-exception] :
     script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
-        (REF.EXN-ADDR(WSHA) THROW-REF)))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
+        (REF.EXN-ADDR(WSHA) THROW-REF) | nil >))
     => script.wrong-assertion(WSHID) .
   --- SpecTec has no call-stack limit: assert_exhaustion passes once the frame
   --- depth of the configuration exceeds the bound (--call-depth), so a PASS is
