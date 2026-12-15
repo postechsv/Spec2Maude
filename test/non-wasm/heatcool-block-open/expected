@@ -1,4 +1,4 @@
-search in DRV : exec(1 ; BOX(A)) =>* exec(K) .
-K --> (1 ; B) ~> hole-Step-box
-K --> 1 ; BOX(A)
-K --> 1 ; BOX(V)
+search in DRV : exec(< 1 ; BOX(A) | nil >) =>* exec(K) .
+K --> < 1 ; B | hole-Step-box >
+K --> < 1 ; BOX(A) | nil >
+K --> < 1 ; BOX(V) | nil >

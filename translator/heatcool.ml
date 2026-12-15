@@ -497,11 +497,15 @@ let proper_config index (context : Hintd.context) =
 (* A configuration in sequence-context holes, KCont: C ~> H1 ~> ... denotes
    C plugged into H1, ...; with k_proper a block hole stays open while
    its inner sequence is Proper. KOpen is such an open term: its innermost
-   configuration is a ProperConfig. wrap steps the innermost configuration
-   of a KOpen, and close plugs every hole, where a premise needs the
-   configuration itself. *)
+   configuration is a ProperConfig. One step returns a KCont; close plugs
+   every hole, where a premise needs the configuration itself.
+   Between steps, the open holes are a stack behind the configuration that
+   the next step executes (K's k cell, C ~> K):
+     < C | H1 H2 >   denotes   C plugged into H1, then into H2.
+   The stack is a list with identity nil, as LIST in the Maude prelude.
+   A driver steps C alone, Step(C) => K, and keeps the stack. *)
 let open_declarations index (context : Hintd.context) =
-  (* A KCont holds configurations only: wrap has no place for the
+  (* A KCont holds configurations only: there is no place for the
      arguments of a relation with parameters. *)
   if context.source.params <> [] then
     unsupported context.rule.at
@@ -509,16 +513,25 @@ let open_declarations index (context : Hintd.context) =
   let name = helper index context in
   let config_sort = Term.translate_sort index context.frame.config_typ in
   let config = Var (generated_variable "K-CONFIG" config_sort) in
+  let cont = Var (generated_variable "K-CONT" (name "KCont")) in
   [ SortDecl (name "KCont")
   ; SortDecl (name "KOpen")
   ; SubsortDecl (config_sort, name "KCont")
   ; SubsortDecl (name "KOpen", name "KCont")
   ; SubsortDecl (name "KCont", request_sort index context)
-  ; op (name "wrap") [name "KCont"] (request_sort index context)
   ; op (name "close") [name "KCont"] config_sort
-  ; Eq (App (name "wrap", [config]),
-        App (Prescan.rel_name index context.source.id, [config]), [])
   ; Eq (App (name "close", [config]), config, [])
+  ; SortDecl (name "Hole")
+  ; SortDecl (name "HoleStack")
+  ; SortDecl (name "KState")
+  ; SubsortDecl (name "Hole", name "HoleStack")
+  ; op ~attrs:[Ctor] "nil" [] (name "HoleStack")
+  ; op ~attrs:[Ctor; Assoc; Id (Const "nil")] "__"
+      [name "HoleStack"; name "HoleStack"] (name "HoleStack")
+  ; op ~attrs:[Ctor] "<_|_>" [name "KCont"; name "HoleStack"] (name "KState")
+  ; op (name "close") [name "KState"] config_sort
+  ; Eq (App (name "close", [App ("<_|_>", [cont; Const "nil"])]),
+        App (name "close", [cont]), [])
   ]
   @ match proper_config index context with
     | None -> []
@@ -807,23 +820,37 @@ let hole_stacks ~proper index (context : Hintd.context) (source : Hintd.relation
 
 (* The KCont declarations of a hole of a sequence-context relation. With
    [stacks], a hole around a KOpen is open; with [opens] too, so is a hole
-   around a ProperConfig, and wrap steps inside it. close plugs the hole. *)
-let open_hole ~stacks ~opens index (context : Hintd.context) hole_sort hole result right =
+   around a ProperConfig. close plugs the hole. An open hole that one step
+   returns moves onto the stack, where [cool], the hole's cooling equation
+   (c' ~> H = C'), plugs it back:
+     eq < K-OPEN ~> H | HS > = < K-OPEN | H HS > .
+     eq < c' | H HS > = < C' | HS > .                                       *)
+let open_hole ~stacks ~opens ~cool index (context : Hintd.context) hole_sort hole
+    result right =
   let name = helper index context in
   let kopen = Var (generated_variable "K-OPEN" (name "KOpen")) in
   let open_hole = Var (generated_variable "K-HOLE" hole_sort) in
-  let wrap term = App (name "wrap", [term]) in
+  let stack = Var (generated_variable "K-STACK" (name "HoleStack")) in
+  let state term holes = App ("<_|_>", [term; holes]) in
+  let push term = App ("_ _", [term; stack]) in
   let close term = App (name "close", [term]) in
+  let config = Var (generated_variable "K-CONFIG"
+                      (Term.translate_sort index context.frame.config_typ)) in
+  let cool_left, cool_right = cool in
   (* Over an open term the hole stays open only if its rule applies again
      to its own output (stacks); otherwise the open term is closed and the
      hole plugged. A hole over anything else is a request (R(c) ~> H), not
      a KCont: if its cooling fails, it is no state of the driver. *)
   (if stacks then
        [ op ~attrs:[Frozen [2]] "_~>_" [name "KOpen"; hole_sort] (name "KOpen")
-       ; Eq (wrap (App ("_~>_", [kopen; open_hole])),
-             App ("_~>_", [wrap kopen; open_hole]), [])
        ; Ceq (close (App ("_~>_", [kopen; hole])), close right,
-              [MatchCond (result, close kopen)], []) ]
+              [MatchCond (result, close kopen)], [])
+       ; SubsortDecl (hole_sort, name "Hole")
+       ; Eq (state (App ("_~>_", [kopen; open_hole])) stack,
+             state kopen (push open_hole), [])
+       ; Eq (state cool_left (push hole), state cool_right stack, [])
+       ; Ceq (close (state config (push hole)), close (state right stack),
+              [MatchCond (result, config)], []) ]
      else
        [ Eq (App ("_~>_", [kopen; open_hole]),
              App ("_~>_", [close kopen; open_hole]), []) ])
@@ -831,12 +858,10 @@ let open_hole ~stacks ~opens index (context : Hintd.context) hole_sort hole resu
     | true, Some (proper, _) ->
         let config = Var (generated_variable "K-PROPER" proper) in
         [ op ~attrs:[Frozen [2]] "_~>_" [proper; hole_sort] (name "KOpen")
-        ; Eq (wrap (App ("_~>_", [config; open_hole])),
-              App ("_~>_",
-                   [App (Prescan.rel_name index context.source.id, [config]);
-                    open_hole]), [])
         ; Ceq (close (App ("_~>_", [config; hole])), close right,
                [MatchCond (result, config)], [])
+        ; Eq (state (App ("_~>_", [config; open_hole])) stack,
+              state config (push open_hole), [])
         ]
     | _ -> []
 
@@ -900,6 +925,7 @@ let context_transitions index (context : Hintd.context) =
      in
      open_hole ~stacks:(holds (hole_stacks ~proper:context.proper))
        ~opens:(holds (opens_block ~proper:context.proper))
+       ~cool:(inner_result, lowered.right)
        index context hole_sort hole inner_result lowered.right)
   @ heat_rules index context label (before @ parts @ after)
       left (App ("_~>_", [inner_call; hole])) conditions
@@ -1169,16 +1195,26 @@ let heatcool_rule index (heated : Hintd.heatcool) =
         let opened, returned, right, rest =
           match sequence_context index target with
           | Some context when target.it = source.id.it ->
+              (* A premise after this one is checked only by the cooling, which
+                 an open hole postpones: such a hole is plugged at every step. *)
+              let last =
+                match List.rev prems with
+                | final :: _ -> final == premise
+                | [] -> false
+              in
               let opens =
-                opens_block ~proper:heated.proper index context source heated.rule premise
+                last
+                && opens_block ~proper:heated.proper index context source heated.rule premise
               in
               let np =
                 if opens then nonproper_binding index context result heated.rule.at
                 else []
               in
               open_hole
-                ~stacks:(hole_stacks ~proper:heated.proper index context source heated.rule premise)
-                ~opens index context sort hole result right,
+                ~stacks:(last
+                         && hole_stacks ~proper:heated.proper index context source heated.rule premise)
+                ~opens ~cool:(substitute np result, substitute np right)
+                index context sort hole result right,
               App ("_~>_", [substitute np result; hole]), substitute np right,
               List.map (map_rule_condition_terms (substitute np)) rest
           | Some context ->

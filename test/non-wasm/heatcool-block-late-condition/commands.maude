@@ -1,0 +1,12 @@
+mod DRV is
+  protecting SPEC2MAUDE-GENERATED .
+  sort St .
+  op exec : KState -> St [ctor frozen (1)] .
+  var K-CFG : SpectecTerminal .
+  var K : KState .
+  var K2 : KCont .
+  var HS : HoleStack .
+  crl [step] : exec(< K-CFG | HS >) => exec(< K2 | HS >) if Step(K-CFG) => K2 .
+endm
+search in DRV : exec(< 1 ; BOX(0, A) | nil >) =>* exec(K) .
+search in DRV : exec(< 1 ; BOX(1, A) | nil >) =>* exec(K) .

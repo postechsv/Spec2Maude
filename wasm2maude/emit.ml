@@ -25,7 +25,7 @@ let instantiate_term store module_ imports =
 let invoke store address arguments =
   T.app "invoke" [store; address; arguments]
 
-let step config = T.app "wrap" [config]
+let step config = T.app "Step" [config]
 
 type runtime_terms = {
   function_export : string;
@@ -114,7 +114,7 @@ let runtime_terms name =
       (variable (name "inputModule")) empty
     |> render
   in
-  let step = step (variable "K") |> render in
+  let step = step (variable "C") |> render in
   let initialized = pair z empty |> render in
   let finished = pair z (variable "RESULT") |> render in
   let store = T.app "spectec-store" [z] in
@@ -166,9 +166,9 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "mod %s is\n  protecting WASM-BUILTINS .\n\n" module_name;
   emit "  sort %s .\n" state;
   emit "  op %s : ValList -> %s [ctor] .\n" (name "call") state;
-  emit "  op %s : KCont ValList -> %s [ctor frozen (1)] .\n"
+  emit "  op %s : KState ValList -> %s [ctor frozen (1)] .\n"
     (name "init") state;
-  emit "  op %s : KCont -> %s [ctor frozen (1)] .\n"
+  emit "  op %s : KState -> %s [ctor frozen (1)] .\n"
     (name "exec") state;
   emit "  op %s : ValList -> %s [ctor] .\n\n" (name "result") state;
   emit "  op %s : -> SpectecTerminal .\n" (name "inputModule");
@@ -176,7 +176,7 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "  op %s : -> SpectecTerminal .\n" (name "emptyStore");
   emit "  op %s : SpectecTerminals SpectecTerminals ~> Nat .\n" (name "findFunc");
   emit "\n";
-  emit "  vars C Z : SpectecTerminal .\n  vars K K2 : KCont .\n";
+  emit "  vars C Z : SpectecTerminal .\n  var K : KCont .\n  var HS : HoleStack .\n";
   emit "  var NAME : SpectecTerminals .\n";
   emit "  vars ARGS RESULT : ValList .\n  vars ADDR MAP-SIZE MAP-INDEX : Nat .\n";
   emit "  var MAP : TerminalMap .\n\n";
@@ -184,18 +184,20 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "  eq %s = %s .\n" (name "inputName") (render (Encode.name export));
   emit "  eq %s = %s .\n\n" (name "emptyStore") (render (empty_store ()));
   emit "%s\n" (export_lookup name runtime);
-  (* One rewrite of init or exec is one source step: the condition
-     wrap(K) => K2 runs Step on the innermost configuration of K, with the
-     heating, the inner rule, and the cooling of hint(k_heatcool) rules. *)
-  emit "  crl [%s] : %s(ARGS) => %s(C, ARGS)\n    if %s => C .\n"
+  (* One rewrite of init or exec is one source step. A state < C | HS > is
+     the configuration C that the next step executes and the open
+     sequence-context holes HS; the condition Step(C) => K runs one step of
+     C with the heating, the inner rule, and the cooling of hint(k_heatcool)
+     rules, and the holes it leaves open move onto HS. *)
+  emit "  crl [%s] : %s(ARGS) => %s(< C | nil >, ARGS)\n    if %s => C .\n"
     (name "instantiate") (name "call") (name "init") runtime.instantiate;
-  emit "  crl [%s] : %s(K, ARGS) => %s(K2, ARGS)\n    if %s => K2 .\n"
+  emit "  crl [%s] : %s(< C | HS >, ARGS) => %s(< K | HS >, ARGS)\n    if %s => K .\n"
     (name "init-step") (name "init") (name "init") runtime.step;
-  emit "  rl [%s] : %s(%s, ARGS) => %s(%s) .\n"
+  emit "  rl [%s] : %s(< %s | nil >, ARGS) => %s(< %s | nil >) .\n"
     (name "invoke") (name "init") runtime.initialized (name "exec") runtime.invocation;
-  emit "  crl [%s] : %s(K) => %s(K2)\n    if %s => K2 .\n"
+  emit "  crl [%s] : %s(< C | HS >) => %s(< K | HS >)\n    if %s => K .\n"
     (name "step") (name "exec") (name "exec") runtime.step;
-  emit "  rl [%s] : %s(%s) => %s(RESULT) .\nendm\n"
+  emit "  rl [%s] : %s(< %s | nil >) => %s(RESULT) .\nendm\n"
     (name "finished") (name "exec") runtime.finished (name "result");
   Buffer.contents buffer
 

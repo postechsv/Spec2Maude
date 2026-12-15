@@ -83,11 +83,11 @@ mod WASM-WAST-CORE is
 
   op script.ready : SpectecTerminal InstanceEnv Commands
     -> ScriptState [ctor] .
-  --- run(K) holds the configuration of a running command, possibly in
-  --- sequence-context holes that stay open (KCont). One rewrite of run is one
-  --- source step: the condition wrap(K) => K2 runs Step on the innermost
-  --- configuration, with the heating, the inner rule, and the cooling of
-  --- hint(k_heatcool) rules, and takes the
+  --- run(< C | HS >) holds the configuration C of a running command that the
+  --- next step executes, and the sequence-context holes HS that stay open
+  --- around it (KState). One rewrite of run is one source step: the
+  --- condition Step(C) => K runs one step of C, with the heating, the inner
+  --- rule, and the cooling of hint(k_heatcool) rules, and takes the
   --- first successor in Maude's search order, the rule declared first. Where
   --- memory.grow or table.grow can both succeed and fail, that is the success
   --- rule, as in the reference interpreter. The command's completion rules
@@ -95,7 +95,7 @@ mod WASM-WAST-CORE is
   --- execution like the reference interpreter, so this driver is meant for
   --- rew, not for search or model checking.
   sort Run .
-  op run : KCont -> Run [ctor frozen (1)] .
+  op run : KState -> Run [ctor frozen (1)] .
   op script.module : Nat InstanceEnv Commands Run -> ScriptState [ctor] .
   op script.return : Nat InstanceEnv ResultPatterns Commands Run
     -> ScriptState [ctor] .
@@ -126,7 +126,10 @@ mod WASM-WAST-CORE is
   vars WSHARGS WSHACTUAL : ValList .
   var WSHINSTRS : InstrList .
   var WSHCMDS : Commands .
-  vars WSHK WSHK2 : KCont .
+  var WSHK : KState .
+  var WSHK2 : KCont .
+  var WSHC0 : SpectecTerminal .
+  var WSHHS : HoleStack .
   vars WSHIMPORTS WSHIMPORTS2 : ImportRefs .
   var WSHREQUIREMENT : ImportRequirement .
   var WSHLINK : LinkResult .
@@ -228,13 +231,13 @@ mod WASM-WAST-CORE is
     if match.value(WSHVALUE, WSHPATTERN) = match.yes .
   eq match.any(WSHVALUE, WSHALTERNATIVES) = match.no [owise] .
 
-  crl [step] : run(WSHK) => run(WSHK2)
-    if wrap(WSHK) => WSHK2 .
+  crl [step] : run(< WSHC0 | WSHHS >) => run(< WSHK2 | WSHHS >)
+    if Step(WSHC0) => WSHK2 .
 
   crl [module-start] :
     script.ready(WSHS, WSHENV,
       commands.cons(command.module(WSHID, WSHM, WSHIMPORTS), WSHCMDS))
-    => script.module(WSHID, WSHENV, WSHCMDS, run(WSHC))
+    => script.module(WSHID, WSHENV, WSHCMDS, run(< WSHC | nil >))
     if link.ok(WSHEXPORTS) := linkImports(WSHS, WSHENV, WSHIMPORTS)
        /\ instantiate(WSHS, WSHM, WSHEXPORTS) => WSHC .
   crl [module-link-error] :
@@ -244,7 +247,7 @@ mod WASM-WAST-CORE is
     if linkImports(WSHS, WSHENV, WSHIMPORTS) = link.error .
   rl [module-done] :
     script.module(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHMI)) }) ; nil))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHMI)) }) ; nil | nil >))
     => script.ready(WSHS, instances.concat(instances.entry(WSHID, WSHMI), WSHENV), WSHCMDS) .
 
   rl [assert-uninstantiable-static-link-error] :
@@ -259,16 +262,16 @@ mod WASM-WAST-CORE is
   crl [assert-uninstantiable-start] :
     script.ready(WSHS, WSHENV,
       commands.cons(command.uninstantiable(WSHID, WSHM, WSHIMPORTS), WSHCMDS))
-    => script.uninstantiable(WSHID, WSHENV, WSHCMDS, run(WSHC))
+    => script.uninstantiable(WSHID, WSHENV, WSHCMDS, run(< WSHC | nil >))
     if link.ok(WSHEXPORTS) := linkImports(WSHS, WSHENV, WSHIMPORTS)
        /\ instantiate(WSHS, WSHM, WSHEXPORTS) => WSHC .
   rl [assert-uninstantiable-trap] :
     script.uninstantiable(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP | nil >))
     => script.ready(WSHS, WSHENV, WSHCMDS) .
   rl [assert-uninstantiable-normal] :
     script.uninstantiable(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; nil))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; nil | nil >))
     => script.wrong-assertion(WSHID) .
 
   rl [call-return] :
@@ -276,7 +279,7 @@ mod WASM-WAST-CORE is
       command.return(WSHID, action.invoke(WSHTARGET, WSHNAME, WSHARGS),
         WSHEXPECTED), WSHCMDS))
     => script.return(WSHID, WSHENV, WSHEXPECTED, WSHCMDS,
-      run(invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS))) .
+      run(< invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS) | nil >)) .
   eq returned(match.yes, WSHS, WSHENV, WSHCMDS, WSHID, WSHACTUAL, WSHEXPECTED) =
     script.ready(WSHS, WSHENV, WSHCMDS) .
   eq returned(match.no, WSHS, WSHENV, WSHCMDS, WSHID, WSHACTUAL, WSHEXPECTED) =
@@ -292,7 +295,7 @@ mod WASM-WAST-CORE is
        /\ typecheck(WSHACTUAL, instr) .
   crl [return-done] :
     script.return(WSHID, WSHENV, WSHEXPECTED, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL | nil >))
     => returned(match.values(WSHACTUAL, WSHEXPECTED),
          WSHS, WSHENV, WSHCMDS, WSHID, WSHACTUAL, WSHEXPECTED)
     if runtimeResults(WSHACTUAL) = true .
@@ -301,20 +304,20 @@ mod WASM-WAST-CORE is
     script.ready(WSHS, WSHENV, commands.cons(command.trap(WSHID,
       action.invoke(WSHTARGET, WSHNAME, WSHARGS)), WSHCMDS))
     => script.trap(WSHID, WSHENV, WSHCMDS,
-      run(invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS))) .
+      run(< invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS) | nil >)) .
   rl [trap-done] :
     script.trap(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP | nil >))
     => script.ready(WSHS, WSHENV, WSHCMDS) .
 
   rl [call-action] :
     script.ready(WSHS, WSHENV, commands.cons(command.do(WSHID,
       action.invoke(WSHTARGET, WSHNAME, WSHARGS)), WSHCMDS))
     => script.action(WSHID, WSHENV, WSHCMDS,
-      run(invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS))) .
+      run(< invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS) | nil >)) .
   crl [action-done] :
     script.action(WSHID, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL | nil >))
     => script.ready(WSHS, WSHENV, WSHCMDS)
     if runtimeResults(WSHACTUAL) = true .
 
@@ -331,14 +334,14 @@ mod WASM-WAST-CORE is
     script.ready(WSHS, WSHENV, commands.cons(command.exhaustion(WSHID,
       WSHREQUIRED, action.invoke(WSHTARGET, WSHNAME, WSHARGS)), WSHCMDS))
     => script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS,
-      run(invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS))) .
+      run(< invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS) | nil >)) .
   rl [exhaustion-trap] :
     script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP | nil >))
     => script.wrong-assertion(WSHID) .
   crl [exhaustion-normal] :
     script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS,
-      run((WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL))
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL | nil >))
     => script.wrong-assertion(WSHID)
     if runtimeResults(WSHACTUAL) = true .
 
