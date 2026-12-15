@@ -1,0 +1,2 @@
+search in SPEC2MAUDE-GENERATED : member(3, (# 3) (# 5)) =>! X:Nat .
+search in SPEC2MAUDE-GENERATED : member(4, (# 3) (# 5)) =>! X:Nat .

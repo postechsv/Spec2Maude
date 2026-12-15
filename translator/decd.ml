@@ -509,10 +509,7 @@ let disjoint_clauses id clauses translate =
 (* Complete DecD *)
 let translate index id params result_typ clauses =
   let builtin = has_hint index id "builtin" in
-  let choice = Prescan.has_membership_choice index id in
   let rule = has_hint index id "maude_rule" in
-  if not builtin && choice && rule then
-    raise (Unsupported "membership choice conflicts with hint(maude_rule)");
   (* A builtin is implemented by hand: the builtin files declare its
      operator, with its arrow, and give its equations. *)
   if builtin && has_hint index id "maude_kind" then
@@ -520,7 +517,7 @@ let translate index id params result_typ clauses =
   if builtin then []
   else
   let header =
-    if choice || rule then translate_request_header index id params result_typ
+    if rule then translate_request_header index id params result_typ
     else [translate_decl index id params result_typ]
   in
   if not (Prescan.definition_body_supported index id) then
@@ -534,7 +531,7 @@ let translate index id params result_typ clauses =
     let owise prepared = translate_equation_clause ~attrs:[Owise] prepared [] in
     header
     @
-    if choice then ordered (translate_clause index id)
+    if Prescan.has_membership_choice index id then ordered (translate_clause index id)
     else if rule then ordered translate_rule_clause
     else ordered ~owise (translate_equation_clause ?attrs:None)
 

@@ -1,0 +1,20 @@
+syntax small = SMALL nat
+  -- if nat < 2
+
+def $make(nat) : small
+def $make(n) = SMALL n
+
+def $bounded(nat) : small
+def $bounded(n) = SMALL $(n \ 2)
+
+def $id(nat) : nat
+def $id(n) = n
+
+def $next(nat) : nat
+def $next(n) = $(n + 1)
+
+def $apply(def $f(nat) : nat, nat) : small
+def $apply($f, n) = SMALL $f(n)
+
+def $pair(nat) : (small, small) hint(maude_kind)
+def $pair(n) = ($apply($id, n), $apply($next, n))

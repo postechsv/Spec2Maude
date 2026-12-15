@@ -59,11 +59,10 @@ that moves on to the next clause or rule, so it is stuck). The translation follo
   payload type, quantifiers, and premises (Wasm 1.0/2.0 `instr <: admininstr`, where `admininstr` includes `instr`),
   a source value already satisfies them and nothing is added. Other rechecked `SubE` premises and those of field update
   (`SUB-STR`, `UPD-DOT`), and `StrE` with field premises, are not instantiated and are rejected (`Unsupported`).
-- Number and logic operations without variables are replaced by values before translation (`def.ml:fold_ground`,
-  `Xl.Num`/`Xl.Bool`). They are replaced only when both operands are literals and the operation is defined;
-  `1 \ 0` or `0 * e` (computing e may fail) are left as they are. The same function is used for constant expressions produced by
-  instantiation, and a check that became `true` is omitted. Example: `2^32 - 1` →
-  `4294967295`, and the `0 <= 0 <= 255` check of a memory byte is omitted.
+- Only instantiated case conditions undergo literal folding (`Def.fold_ground`).
+  It evaluates defined numeric and Boolean operations on literals and drops a check that reduces to
+  `true`. For example, the byte check `0 <= 0 <= 255` disappears before iteration over a zero-filled
+  memory. Operations with undefined results or nonliteral operands remain in the expression.
 
 SpecTec [Language.md][type-premises] describes premises as "invariants not checked when a value is constructed",
 and the interpreter (AL) does not check them either. The formal IL checks them, and the translation follows the formal IL.
@@ -360,8 +359,11 @@ by the left size. The result is the same regardless of the order of shifting. Us
 value itself as a list, range read) are rejected (`Unsupported`). `map-write-range` writes the n elements of s one by
 one with `map-write`, so it is defined only for `i + n <= size`, like the list range update.
 
-The nondeterministic membership choice helper selects a possible element with a prefix/selected element/suffix matching rule.
-It keeps the source choice meaning, boxing, and frozen arguments.
+For a definition with `hint(maude_rule)`, a final premise `x <- xs` that binds the returned variable
+`x` from a known collection generates a choice helper. Its rule matches a prefix, a selected element
+and a suffix. The definition's equations preserve clause order, including when the chosen collection
+is empty. A binding choice in an unmarked definition is unsupported. If `x` is already bound, the
+premise is an ordinary membership test.
 Bitwise logic operations use native Nat operations that keep the width/operand conditions.
 CLZ/CTZ and fixed-size chunks are implemented by matching, and the recursive computations that build the actual result,
 such as encoding, accumulation, and reversal, remain.
@@ -440,7 +442,7 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `substitution_partition` (rule) | On a `k_heatcool "v_1 ... v_k"` rule: the heating rule becomes instances whose substitutions partition the sequence variables of its pattern by the first nonempty one; every instance keeps all conditions (`heatcool.ml:heat_rules`). |
 | `identifyFocus "i_1 ... i_k"` (rule) | The `identifyFocus` rule made from this rule keeps its premises `i_1 < ... < i_k` (counted from 1 in the source rule), in source order, as conditions. Use it for enabling conditions: premises that decide whether the rule applies to the focus without computing its result, such as a premise that fixes the length of an input part (the `n` of `val^n`, `Step_read/block`: `-- if $blocktype_(z, bt) = t_1^m -> t_2^n`) or one that tells rules with the same input pattern apart (`Step/call_ref-func` and `-hostfunc-res`: `-- if fi.CODE = FUNC x (LOCAL t)* (instr*)` / `_HOSTFUNC hf`). A premise that computes the step's effect (`$hostcall`) is left to the rule, so the focus does not compute it twice. Ignored when the spec has no `k_heatcool` sequence context (there are no `identifyFocus` rules). Rejected: a rule that gives no `identifyFocus` rule while a sequence context exists, a missing or repeated position, an execution premise, `otherwise`, an iterated premise. |
 | `maude_kind` | Declares the result of a function with the partial arrow `~>`. A general function without this hint is declared with `->`. A function that contains a case premise check is also `~>` ([value construction and type constraints](#value-construction-and-type-constraints)). |
-| `maude_rule` | Translates a function that needs a rewrite premise to a request/rule. It keeps the source result and the possible branches. |
+| `maude_rule` | Selects rewriting for a definition with a rewrite premise or a final membership choice. The latter uses a choice rule and equations for the clauses. |
 | `inverse $g` | Obtains a missing argument with the declared inverse function g and rechecks the pattern and the forward result. The argument order and signature are checked. |
 | `builtin` | Generates nothing. The handwritten files declare the operator with its arrow (`translator/builtins/wasm-VERSION-ops.maude`, module `SPEC2MAUDE-BUILTIN-OPS`, on `core-ops.maude` and, for 2.0 and 3.0, `vector-ops.maude`) and implement it (`wasm-VERSION.maude` on `core.maude` and `vector.maude`). The generated module includes `SPEC2MAUDE-BUILTIN-OPS`. An operator declared with `~>` has memberships (`mb`/`cmb`) in the implementation files for the inputs of its formal domain where it has a result, and only there (`cmb extend--(MB_M, MB_N, U, MB_I) : Nat if MB_I < 2 ^ MB_N .`). The domain follows the IL definition where it differs from the prose of `numerics.rst`: signed `$extend__` at width `0` has no result (the IL uses `2^(N-1)`), while the prose formula gives `0`. A builtin without an operator in the `--builtins` files, or with `maude_kind`, is rejected. |
 | `maude_compute` | Translates the relation to a partial operation that computes the output after one plain `~~` or `:`. |

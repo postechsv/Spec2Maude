@@ -670,13 +670,13 @@ let membership_choice_shape definition clause =
       | _ -> None
       end
 
-let collect_membership_choices defs =
+let collect_membership_choices hints defs =
   List.concat_map
     (fun def ->
       match def.it with
-      | DecD (id, _, _, clauses) ->
+      | DecD (id, _, _, clauses) when has_dec_hint_in hints id.it "maude_rule" ->
           List.filter_map (membership_choice_shape id.it) clauses
-      | TypD _ | RelD _ | GramD _ | HintD _ | RecD _ -> [])
+      | DecD _ | TypD _ | RelD _ | GramD _ | HintD _ | RecD _ -> [])
     defs
 
 
@@ -1079,7 +1079,7 @@ let name_rewrite_sorts registry hints definitions membership_choices =
   definitions
   |> List.filter_map (fun (source, _, _) ->
        let is_choice = StringSet.mem source choice_definitions in
-       if has_dec_hint_in hints source "maude_rule" || is_choice then
+       if has_dec_hint_in hints source "maude_rule" then
          let name = registered registry DefName source in
          let suffix = if is_choice then "-Request" else "-Config" in
          Some (source, fresh_name registry.reserved registry.used (name ^ suffix))
@@ -1198,7 +1198,7 @@ let scan ?(case_premises = []) ?(result_case_premises = []) ?(partial_defs = [])
       defs
   in
   let hints = collect_hints script in
-  let membership_choices = collect_membership_choices defs in
+  let membership_choices = collect_membership_choices hints defs in
   let inverses =
     definitions
     |> List.filter_map (fun (source, _, _) ->
@@ -1392,7 +1392,7 @@ let has_membership_choice index id =
     index.membership_choices
 
 let definition_requires_rewrite index id =
-  has_dec_hint index id "maude_rule" || has_membership_choice index id
+  has_dec_hint index id "maude_rule"
 
 let rewrite_sort index id =
   match List.assoc_opt id.it index.rewrite_sorts with

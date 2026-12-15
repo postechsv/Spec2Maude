@@ -1,0 +1,3 @@
+def $member(nat, nat*) : nat hint(maude_kind)
+def $member(m, n*) = m
+  -- if m <- n*

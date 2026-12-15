@@ -764,7 +764,7 @@ let stored_script script =
   in
   List.map transform script
 
-(* Operations on literals, such as 2^32 - 1, are replaced by their value
+(* In instantiated case premises, operations on literals are replaced by their value
  * (Xl.Num, Xl.Bool), innermost first by Decd.map_exp. An undefined operation,
  * such as 1 \ 0, is kept, and so is any operation on a non-literal, even
  * 0 * e: the IL evaluates e first (Step_exp/BIN), which may fail. *)
@@ -786,8 +786,6 @@ let fold_ground e =
     | _ -> None
   in
   match it with Some it -> {e with it} | None -> e
-
-let fold_script script = List.map (Decd.map_def fold_ground) script
 
 (* A use of a variable has the type of its binder. The elaborator may note a
  * use with an equivalent type instead (val* as instr* when val and instr have
@@ -1327,7 +1325,7 @@ let check_stored_patterns index script =
 let translate_script ?(builtin_names = []) script =
   let script =
     binder_type_script
-      (fold_script (stored_script (specialize_script (assume_script script))))
+      (stored_script (specialize_script (assume_script script)))
   in
   let index = Prescan.scan ~builtin_names script in
   let bodiless = check_stored_patterns index script in
