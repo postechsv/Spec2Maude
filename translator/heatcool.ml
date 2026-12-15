@@ -2,7 +2,7 @@
  * cooling (split/plug, K book 5.4.5). Hintd supplies the validated rule
  * shapes; this module constructs the statements.
  *
- * With k_unfold_bridge a single execution premise is specialized below.
+ * With unfold_bridge a single execution premise is specialized below.
  * Otherwise C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'
  * heats by a rule into a request of its first execution premise and resumes
  * the next premise, then the conclusion, by equations:
@@ -1355,7 +1355,7 @@ let unfold_bridge cache index (heated : Hintd.heatcool) =
   let RuleD (id, _, _, _, premises) = heated.rule.it in
   let fail reason =
     unsupported heated.rule.at
-      ("RuleD " ^ source.id.it ^ "/" ^ id.it ^ ": k_unfold_bridge " ^ reason)
+      ("RuleD " ^ source.id.it ^ "/" ^ id.it ^ ": unfold_bridge " ^ reason)
   in
   let target, arguments =
     match premises with

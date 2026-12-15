@@ -1033,7 +1033,7 @@ let context_hint values =
     hint.hintid.it = "k_heatcool" || hint.hintid.it = "k_heatcool_proper")
 
 let execution_hints values =
-  context_hint values @ hint_values "k_unfold_bridge" values
+  context_hint values @ hint_values "unfold_bridge" values
 
 (* hint(k_heatcool) or hint(k_heatcool "v_1 ... v_k"), where v_1 ... v_k name
    the group: consecutive variables of the conclusion's input sequence. *)
@@ -1505,13 +1505,13 @@ let scan_heatcool (metadata : t) execution_input_count =
            if List.length (execution_hints hints) > 1 then
              unsupported hintdef.at
                ("RuleD " ^ relation_id.it ^ "/" ^ rule_id.it ^
-                ": choose only one of k_heatcool, k_heatcool_proper, k_unfold_bridge");
-           let unfold_bridge = hint.hintid.it = "k_unfold_bridge" in
+                ": choose only one of k_heatcool, k_heatcool_proper, unfold_bridge");
+           let unfold_bridge = hint.hintid.it = "unfold_bridge" in
            let group =
              if not unfold_bridge then heatcool_group hint else
              match hint.hintexp.it with
              | El.Ast.SeqE [] -> None
-             | _ -> unsupported hint.hintexp.at "hint(k_unfold_bridge) takes no arguments"
+             | _ -> unsupported hint.hintexp.at "hint(unfold_bridge) takes no arguments"
            in
            let source = find_relation metadata.relations relation_id hintdef.at in
            let ordinal, rule = find_rule source rule_id hintdef.at in
@@ -1536,7 +1536,7 @@ let scan_heatcool (metadata : t) execution_input_count =
              match group, premises with
              | None, [{it = RulePr (target, [], _, _); _}]
                when target.it <> relation_id.it && source.params = [] -> ()
-             | _ -> fail "k_unfold_bridge needs one RulePr \
+             | _ -> fail "unfold_bridge needs one RulePr \
                           to a different execution relation without parameters"
            end;
            Some ({source; ordinal; rule; group; partitioned; proper; unfold_bridge} : heatcool))

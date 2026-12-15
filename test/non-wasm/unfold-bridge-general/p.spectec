@@ -14,7 +14,7 @@ rule Calc/two:
 rule Run/forward:
   n ~> $(m + 10)
   -- Calc: n ~> m
-  hint(k_unfold_bridge)
+  hint(unfold_bridge)
 
 ;; The child's n is the parent's m. Keep the parent's n distinct.
 syntax cfg = nat; nat; nat
@@ -27,4 +27,4 @@ rule Act/succ:
 rule Move/forward:
   n; m; k ~> k; n; n'
   -- Act: m ~> n'
-  hint(k_unfold_bridge)
+  hint(unfold_bridge)

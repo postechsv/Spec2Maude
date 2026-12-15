@@ -6,4 +6,4 @@ rule Act/all: flag ~> OFF
 rule Run/only-on:
   on ~> flag'
   -- Act: on ~> flag'
-  hint(k_unfold_bridge)
+  hint(unfold_bridge)

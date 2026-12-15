@@ -16,12 +16,12 @@ rule Inspect/zero:
 rule Step/choose:
   z; instr* ~> z; instr'*
   -- Choose: instr* ~> instr'*
-  hint(k_unfold_bridge)
+  hint(unfold_bridge)
 
 rule Step/inspect:
   z; instr* ~> z; instr'*
   -- Inspect: z; instr* ~> instr'*
-  hint(k_unfold_bridge)
+  hint(unfold_bridge)
 
 rule Step/ctxt:
   z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
