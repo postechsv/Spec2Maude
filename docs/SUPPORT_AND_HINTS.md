@@ -56,6 +56,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `maude_map` | 레코드 필드 (`x*`) | 그 필드를 크기와 prelude MAP으로 저장한다. | [실행] |
 | `k_proper "v"` | `syntax e` (`maude_sort`) | `v`(`e`의 `maude_sort` subsort)를 `e`의 값으로 본다. `e`의 list에 `Proper<E>List`(값이 아닌 첫 원소가 `maude_result`가 아님), `NonProper<E>List`(값만, 또는 그 원소가 `maude_result`), 값이 아닌 원소 하나의 sort `<E>NonValue`가 생긴다. | [코드] |
 | `maude_result` | variant case | 값은 아니지만 context 안에서 실행되지 않고 바깥 context가 소비하는 생성자(jump, trap). 위쪽 타입에 `k_proper`가 필요하다. | [코드] |
+| `k_focus_det` | variant case (`k_proper` 타입 아래, 값이 아님) | 이 생성자가 값이 아닌 첫 원소인 `identifyFocus` 규칙의 결과가 유일하다고 선언한다. 그 규칙들은 `eq`/`ceq`가 되고, 생성자 sort는 `<C>ProperDet`(`maude_result`면 `<C>ResultDet`), `<E>Det < <E>NonValue`와 `identifyFocus`의 `<E>Det` overload가 생긴다. 유일성은 hint의 가정이며 번역기가 증명하지 않는다. | [코드] |
 
 ### 함수에 붙이는 것
 

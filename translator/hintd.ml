@@ -50,6 +50,7 @@ type t =
   ; lists : maude_sort list
   ; proper : (maude_sort * maude_sort) list
   ; results : (constructor * region) list
+  ; dets : (constructor * region) list
   ; stored : stored_fields
   }
 
@@ -636,10 +637,8 @@ let proper_of hints annotated edges =
                 "k_proper must name a maude_sort subsort of its type";
             source, value))
 
-(* hint(maude_result) on a variant case: its constructor is not a value, yet
-   has no step inside an evaluation context; an enclosing context consumes it
-   (a jump or a trap). Like a value, it ends the work of a context. *)
-let results_of definitions =
+(* The variant cases that carry the flag hint [tag], with its location. *)
+let marked_of tag definitions =
   definitions
   |> List.concat_map (fun (_, insts) ->
        insts
@@ -648,12 +647,22 @@ let results_of definitions =
             | InstD (_, _, {it = VariantT cases; _}) ->
                 cases
                 |> List.filter_map (fun (mixop, _, hints) ->
-                     match hint_values "maude_result" hints with
+                     match hint_values tag hints with
                      | [] -> None
                      | (hint :: _) as markers ->
-                         require_flags "maude_result" markers;
+                         require_flags tag markers;
                          Some (mixop, hint.hintid.at))
             | _ -> []))
+
+(* hint(maude_result) on a variant case: its constructor is not a value, yet
+   has no step inside an evaluation context; an enclosing context consumes it
+   (a jump or a trap). Like a value, it ends the work of a context. *)
+let results_of = marked_of "maude_result"
+
+(* hint(k_focus_det) on a variant case: every identifyFocus rule whose focus
+   starts at this constructor has a unique result, so it is an equation. The
+   hint asserts this; the translator does not prove it. *)
+let dets_of = marked_of "k_focus_det"
 
 let scan_sorts script =
   let source = scan_source script in
@@ -681,6 +690,7 @@ let scan_sorts script =
   ; lists
   ; proper
   ; results = results_of definitions
+  ; dets = dets_of definitions
   ; stored = stored_of type_env definitions hints
   }
 
@@ -692,6 +702,7 @@ let proper_sort sort = String.capitalize_ascii sort ^ "Proper"
 let result_sort sort = String.capitalize_ascii sort ^ "Result"
 let nonproper_sort sort = String.capitalize_ascii sort ^ "NonProper"
 let nonvalue_sort sort = String.capitalize_ascii sort ^ "NonValue"
+let det_sort sort = String.capitalize_ascii sort ^ "Det"
 
 (* The k_proper type above a sort that is not a value. *)
 let proper_top metadata sort =
@@ -719,6 +730,10 @@ let is_result metadata constructor =
   List.exists (fun (constructor', _) -> Il.Eq.eq_mixop constructor constructor')
     metadata.results
 
+let is_det metadata constructor =
+  List.exists (fun (constructor', _) -> Il.Eq.eq_mixop constructor constructor')
+    metadata.dets
+
 (* The sorts of the maude_result constructors, each with its proper type. *)
 let result_owners metadata =
   metadata.results
@@ -739,6 +754,32 @@ let proper_families_of metadata =
        |> List.filter (fun list -> below list top && not (below list value))
        |> List.map (fun list -> list, value, top))
 
+(* hint(k_focus_det): <C>ProperDet (or <C>ResultDet for a maude_result one)
+   below <C>Proper (<C>Result) and, as <C>Proper < <E>Proper, below
+   <E>ProperDet; <E>ProperDet below <E>Proper and <E>Det; <E>Det <
+   <E>NonValue, for the k_proper type e above the constructor's sort c. *)
+let det_edges metadata =
+  metadata.dets
+  |> List.concat_map (fun (constructor, at) ->
+       let sort = constructor_result_sort metadata constructor in
+       let top =
+         match proper_top metadata sort with
+         | Some top when List.exists (fun (_, _, top') -> top' = top)
+                           (proper_families_of metadata) -> top
+         | _ -> unsupported_sort at
+             "k_focus_det needs hint(k_proper) on a type above its \
+              constructor, with a typed list, and the constructor must not \
+              be a value"
+       in
+       let name = if is_result metadata constructor then result_sort else proper_sort in
+       let det sort = name sort ^ "Det" in
+       let below_top =
+         if sort = top then [] else [det sort, name sort; det sort, det top]
+       in
+       below_top
+       @ [ det top, name top; det top, det_sort top
+         ; det_sort top, nonvalue_sort top ])
+
 (* <C>Proper < C and <C>Result < C, each below <E>Proper or <E>Result of
    the k_proper type e. *)
 let proper_edges metadata =
@@ -753,14 +794,16 @@ let proper_edges metadata =
         @ [proper_sort list, nonvalue_sort list; result_sort list, nonvalue_sort list])
       (proper_families_of metadata)
   @ List.concat_map (below result_sort) (result_owners metadata)
+  @ det_edges metadata
   |> List.sort_uniq compare
 
 (* The sort of a constructor's declaration: <C>Result for a maude_result one,
    <C>Proper for another proper one. *)
 let constructor_sort metadata constructor =
   let sort = constructor_result_sort metadata constructor in
-  if is_result metadata constructor then result_sort sort
-  else if List.mem_assoc sort (proper_owners metadata) then proper_sort sort
+  let det name = if is_det metadata constructor then name ^ "Det" else name in
+  if is_result metadata constructor then det (result_sort sort)
+  else if List.mem_assoc sort (proper_owners metadata) then det (proper_sort sort)
   else sort
 
 (* The value sort of a k_proper type. *)

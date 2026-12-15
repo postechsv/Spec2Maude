@@ -1,0 +1,36 @@
+;; hint(k_focus_det) on a value constructor (V): no identifyFocus starts at it, so the hint is rejected.
+
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V hint(k_focus_det)
+syntax instr hint(maude_sort) hint(k_proper "val") =
+  | V hint(k_focus_det)
+  | A hint(k_focus_det)
+  | B hint(k_focus_det)
+  | U hint(maude_result) hint(k_focus_det)
+  | T hint(maude_result)
+syntax config = nat; instr*
+
+relation Step: config ~> config
+
+rule Step/a-zero:
+  z; V A ~> 1; B
+  -- if z = 0
+
+rule Step/a-one:
+  z; V A ~> 0; U
+  -- if z = 1
+
+rule Step/b:
+  z; B ~> z; V V
+
+rule Step/u:
+  z; V U ~> z; T
+
+rule Step/t:
+  z; val* T instr* ~> z; T
+  -- if val* =/= eps \/ instr* =/= eps
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(k_heatcool_proper "val* instr* instr_1*") hint(substitution_partition)

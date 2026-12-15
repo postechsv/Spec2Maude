@@ -13,9 +13,13 @@ fmod SPEC2MAUDE-SORTS is
 
   subsort admininstr < SpectecTerminal .
 
+  sort AdmininstrDet .
+
   sort AdmininstrNonValue .
 
   sort AdmininstrProper .
+
+  sort AdmininstrProperDet .
 
   sort AdmininstrResult .
 
@@ -23,13 +27,21 @@ fmod SPEC2MAUDE-SORTS is
 
   sort InstrProper .
 
+  sort InstrProperDet .
+
   sort InstrResult .
+
+  subsort AdmininstrDet < AdmininstrNonValue .
 
   subsort AdmininstrNonValue < admininstr .
 
   subsort AdmininstrProper < AdmininstrNonValue .
 
   subsort AdmininstrProper < admininstr .
+
+  subsort AdmininstrProperDet < AdmininstrDet .
+
+  subsort AdmininstrProperDet < AdmininstrProper .
 
   subsort AdmininstrResult < AdmininstrNonValue .
 
@@ -44,6 +56,10 @@ fmod SPEC2MAUDE-SORTS is
   subsort InstrProper < InstrNonValue .
 
   subsort InstrProper < instr .
+
+  subsort InstrProperDet < AdmininstrProperDet .
+
+  subsort InstrProperDet < InstrProper .
 
   subsort InstrResult < AdmininstrResult .
 

@@ -547,13 +547,19 @@ let open_declarations index (context : Hintd.context) =
         ; op ~attrs:[Ctor] (Prescan.mixop_name index context.frame.mixop) sorts proper
         ]
 
+(* Whether a k_focus_det constructor lies below the k_proper type e. *)
+let has_det index element =
+  List.mem (Hintd.det_sort element, Hintd.nonvalue_sort element)
+    (Hintd.proper_edges (Prescan.sort_metadata index))
+
 let declarations index (context : Hintd.context) =
   let name = helper index context in
   let sorts = List.map (fun (_, typ) -> Term.translate_sort index typ) in
   let config_sort = Term.translate_sort index context.frame.config_typ in
   (* identifyFocus arguments: the configuration, or with k_heatcool_proper
-     its other components and the three parts of its split sequence. *)
-  let arguments =
+     its other components and the three parts of its split sequence, the
+     element of sort [focus element]. *)
+  let arguments_with focus =
     match proper_types index context with
     | None -> [config_sort]
     | Some (value, element) ->
@@ -562,15 +568,25 @@ let declarations index (context : Hintd.context) =
               position <> context.frame.sequence_position)
          |> List.map (Term.translate_sort index))
         @ [ (Hintd.typed_sequence_representation value).sort
-          ; Hintd.nonvalue_sort element
+          ; focus element
           ; Term.translate_sort index context.sequence ]
   in
+  let arguments = arguments_with Hintd.nonvalue_sort in
+  let frozen = Frozen (List.init (List.length arguments) (fun i -> i + 1)) in
   [ SortDecl (name "FocusSearch")
   ; SortDecl (name "FocusTarget")
   ; SubsortDecl (name "FocusTarget", name "FocusSearch")
-  ; op ~attrs:[Frozen (List.init (List.length arguments) (fun i -> i + 1))]
-      (name "identifyFocus") arguments (name "FocusSearch")
-  ; op (name "identifyFocusContext") arguments "Bool"
+  ; op ~attrs:[frozen] (name "identifyFocus") arguments (name "FocusSearch")
+  ]
+  (* hint(k_focus_det): the overload on <E>Det, the elements whose
+     identifyFocus is an equation. *)
+  @ (match proper_types index context with
+     | Some (_, element) when has_det index element ->
+         [op ~attrs:[frozen] (name "identifyFocus")
+            (arguments_with Hintd.det_sort) (name "FocusSearch")]
+     | _ -> [])
+  @
+  [ op (name "identifyFocusContext") arguments "Bool"
   ; op ~attrs:[Ctor] (name (target_operator context))
       (sorts context.left @ [config_sort] @ sorts context.right)
       (name "FocusTarget")
@@ -583,6 +599,17 @@ let declarations index (context : Hintd.context) =
    finds a focus:
      rl identifyFocus(C[l p r]) => {l | C[p] | r} .
      eq identifyFocusContext(C[l p r]) = true .                              *)
+(* hint(k_focus_det): whether the element that identifyFocus splits out of
+   its arguments (the one before the rest) is a k_focus_det constructor. *)
+let focus_det index (context : Hintd.context) arguments =
+  let metadata = Prescan.sort_metadata index in
+  match proper_types index context, List.rev arguments with
+  | Some _, _ :: (Const name | App (name, _)) :: _ ->
+      List.exists (fun (mixop, _) ->
+          Prescan.mixop_name index mixop = name && Hintd.is_det metadata mixop)
+        metadata.owners
+  | _ -> false
+
 let translate_pattern cache index (context : Hintd.context) (before, after)
     (pattern : Hintd.focus_pattern) =
   let name = helper index context in
@@ -608,9 +635,8 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
     Term.sequence_of_typ index hole_typ
       (variable_terms slots.left @ focus_parts @ variable_terms slots.right)
   in
-  let left =
-    App (name "identifyFocus", focus_args index context pattern.rule.at (rebuild sequence))
-  in
+  let arguments = focus_args index context pattern.rule.at (rebuild sequence) in
+  let left = App (name "identifyFocus", arguments) in
   (* identifyFocusContext tests the context rule's whole sequence: the parts
      outside the group, renamed apart from the pattern's variables, around
      the group. *)
@@ -643,7 +669,12 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
             ("focus of " ^ (Hintd.rule_id pattern.rule).it
              ^ ": identifyFocusContext cannot use a rewrite condition"))
   in
-  [ rule ~label left right conditions
+  let focus =
+    if focus_det index context arguments then
+      equation ~attrs:[Label label] left right equation_conditions
+    else rule ~label left right conditions
+  in
+  [ focus
   ; equation ~attrs:[Label ("context-" ^ label)]
       (App (name "identifyFocusContext",
             focus_args index context pattern.rule.at (rebuild whole)))

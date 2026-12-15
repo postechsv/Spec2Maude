@@ -104,7 +104,7 @@ var z : state
 
 syntax admininstr hint(show instr) hint(desc "administrative instruction") hint(maude_sort) hint(k_proper "val") =
   | instr
-  | CALL_ADDR funcaddr             hint(show CALL %)
-  | LABEL_ n `{instr*} admininstr* hint(show LABEL_%#% %%)
-  | FRAME_ n `{frame} admininstr*  hint(show FRAME_%#% %%)
+  | CALL_ADDR funcaddr             hint(show CALL %) hint(k_focus_det)
+  | LABEL_ n `{instr*} admininstr* hint(show LABEL_%#% %%) hint(k_focus_det)
+  | FRAME_ n `{frame} admininstr*  hint(show FRAME_%#% %%) hint(k_focus_det)
   | TRAP hint(maude_result)

@@ -1,0 +1,11 @@
+search in DRV : exec(< 0 ; V V A V | nil >) =>! exec(K) .
+K --> < 1 ; V V V V | nil >
+search in DRV : exec(< 1 ; V V A V | nil >) =>! exec(K) .
+K --> < 0 ; T | nil >
+search in DRV : exec(< 1 ; V V A V | nil >) =>* exec(K) .
+K --> < 0 ; T | nil >
+K --> < 0 ; T V | nil >
+K --> < 0 ; V U V | nil >
+K --> < 1 ; V V A V | nil >
+search in DRV : exec(< 0 ; V V T V | nil >) =>! exec(K) .
+K --> < 0 ; T | nil >

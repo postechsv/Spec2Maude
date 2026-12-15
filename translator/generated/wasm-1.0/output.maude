@@ -358,61 +358,61 @@ mod SPEC2MAUDE-GENERATED is
 
   op instr : -> SpectecType .
 
-  op NOP : -> InstrProper [ctor] .
+  op NOP : -> InstrProperDet [ctor] .
 
-  op UNREACHABLE : -> InstrProper [ctor] .
+  op UNREACHABLE : -> InstrProperDet [ctor] .
 
-  op DROP : -> InstrProper [ctor] .
+  op DROP : -> InstrProperDet [ctor] .
 
-  op SELECT : -> InstrProper [ctor] .
+  op SELECT : -> InstrProperDet [ctor] .
 
-  op BLOCK : SpectecTerminals InstrList -> InstrProper [ctor] .
+  op BLOCK : SpectecTerminals InstrList -> InstrProperDet [ctor] .
 
-  op LOOP : SpectecTerminals InstrList -> InstrProper [ctor] .
+  op LOOP : SpectecTerminals InstrList -> InstrProperDet [ctor] .
 
-  op IF__ELSE_ : SpectecTerminals InstrList InstrList -> InstrProper [ctor] .
+  op IF__ELSE_ : SpectecTerminals InstrList InstrList -> InstrProperDet [ctor] .
 
   op BR : Nat -> InstrResult [ctor] .
 
-  op BR-IF : Nat -> InstrProper [ctor] .
+  op BR-IF : Nat -> InstrProperDet [ctor] .
 
-  op BR-TABLE : SpectecTerminals Nat -> InstrProper [ctor] .
+  op BR-TABLE : SpectecTerminals Nat -> InstrProperDet [ctor] .
 
-  op CALL : Nat -> InstrProper [ctor] .
+  op CALL : Nat -> InstrProperDet [ctor] .
 
-  op CALL-INDIRECT : Nat -> InstrProper [ctor] .
+  op CALL-INDIRECT : Nat -> InstrProperDet [ctor] .
 
   op RETURN : -> InstrResult [ctor] .
 
   op CONST : SpectecTerminal SpectecTerminal -> val [ctor] .
 
-  op UNOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
+  op UNOP : SpectecTerminal SpectecTerminal -> InstrProperDet [ctor] .
 
-  op BINOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
+  op BINOP : SpectecTerminal SpectecTerminal -> InstrProperDet [ctor] .
 
-  op TESTOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
+  op TESTOP : SpectecTerminal SpectecTerminal -> InstrProperDet [ctor] .
 
-  op RELOP : SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
+  op RELOP : SpectecTerminal SpectecTerminal -> InstrProperDet [ctor] .
 
-  op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProper [ctor] .
+  op CVTOP : SpectecTerminal SpectecTerminal SpectecTerminal -> InstrProperDet [ctor] .
 
-  op LOCAL.GET : Nat -> InstrProper [ctor] .
+  op LOCAL.GET : Nat -> InstrProperDet [ctor] .
 
-  op LOCAL.SET : Nat -> InstrProper [ctor] .
+  op LOCAL.SET : Nat -> InstrProperDet [ctor] .
 
-  op LOCAL.TEE : Nat -> InstrProper [ctor] .
+  op LOCAL.TEE : Nat -> InstrProperDet [ctor] .
 
-  op GLOBAL.GET : Nat -> InstrProper [ctor] .
+  op GLOBAL.GET : Nat -> InstrProperDet [ctor] .
 
-  op GLOBAL.SET : Nat -> InstrProper [ctor] .
+  op GLOBAL.SET : Nat -> InstrProperDet [ctor] .
 
-  op LOAD : SpectecTerminal SpectecTerminals SpectecTerminal -> InstrProper [ctor] .
+  op LOAD : SpectecTerminal SpectecTerminals SpectecTerminal -> InstrProperDet [ctor] .
 
-  op STORE : SpectecTerminal SpectecTerminals SpectecTerminal -> InstrProper [ctor] .
+  op STORE : SpectecTerminal SpectecTerminals SpectecTerminal -> InstrProperDet [ctor] .
 
-  op MEMORY.SIZE : -> InstrProper [ctor] .
+  op MEMORY.SIZE : -> InstrProperDet [ctor] .
 
-  op MEMORY.GROW : -> InstrProper [ctor] .
+  op MEMORY.GROW : -> InstrProperDet [ctor] .
 
   op expr : -> SpectecType .
 
@@ -566,11 +566,11 @@ mod SPEC2MAUDE-GENERATED is
 
   op admininstr : -> SpectecType .
 
-  op CALL-ADDR : Nat -> AdmininstrProper [ctor] .
+  op CALL-ADDR : Nat -> AdmininstrProperDet [ctor] .
 
-  op LABEL-_{_}_ : Nat InstrList AdmininstrList -> AdmininstrProper [ctor] .
+  op LABEL-_{_}_ : Nat InstrList AdmininstrList -> AdmininstrProperDet [ctor] .
 
-  op FRAME-_{_}_ : Nat SpectecTerminal AdmininstrList -> AdmininstrProper [ctor] .
+  op FRAME-_{_}_ : Nat SpectecTerminal AdmininstrList -> AdmininstrProperDet [ctor] .
 
   op config : -> SpectecType .
 
@@ -641,6 +641,8 @@ mod SPEC2MAUDE-GENERATED is
   op Step : SpectecTerminal -> Step-Request [frozen (1)] .
 
   op identifyFocus : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> FocusSearch [frozen (1 2 3 4)] .
+
+  op identifyFocus : SpectecTerminal ValList AdmininstrDet AdmininstrList -> FocusSearch [frozen (1 2 3 4)] .
 
   op identifyFocusContext : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> Bool .
 
@@ -2117,21 +2119,21 @@ mod SPEC2MAUDE-GENERATED is
 
   eq close(< K-CONT | nil >) = close(K-CONT) .
 
-  rl [focus-unreachable] : identifyFocus(Z, VAL*, UNREACHABLE, ADMININSTR_1*) => { VAL* | (Z ; UNREACHABLE) | ADMININSTR_1* } .
+  eq [focus-unreachable] : identifyFocus(Z, VAL*, UNREACHABLE, ADMININSTR_1*) = { VAL* | (Z ; UNREACHABLE) | ADMININSTR_1* } .
 
   eq [context-focus-unreachable] : identifyFocusContext(Z, VAL*, UNREACHABLE, ADMININSTR_1*) = true .
 
-  rl [focus-nop] : identifyFocus(Z, VAL*, NOP, ADMININSTR_1*) => { VAL* | (Z ; NOP) | ADMININSTR_1* } .
+  eq [focus-nop] : identifyFocus(Z, VAL*, NOP, ADMININSTR_1*) = { VAL* | (Z ; NOP) | ADMININSTR_1* } .
 
   eq [context-focus-nop] : identifyFocusContext(Z, VAL*, NOP, ADMININSTR_1*) = true .
 
-  crl [focus-drop] : identifyFocus(Z, VAL* VAL, DROP, ADMININSTR_1*) => { VAL* | (Z ; (VAL DROP)) | ADMININSTR_1* }
+  ceq [focus-drop] : identifyFocus(Z, VAL* VAL, DROP, ADMININSTR_1*) = { VAL* | (Z ; (VAL DROP)) | ADMININSTR_1* }
     if typecheck(VAL, val) .
 
   ceq [context-focus-drop] : identifyFocusContext(Z, VAL* VAL, DROP, ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  crl [focus-select-true] : identifyFocus(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-3))), SELECT, ADMININSTR_1*) => { VAL* | (Z ; (VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT)))) | ADMININSTR_1* }
+  ceq [focus-select-true] : identifyFocus(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-3))), SELECT, ADMININSTR_1*) = { VAL* | (Z ; (VAL_1 (VAL_2 (CONST(I32, # C-3) SELECT)))) | ADMININSTR_1* }
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val) .
 
@@ -2139,23 +2141,23 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val) .
 
-  crl [focus-if-true] : identifyFocus(Z, VAL* CONST(I32, # C-3), IF__ELSE_(T?, INSTR_1*, INSTR_2*), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # C-3) IF__ELSE_(T?, INSTR_1*, INSTR_2*))) | ADMININSTR_1* }
+  ceq [focus-if-true] : identifyFocus(Z, VAL* CONST(I32, # C-3), IF__ELSE_(T?, INSTR_1*, INSTR_2*), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # C-3) IF__ELSE_(T?, INSTR_1*, INSTR_2*))) | ADMININSTR_1* }
     if size(T?) <= 1 .
 
   ceq [context-focus-if-true] : identifyFocusContext(Z, VAL* CONST(I32, # C-3), IF__ELSE_(T?, INSTR_1*, INSTR_2*), ADMININSTR_1*) = true
     if size(T?) <= 1 .
 
-  rl [focus-label-vals] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR* } VAL*)) | ADMININSTR_1* } .
+  eq [focus-label-vals] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR* } VAL*)) | ADMININSTR_1* } .
 
   eq [context-focus-label-vals] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) = true .
 
-  crl [focus-br-zero] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*))) | ADMININSTR_1* }
+  ceq [focus-br-zero] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*))) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
   ceq [context-focus-br-zero] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
 
-  crl [focus-br-succ] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*), ADMININSTR_1*) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*))) | ADMININSTR_1* }
+  ceq [focus-br-succ] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*))) | ADMININSTR_1* }
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
@@ -2163,27 +2165,27 @@ mod SPEC2MAUDE-GENERATED is
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  rl [focus-br-if-true] : identifyFocus(Z, VAL* CONST(I32, # C-3), BR-IF(L), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # C-3) BR-IF(L))) | ADMININSTR_1* } .
+  eq [focus-br-if-true] : identifyFocus(Z, VAL* CONST(I32, # C-3), BR-IF(L), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # C-3) BR-IF(L))) | ADMININSTR_1* } .
 
   eq [context-focus-br-if-true] : identifyFocusContext(Z, VAL* CONST(I32, # C-3), BR-IF(L), ADMININSTR_1*) = true .
 
-  rl [focus-br-table-lt] : identifyFocus(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # I) BR-TABLE(L*, L'))) | ADMININSTR_1* } .
+  eq [focus-br-table-lt] : identifyFocus(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) BR-TABLE(L*, L'))) | ADMININSTR_1* } .
 
   eq [context-focus-br-table-lt] : identifyFocusContext(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) = true .
 
-  crl [focus-frame-vals] : identifyFocus(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) => { VAL*-1 | (Z ; (FRAME- N-3 { F } VAL*)) | ADMININSTR_1* }
+  ceq [focus-frame-vals] : identifyFocus(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) = { VAL*-1 | (Z ; (FRAME- N-3 { F } VAL*)) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
   ceq [context-focus-frame-vals] : identifyFocusContext(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
 
-  crl [focus-return-frame] : identifyFocus(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) => { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*))) | ADMININSTR_1* }
+  ceq [focus-return-frame] : identifyFocus(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*))) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
   ceq [context-focus-return-frame] : identifyFocusContext(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
 
-  rl [focus-return-label] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) => { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*))) | ADMININSTR_1* } .
+  eq [focus-return-label] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*))) | ADMININSTR_1* } .
 
   eq [context-focus-return-label] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) = true .
 
@@ -2193,61 +2195,61 @@ mod SPEC2MAUDE-GENERATED is
   ceq [context-focus-trap-vals] : identifyFocusContext(Z, VAL*-1 VAL*, TRAP, ADMININSTR* ADMININSTR_1*) = true
     if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
-  rl [focus-trap-label] : identifyFocus(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) => { VAL* | (Z ; (LABEL- N-3 { INSTR'* } TRAP)) | ADMININSTR_1* } .
+  eq [focus-trap-label] : identifyFocus(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) = { VAL* | (Z ; (LABEL- N-3 { INSTR'* } TRAP)) | ADMININSTR_1* } .
 
   eq [context-focus-trap-label] : identifyFocusContext(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) = true .
 
-  rl [focus-trap-frame] : identifyFocus(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) => { VAL* | (Z ; (FRAME- N-3 { F } TRAP)) | ADMININSTR_1* } .
+  eq [focus-trap-frame] : identifyFocus(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) = { VAL* | (Z ; (FRAME- N-3 { F } TRAP)) | ADMININSTR_1* } .
 
   eq [context-focus-trap-frame] : identifyFocusContext(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) = true .
 
-  rl [focus-unop-val] : identifyFocus(Z, VAL* CONST(T, C_1), UNOP(T, UNOP-2), ADMININSTR_1*) => { VAL* | (Z ; (CONST(T, C_1) UNOP(T, UNOP-2))) | ADMININSTR_1* } .
+  eq [focus-unop-val] : identifyFocus(Z, VAL* CONST(T, C_1), UNOP(T, UNOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(T, C_1) UNOP(T, UNOP-2))) | ADMININSTR_1* } .
 
   eq [context-focus-unop-val] : identifyFocusContext(Z, VAL* CONST(T, C_1), UNOP(T, UNOP-2), ADMININSTR_1*) = true .
 
-  rl [focus-binop-val] : identifyFocus(Z, VAL* (CONST(T, C_1) CONST(T, C_2)), BINOP(T, BINOP-2), ADMININSTR_1*) => { VAL* | (Z ; (CONST(T, C_1) (CONST(T, C_2) BINOP(T, BINOP-2)))) | ADMININSTR_1* } .
+  eq [focus-binop-val] : identifyFocus(Z, VAL* (CONST(T, C_1) CONST(T, C_2)), BINOP(T, BINOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(T, C_1) (CONST(T, C_2) BINOP(T, BINOP-2)))) | ADMININSTR_1* } .
 
   eq [context-focus-binop-val] : identifyFocusContext(Z, VAL* (CONST(T, C_1) CONST(T, C_2)), BINOP(T, BINOP-2), ADMININSTR_1*) = true .
 
-  rl [focus-testop] : identifyFocus(Z, VAL* CONST(T, C_1), TESTOP(T, TESTOP-2), ADMININSTR_1*) => { VAL* | (Z ; (CONST(T, C_1) TESTOP(T, TESTOP-2))) | ADMININSTR_1* } .
+  eq [focus-testop] : identifyFocus(Z, VAL* CONST(T, C_1), TESTOP(T, TESTOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(T, C_1) TESTOP(T, TESTOP-2))) | ADMININSTR_1* } .
 
   eq [context-focus-testop] : identifyFocusContext(Z, VAL* CONST(T, C_1), TESTOP(T, TESTOP-2), ADMININSTR_1*) = true .
 
-  rl [focus-relop] : identifyFocus(Z, VAL* (CONST(T, C_1) CONST(T, C_2)), RELOP(T, RELOP-2), ADMININSTR_1*) => { VAL* | (Z ; (CONST(T, C_1) (CONST(T, C_2) RELOP(T, RELOP-2)))) | ADMININSTR_1* } .
+  eq [focus-relop] : identifyFocus(Z, VAL* (CONST(T, C_1) CONST(T, C_2)), RELOP(T, RELOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(T, C_1) (CONST(T, C_2) RELOP(T, RELOP-2)))) | ADMININSTR_1* } .
 
   eq [context-focus-relop] : identifyFocusContext(Z, VAL* (CONST(T, C_1) CONST(T, C_2)), RELOP(T, RELOP-2), ADMININSTR_1*) = true .
 
-  rl [focus-cvtop-val] : identifyFocus(Z, VAL* CONST(T_1-2, C_1), CVTOP(T_2-2, T_1-2, CVTOP-2), ADMININSTR_1*) => { VAL* | (Z ; (CONST(T_1-2, C_1) CVTOP(T_2-2, T_1-2, CVTOP-2))) | ADMININSTR_1* } .
+  eq [focus-cvtop-val] : identifyFocus(Z, VAL* CONST(T_1-2, C_1), CVTOP(T_2-2, T_1-2, CVTOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(T_1-2, C_1) CVTOP(T_2-2, T_1-2, CVTOP-2))) | ADMININSTR_1* } .
 
   eq [context-focus-cvtop-val] : identifyFocusContext(Z, VAL* CONST(T_1-2, C_1), CVTOP(T_2-2, T_1-2, CVTOP-2), ADMININSTR_1*) = true .
 
-  crl [focus-local-tee] : identifyFocus(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) => { VAL* | (Z ; (VAL LOCAL.TEE(X-4))) | ADMININSTR_1* }
+  ceq [focus-local-tee] : identifyFocus(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) = { VAL* | (Z ; (VAL LOCAL.TEE(X-4))) | ADMININSTR_1* }
     if typecheck(VAL, val) .
 
   ceq [context-focus-local-tee] : identifyFocusContext(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  crl [focus-block-1] : identifyFocus(Z, VAL*, BLOCK(T?, INSTR*), ADMININSTR_1*) => { VAL* | (Z ; BLOCK(T?, INSTR*)) | ADMININSTR_1* }
+  ceq [focus-block-1] : identifyFocus(Z, VAL*, BLOCK(T?, INSTR*), ADMININSTR_1*) = { VAL* | (Z ; BLOCK(T?, INSTR*)) | ADMININSTR_1* }
     if size(T?) <= 1 .
 
   ceq [context-focus-block-1] : identifyFocusContext(Z, VAL*, BLOCK(T?, INSTR*), ADMININSTR_1*) = true
     if size(T?) <= 1 .
 
-  crl [focus-loop] : identifyFocus(Z, VAL*, LOOP(T?, INSTR*), ADMININSTR_1*) => { VAL* | (Z ; LOOP(T?, INSTR*)) | ADMININSTR_1* }
+  ceq [focus-loop] : identifyFocus(Z, VAL*, LOOP(T?, INSTR*), ADMININSTR_1*) = { VAL* | (Z ; LOOP(T?, INSTR*)) | ADMININSTR_1* }
     if size(T?) <= 1 .
 
   ceq [context-focus-loop] : identifyFocusContext(Z, VAL*, LOOP(T?, INSTR*), ADMININSTR_1*) = true
     if size(T?) <= 1 .
 
-  rl [focus-call] : identifyFocus(Z, VAL*, CALL(X-4), ADMININSTR_1*) => { VAL* | (Z ; CALL(X-4)) | ADMININSTR_1* } .
+  eq [focus-call] : identifyFocus(Z, VAL*, CALL(X-4), ADMININSTR_1*) = { VAL* | (Z ; CALL(X-4)) | ADMININSTR_1* } .
 
   eq [context-focus-call] : identifyFocusContext(Z, VAL*, CALL(X-4), ADMININSTR_1*) = true .
 
-  rl [focus-call-indirect-call] : identifyFocus(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # I) CALL-INDIRECT(X-4))) | ADMININSTR_1* } .
+  eq [focus-call-indirect-call] : identifyFocus(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) CALL-INDIRECT(X-4))) | ADMININSTR_1* } .
 
   eq [context-focus-call-indirect-call] : identifyFocusContext(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4), ADMININSTR_1*) = true .
 
-  crl [focus-call-addr] : identifyFocus(Z, VAL*-1 VAL*, CALL-ADDR(A), ADMININSTR_1*) => { VAL*-1 | (Z ; (VAL* CALL-ADDR(A))) | ADMININSTR_1* }
+  ceq [focus-call-addr] : identifyFocus(Z, VAL*-1 VAL*, CALL-ADDR(A), ADMININSTR_1*) = { VAL*-1 | (Z ; (VAL* CALL-ADDR(A))) | ADMININSTR_1* }
     if K := size(VAL*)
       /\ { (field('TYPE, T_1* -> T_2*) ; (field('MODULE, MM) ; field('CODE, FUNC-3))) } := map-read(spectec-funcinst(Z), A)
       /\ K = size(T_1*)
@@ -2259,55 +2261,55 @@ mod SPEC2MAUDE-GENERATED is
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  rl [focus-local-get] : identifyFocus(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) => { VAL* | (Z ; LOCAL.GET(X-4)) | ADMININSTR_1* } .
+  eq [focus-local-get] : identifyFocus(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) = { VAL* | (Z ; LOCAL.GET(X-4)) | ADMININSTR_1* } .
 
   eq [context-focus-local-get] : identifyFocusContext(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) = true .
 
-  rl [focus-global-get] : identifyFocus(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) => { VAL* | (Z ; GLOBAL.GET(X-4)) | ADMININSTR_1* } .
+  eq [focus-global-get] : identifyFocus(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) = { VAL* | (Z ; GLOBAL.GET(X-4)) | ADMININSTR_1* } .
 
   eq [context-focus-global-get] : identifyFocusContext(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) = true .
 
-  rl [focus-load-num-trap] : identifyFocus(Z, VAL* CONST(I32, # I), LOAD(T, nil, AO), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # I) LOAD(T, nil, AO))) | ADMININSTR_1* } .
+  eq [focus-load-num-trap] : identifyFocus(Z, VAL* CONST(I32, # I), LOAD(T, nil, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) LOAD(T, nil, AO))) | ADMININSTR_1* } .
 
   eq [context-focus-load-num-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), LOAD(T, nil, AO), ADMININSTR_1*) = true .
 
-  rl [focus-load-pack-trap] : identifyFocus(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, AO))) | ADMININSTR_1* } .
+  eq [focus-load-pack-trap] : identifyFocus(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, AO))) | ADMININSTR_1* } .
 
   eq [context-focus-load-pack-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) = true .
 
-  rl [focus-memory-size] : identifyFocus(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) => { VAL* | (Z ; (MEMORY.SIZE)) | ADMININSTR_1* } .
+  eq [focus-memory-size] : identifyFocus(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) = { VAL* | (Z ; (MEMORY.SIZE)) | ADMININSTR_1* } .
 
   eq [context-focus-memory-size] : identifyFocusContext(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) = true .
 
-  rl [focus-ctxt-label] : identifyFocus(Z, VAL*, LABEL- N-3 { INSTR_0* } ADMININSTR*, ADMININSTR_1*) => { VAL* | (Z ; (LABEL- N-3 { INSTR_0* } ADMININSTR*)) | ADMININSTR_1* } .
+  eq [focus-ctxt-label] : identifyFocus(Z, VAL*, LABEL- N-3 { INSTR_0* } ADMININSTR*, ADMININSTR_1*) = { VAL* | (Z ; (LABEL- N-3 { INSTR_0* } ADMININSTR*)) | ADMININSTR_1* } .
 
   eq [context-focus-ctxt-label] : identifyFocusContext(Z, VAL*, LABEL- N-3 { INSTR_0* } ADMININSTR*, ADMININSTR_1*) = true .
 
-  rl [focus-ctxt-frame] : identifyFocus(S-2 ; F, VAL*, FRAME- N-3 { F' } ADMININSTR*, ADMININSTR_1*) => { VAL* | ((S-2 ; F) ; (FRAME- N-3 { F' } ADMININSTR*)) | ADMININSTR_1* } .
+  eq [focus-ctxt-frame] : identifyFocus(S-2 ; F, VAL*, FRAME- N-3 { F' } ADMININSTR*, ADMININSTR_1*) = { VAL* | ((S-2 ; F) ; (FRAME- N-3 { F' } ADMININSTR*)) | ADMININSTR_1* } .
 
   eq [context-focus-ctxt-frame] : identifyFocusContext(S-2 ; F, VAL*, FRAME- N-3 { F' } ADMININSTR*, ADMININSTR_1*) = true .
 
-  crl [focus-local-set] : identifyFocus(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) => { VAL* | (Z ; (VAL LOCAL.SET(X-4))) | ADMININSTR_1* }
+  ceq [focus-local-set] : identifyFocus(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) = { VAL* | (Z ; (VAL LOCAL.SET(X-4))) | ADMININSTR_1* }
     if typecheck(VAL, val) .
 
   ceq [context-focus-local-set] : identifyFocusContext(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  crl [focus-global-set] : identifyFocus(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) => { VAL* | (Z ; (VAL GLOBAL.SET(X-4))) | ADMININSTR_1* }
+  ceq [focus-global-set] : identifyFocus(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) = { VAL* | (Z ; (VAL GLOBAL.SET(X-4))) | ADMININSTR_1* }
     if typecheck(VAL, val) .
 
   ceq [context-focus-global-set] : identifyFocusContext(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  rl [focus-store-num-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) CONST(T, C-2)), STORE(T, nil, AO), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # I) (CONST(T, C-2) STORE(T, nil, AO)))) | ADMININSTR_1* } .
+  eq [focus-store-num-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) CONST(T, C-2)), STORE(T, nil, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (CONST(T, C-2) STORE(T, nil, AO)))) | ADMININSTR_1* } .
 
   eq [context-focus-store-num-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) CONST(T, C-2)), STORE(T, nil, AO), ADMININSTR_1*) = true .
 
-  rl [focus-store-pack-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) CONST(INN, # C-3)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, AO)))) | ADMININSTR_1* } .
+  eq [focus-store-pack-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) CONST(INN, # C-3)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, AO)))) | ADMININSTR_1* } .
 
   eq [context-focus-store-pack-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) CONST(INN, # C-3)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) = true .
 
-  rl [focus-memory-grow-succeed] : identifyFocus(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) => { VAL* | (Z ; (CONST(I32, # N-3) (MEMORY.GROW))) | ADMININSTR_1* } .
+  eq [focus-memory-grow-succeed] : identifyFocus(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # N-3) (MEMORY.GROW))) | ADMININSTR_1* } .
 
   eq [context-focus-memory-grow-succeed] : identifyFocusContext(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) = true .
 

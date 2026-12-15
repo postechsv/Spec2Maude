@@ -133,9 +133,9 @@ syntax frame hint(desc "frame") hint(macro "%" "A%") =
 syntax instr/admin hint(desc "administrative instruction") =
   | ...
   | ref
-  | LABEL_ n `{instr*} instr*   hint(show LABEL_%#% %%)
-  | FRAME_ n `{frame} instr*    hint(show FRAME_%#% %%)
-  | HANDLER_ n `{catch*} instr* hint(show HANDLER_%#% %%)
+  | LABEL_ n `{instr*} instr*   hint(show LABEL_%#% %%) hint(k_focus_det)
+  | FRAME_ n `{frame} instr*    hint(show FRAME_%#% %%) hint(k_focus_det)
+  | HANDLER_ n `{catch*} instr* hint(show HANDLER_%#% %%) hint(k_focus_det)
   | TRAP hint(maude_result)
 
 

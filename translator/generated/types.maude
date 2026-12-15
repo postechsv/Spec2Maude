@@ -9,17 +9,27 @@ fmod SPEC2MAUDE-SORTS is
 
   subsort instr < SpectecTerminal .
 
+  sort InstrDet .
+
   sort InstrNonValue .
 
   sort InstrProper .
 
+  sort InstrProperDet .
+
   sort InstrResult .
+
+  subsort InstrDet < InstrNonValue .
 
   subsort InstrNonValue < instr .
 
   subsort InstrProper < InstrNonValue .
 
   subsort InstrProper < instr .
+
+  subsort InstrProperDet < InstrDet .
+
+  subsort InstrProperDet < InstrProper .
 
   subsort InstrResult < InstrNonValue .
 
