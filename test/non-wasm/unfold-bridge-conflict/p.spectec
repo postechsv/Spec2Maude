@@ -1,0 +1,8 @@
+;; The two choices conflict even on an otherwise valid bridge.
+relation Run: nat ~> nat
+relation Act: nat ~> nat
+rule Act/zero: n ~> 0
+rule Run/forward:
+  n ~> n'
+  -- Act: n ~> n'
+  hint(k_heatcool) hint(k_unfold_bridge)

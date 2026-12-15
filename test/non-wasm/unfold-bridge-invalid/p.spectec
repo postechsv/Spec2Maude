@@ -7,4 +7,4 @@ rule Pick/a: A ~> B
 rule Move/filter:
   z; instr* ~> z; instr'*
   -- Pick: instr* ~> A instr'*
-  hint(k_heatcool) hint(k_unfold_bridge)
+  hint(k_unfold_bridge)

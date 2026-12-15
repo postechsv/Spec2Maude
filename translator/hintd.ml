@@ -1032,6 +1032,9 @@ let context_hint values =
   values |> List.filter (fun hint ->
     hint.hintid.it = "k_heatcool" || hint.hintid.it = "k_heatcool_proper")
 
+let execution_hints values =
+  context_hint values @ hint_values "k_unfold_bridge" values
+
 (* hint(k_heatcool) or hint(k_heatcool "v_1 ... v_k"), where v_1 ... v_k name
    the group: consecutive variables of the conclusion's input sequence. *)
 let heatcool_group hint =
@@ -1495,21 +1498,21 @@ let scan_heatcool (metadata : t) execution_input_count =
   check_substitution_partition metadata;
   metadata.context_hints
   |> List.filter_map (fun (relation_id, rule_id, values, hintdef) ->
-       let unfold_bridge =
-         match hint_values "k_unfold_bridge" values with
-         | [] -> false
-         | [{hintexp = {it = El.Ast.SeqE []; _}; _}] -> true
-         | [_] -> unsupported hintdef.at "hint(k_unfold_bridge) takes no arguments"
-         | _ -> unsupported hintdef.at "duplicate hint(k_unfold_bridge)"
-       in
-       match context_hint values with
-       | [] when unfold_bridge ->
-           unsupported hintdef.at "hint(k_unfold_bridge) requires hint(k_heatcool)"
+       match execution_hints values with
        | [] -> None
-       | _ :: _ :: _ -> unsupported hintdef.at
-           "rule has more than one k_heatcool hint"
-       | [hint] ->
-           let group = heatcool_group hint in
+       | hint :: _ ->
+           let hints = rule_hint_values metadata relation_id rule_id in
+           if List.length (execution_hints hints) > 1 then
+             unsupported hintdef.at
+               ("RuleD " ^ relation_id.it ^ "/" ^ rule_id.it ^
+                ": choose only one of k_heatcool, k_heatcool_proper, k_unfold_bridge");
+           let unfold_bridge = hint.hintid.it = "k_unfold_bridge" in
+           let group =
+             if not unfold_bridge then heatcool_group hint else
+             match hint.hintexp.it with
+             | El.Ast.SeqE [] -> None
+             | _ -> unsupported hint.hintexp.at "hint(k_unfold_bridge) takes no arguments"
+           in
            let source = find_relation metadata.relations relation_id hintdef.at in
            let ordinal, rule = find_rule source rule_id hintdef.at in
            let fail reason =
@@ -1525,10 +1528,7 @@ let scan_heatcool (metadata : t) execution_input_count =
              | IterPr _ -> fail "IterPr is not supported in a heated rule") premises;
            if execution_premises execution_input_count premises = [] then
              fail "hint requires a direct execution RulePr";
-           let partitioned =
-             rule_hint_values metadata relation_id rule_id
-             |> hint_values "substitution_partition" <> []
-           in
+           let partitioned = hint_values "substitution_partition" hints <> [] in
            let proper = hint.hintid.it = "k_heatcool_proper" in
            if proper && Option.is_none group then
              fail "k_heatcool_proper requires a group of variables";
@@ -1536,7 +1536,7 @@ let scan_heatcool (metadata : t) execution_input_count =
              match group, premises with
              | None, [{it = RulePr (target, [], _, _); _}]
                when target.it <> relation_id.it && source.params = [] -> ()
-             | _ -> fail "k_unfold_bridge needs plain k_heatcool and one RulePr \
+             | _ -> fail "k_unfold_bridge needs one RulePr \
                           to a different execution relation without parameters"
            end;
            Some ({source; ordinal; rule; group; partitioned; proper; unfold_bridge} : heatcool))
