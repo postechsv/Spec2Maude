@@ -1,0 +1,4 @@
+op bounded : Nat ->
+op make : Nat ->
+op applyid : Nat ->
+op applynext : Nat ->

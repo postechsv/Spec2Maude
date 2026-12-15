@@ -784,7 +784,7 @@ let classify_ifpr index bind_membership bound exp =
       Wait
   | MemE (element, collection) when not (known bound element) ->
       if bind_membership then Choice (element, collection)
-      else raise (Unsupported "binding membership must be a final definition choice")
+      else raise (Unsupported "binding membership requires a final choice clause with hint(maude_rule)")
   | BinE (`AndOp, `BoolT, left, right) when not (known bound exp) ->
       Conjunction (left, right)
   | CmpE (`EqOp, _, ({it = CallE (id, args); _} as call), result)
