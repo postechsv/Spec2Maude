@@ -1,0 +1,6 @@
+search in SPEC2MAUDE-GENERATED : make(1) =>! X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : make(2) =>! X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : bounded(3) =>! X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : applyid(2) =>! X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : applynext(1) =>! X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : pair(0) =>! X:SpectecTerminal .

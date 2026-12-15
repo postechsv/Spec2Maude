@@ -1,0 +1,3 @@
+def $pick(nat*) : nat
+def $pick(n*) = m
+  -- if m <- n*

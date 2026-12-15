@@ -2404,10 +2404,10 @@ mod SPEC2MAUDE-GENERATED is
     if _and_(I >= 0, I <= 255) .
 
   ceq typecheck(# I, uN(N-2)) = true
-    if _and_(I >= 0, I <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat)) .
+    if _and_(I >= 0, I <= (_-_((2 ^ N-2) : nat <:> int, 1 : nat <:> int) : int <:> nat)) .
 
   ceq typecheck(# I-2, sN(N-2)) = true
-    if _or_(_or_(_and_(I-2 >= -_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int), I-2 <= -1), I-2 == 0), _and_(I-2 >= 1, I-2 <= _-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int, 1))) .
+    if _or_(_or_(_and_(I-2 >= -_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int), I-2 <= -_(1 : nat <:> int)), I-2 == (0 : nat <:> int)), _and_(I-2 >= (1 : nat <:> int), I-2 <= _-_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int, 1 : nat <:> int))) .
 
   eq typecheck(# VALUE, iN(N-2)) = typecheck(# VALUE, uN(N-2)) .
 
@@ -2444,11 +2444,11 @@ mod SPEC2MAUDE-GENERATED is
   eq typecheck(# VALUE-2, spectec-exp) = typecheck(# VALUE-2, int) .
 
   ceq typecheck(NORM(M-3, EXP), fNmag(N-2)) = true
-    if _and_(M-3 < (2 ^ M(N-2)), _and_(_-_(2, (2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= EXP, EXP <= _-_((2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int, 1))) .
+    if _and_(M-3 < (2 ^ M(N-2)), _and_(_-_(2 : nat <:> int, (2 ^ (_-_(E(N-2) : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int) <= EXP, EXP <= _-_((2 ^ (_-_(E(N-2) : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int, 1 : nat <:> int))) .
 
   ceq typecheck(SUBNORM(M-3), fNmag(N-2)) = true
     if M-3 < (2 ^ M(N-2))
-      /\ EXP := _-_(2, (2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int) .
+      /\ EXP := _-_(2 : nat <:> int, (2 ^ (_-_(E(N-2) : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int) .
 
   eq typecheck(INF, fNmag(N-2)) = true .
 
@@ -2469,27 +2469,27 @@ mod SPEC2MAUDE-GENERATED is
     if 0 < (2 ^ M(N-2))
       /\ EXP-1 := _-_(2, (2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int) .
 
-  ceq fnat(N-2, N-3) = POS(NORM(N-3, 0))
+  ceq fnat(N-2, N-3) = POS(NORM(N-3, 0 : nat <:> int))
     if _and_(N-3 < (2 ^ M(N-2)), _and_(_-_(2, (2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= 0, 0 <= _-_((2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int, 1))) .
 
-  ceq fone(N-2) = POS(NORM(1, 0))
+  ceq fone(N-2) = POS(NORM(1, 0 : nat <:> int))
     if _and_(1 < (2 ^ M(N-2)), _and_(_-_(2, (2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= 0, 0 <= _-_((2 ^ (_-_(E(N-2) : nat <:> int, 1) : int <:> nat)) : nat <:> int, 1))) .
 
-  eq canon-(N-2) = 2 ^ (_-_(signif(N-2) : nat <:> int, 1) : int <:> nat) .
+  eq canon-(N-2) = 2 ^ (_-_(signif(N-2) : nat <:> int, 1 : nat <:> int) : int <:> nat) .
 
   eq typecheck(# VALUE, vN(N-2)) = typecheck(# VALUE, uN(N-2)) .
 
   eq typecheck(# VALUE, v128) = typecheck(# VALUE, vN(128)) .
 
   ceq typecheck(X*, list(X)) = true
-    if size(X*) < 4294967296
+    if size(X*) < (2 ^ 32)
       /\ typecheck(X*, X) .
 
   ceq typecheck(# I, spectec-char) = true
     if _or_(_and_(I >= 0, I <= 55295), _and_(I >= 57344, I <= 1114111)) .
 
   ceq typecheck(CHAR*, name) = true
-    if size(utf8(CHAR*)) < 4294967296
+    if size(utf8(CHAR*)) < (2 ^ 32)
       /\ typecheck(CHAR*, spectec-char) .
 
   eq typecheck(# VALUE, idx) = typecheck(# VALUE, u32) .
@@ -3925,7 +3925,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ typecheck(# SZ, sz) .
 
   ceq typecheck(SHAPE_X_-_(SZ, M-2, SX), vloadop-(VECTYPE)) = true
-    if _and_((# ((SZ * M-2) : nat <:> rat)) == (# ((vsize(VECTYPE) : nat <:> rat) / 2)), M-2 > 1)
+    if _and_((# ((SZ * M-2) : nat <:> rat)) == (# ((vsize(VECTYPE) : nat <:> rat) / (2 : nat <:> rat))), M-2 > 1)
       /\ typecheck(VECTYPE, vectype)
       /\ typecheck(# SZ, sz)
       /\ typecheck(# M-2, spectec-M)
@@ -4498,7 +4498,7 @@ mod SPEC2MAUDE-GENERATED is
 
   eq shift-labelidxs((# 0) LABELIDX'*) = shift-labelidxs(LABELIDX'*) .
 
-  ceq shift-labelidxs((# LABELIDX) LABELIDX'*) = (# (_-_(LABELIDX : nat <:> int, 1) : int <:> nat)) shift-labelidxs(LABELIDX'*)
+  ceq shift-labelidxs((# LABELIDX) LABELIDX'*) = (# (_-_(LABELIDX : nat <:> int, 1 : nat <:> int) : int <:> nat)) shift-labelidxs(LABELIDX'*)
     if _and_((_-_(LABELIDX : nat <:> int, 1) : int <:> nat) >= 0, (_-_(LABELIDX : nat <:> int, 1) : int <:> nat) <= 4294967295)
       /\ LABELIDX =/= 0 .
 
@@ -5058,16 +5058,16 @@ mod SPEC2MAUDE-GENERATED is
   eq spectec-relaxed4(I, X, X_1, X_2, X_3, X_4) = (X_1 (X_2 (X_3 X_4))) [ 0 ] [owise] .
 
   ceq signed-(N-2, I) = I : nat <:> int
-    if I < (2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) .
+    if I < (2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) .
 
   ceq signed-(N-2, I) = _-_(I : nat <:> int, (2 ^ N-2) : nat <:> int)
-    if _and_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) <= I, I < (2 ^ N-2)) .
+    if _and_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) <= I, I < (2 ^ N-2)) .
 
   ceq inv-signed-(N-2, I-2) = I-2 : int <:> nat
-    if _and_(0 <= I-2, I-2 < ((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int)) .
+    if _and_((0 : nat <:> int) <= I-2, I-2 < ((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int)) .
 
   ceq inv-signed-(N-2, I-2) = (I-2 + ((2 ^ N-2) : nat <:> int)) : int <:> nat
-    if _and_(-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int) <= I-2, I-2 < 0) .
+    if _and_(-_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int) <= I-2, I-2 < (0 : nat <:> int)) .
 
   ceq spectec-sx(VALTYPE) = nil
     if typecheck(VALTYPE, valtype) .
@@ -5087,20 +5087,20 @@ mod SPEC2MAUDE-GENERATED is
   eq spectec-bool(# true) = 1 .
 
   ceq sat-u-(N-2, I-2) = 0
-    if I-2 < 0 .
+    if I-2 < (0 : nat <:> int) .
 
-  ceq sat-u-(N-2, I-2) = _-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat
-    if I-2 > _-_((2 ^ N-2) : nat <:> int, 1)
-      /\ I-2 >= 0 .
+  ceq sat-u-(N-2, I-2) = _-_((2 ^ N-2) : nat <:> int, 1 : nat <:> int) : int <:> nat
+    if I-2 > _-_((2 ^ N-2) : nat <:> int, 1 : nat <:> int)
+      /\ (I-2 < (0 : nat <:> int)) =/= true .
 
   eq sat-u-(N-2, I-2) = I-2 : int <:> nat [owise] .
 
-  ceq sat-s-(N-2, I-2) = -_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int)
-    if I-2 < -_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int) .
+  ceq sat-s-(N-2, I-2) = -_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int)
+    if I-2 < -_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int) .
 
-  ceq sat-s-(N-2, I-2) = _-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int, 1)
-    if I-2 > _-_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int, 1)
-      /\ (I-2 < -_((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> int)) =/= true .
+  ceq sat-s-(N-2, I-2) = _-_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int, 1 : nat <:> int)
+    if I-2 > _-_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int, 1 : nat <:> int)
+      /\ (I-2 < -_((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> int)) =/= true .
 
   eq sat-s-(N-2, I-2) = I-2 [owise] .
 
@@ -5108,7 +5108,7 @@ mod SPEC2MAUDE-GENERATED is
     if _and_((_rem_(_-_((2 ^ N-2) : nat <:> int, I_1 : nat <:> int), (2 ^ N-2) : nat <:> int) : int <:> nat) >= 0, (_rem_(_-_((2 ^ N-2) : nat <:> int, I_1 : nat <:> int), (2 ^ N-2) : nat <:> int) : int <:> nat) <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat)) .
 
   ceq iabs-(N-2, I_1) = I_1
-    if signed-(N-2, I_1) >= 0 .
+    if signed-(N-2, I_1) >= (0 : nat <:> int) .
 
   eq iabs-(N-2, I_1) = ineg-(N-2, I_1) [owise] .
 
@@ -5136,13 +5136,13 @@ mod SPEC2MAUDE-GENERATED is
   eq idiv-(N-2, S, I_1, 0) = nil .
 
   ceq idiv-(N-2, S, I_1, I_2) = nil
-    if (# ((signed-(N-2, I_1) : int <:> rat) / (signed-(N-2, I_2) : int <:> rat))) == (# ((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> rat))
+    if (# ((signed-(N-2, I_1) : int <:> rat) / (signed-(N-2, I_2) : int <:> rat))) == (# ((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> rat))
       /\ I_2 =/= 0 .
 
   ceq idiv-(N-2, S, I_1, I_2) = (# inv-signed-(N-2, truncz(# ((signed-(N-2, I_1) : int <:> rat) / (signed-(N-2, I_2) : int <:> rat))))) ?
     if _and_(inv-signed-(N-2, truncz(# ((signed-(N-2, I_1) : int <:> rat) / (signed-(N-2, I_2) : int <:> rat)))) >= 0, inv-signed-(N-2, truncz(# ((signed-(N-2, I_1) : int <:> rat) / (signed-(N-2, I_2) : int <:> rat)))) <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat))
       /\ I_2 =/= 0
-      /\ (# ((signed-(N-2, I_1) : int <:> rat) / (signed-(N-2, I_2) : int <:> rat))) =/= (# ((2 ^ (_-_(N-2 : nat <:> int, 1) : int <:> nat)) : nat <:> rat)) .
+      /\ (# ((signed-(N-2, I_1) : int <:> rat) / (signed-(N-2, I_2) : int <:> rat))) =/= (# ((2 ^ (_-_(N-2 : nat <:> int, 1 : nat <:> int) : int <:> nat)) : nat <:> rat)) .
 
   eq irem-(N-2, U, I_1, 0) = nil .
 
@@ -5416,14 +5416,14 @@ mod SPEC2MAUDE-GENERATED is
     if I < size(C*) .
 
   ceq irelaxed-swizzle-lane-(N-2, C*, I) = 0
-    if signed-(N-2, I) < 0
+    if signed-(N-2, I) < (0 : nat <:> int)
       /\ _and_(true, 0 <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat))
       /\ (I < size(C*)) =/= true .
 
   ceq irelaxed-swizzle-lane-(N-2, C*, I) = #rat(spectec-relaxed2(r-swizzle, iN(N-2), # 0, # #rat(C* [ _rem_(I, size(C*)) ])))
     if _and_(true, 0 <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat))
       /\ (I < size(C*)) =/= true
-      /\ (signed-(N-2, I) < 0) =/= true .
+      /\ (signed-(N-2, I) < (0 : nat <:> int)) =/= true .
 
   ceq ivunop-iabs-(_X_(JNN, M-2), V_1) = # inv-lanes-(_X_(JNN, M-2), C*)
     if typecheck(JNN, Jnn)
@@ -5810,8 +5810,8 @@ mod SPEC2MAUDE-GENERATED is
       /\ C_1* := lanes-(_X_(JNN, M-2), V_1)
       /\ all-ivbitmaskop(JNN, C_1*)
       /\ all-ivbitmaskop-2(JNN, C_1*)
-      /\ C-3 := inv-ibits-(32, map-ivbitmaskop(JNN, C_1*) repeatSeq(_-_(32, M-2 : nat <:> int) : int <:> nat, # 0))
-      /\ ibits-(32, C-3) == (map-ivbitmaskop(JNN, C_1*) repeatSeq(_-_(32, M-2 : nat <:> int) : int <:> nat, # 0)) .
+      /\ C-3 := inv-ibits-(32, map-ivbitmaskop(JNN, C_1*) repeatSeq(_-_(32 : nat <:> int, M-2 : nat <:> int) : int <:> nat, # 0))
+      /\ ibits-(32, C-3) == (map-ivbitmaskop(JNN, C_1*) repeatSeq(_-_(32 : nat <:> int, M-2 : nat <:> int) : int <:> nat, # 0)) .
 
   ceq ivswizzlop-iswizzle-lane-(_X_(JNN, M-2), V_1, V_2) = inv-lanes-(_X_(JNN, M-2), C*)
     if typecheck(JNN, Jnn)
@@ -6414,7 +6414,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ size(J?) <= 1
       /\ I' := map-size(TABLEINST . 'REFS) + N-3
       /\ all-growtable(I', J?)
-      /\ (I' : nat <:> int) <= _-_((2 ^ spectec-size(AT)) : nat <:> int, 1)
+      /\ (I' : nat <:> int) <= _-_((2 ^ spectec-size(AT)) : nat <:> int, 1 : nat <:> int)
       /\ TABLEINST' := { (field('TYPE, tuple(AT (([ I' .. J? ]) RT))) ; field('REFS, map-append(TABLEINST . 'REFS, repeatSeq(N-3, R)))) } .
 
   ceq growmem(MEMINST, N-3) = MEMINST'
@@ -6422,7 +6422,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ size(J?) <= 1
       /\ I' := (((array-size(MEMINST . 'BYTES) : nat <:> rat) / ((64 * Ki) : nat <:> rat)) + (N-3 : nat <:> rat)) : rat <:> nat
       /\ all-growtable(I', J?)
-      /\ I' <= (2 ^ (_-_(spectec-size(AT) : nat <:> int, 16) : int <:> nat))
+      /\ I' <= (2 ^ (_-_(spectec-size(AT) : nat <:> int, 16 : nat <:> int) : int <:> nat))
       /\ MEMINST' := { (field('TYPE, __PAGE(AT, [ I' .. J? ])) ; field('BYTES, array-grow(MEMINST . 'BYTES, N-3 * (64 * Ki)))) } .
 
   ceq typecheck(RES(STORE-2, RESULT), hostcallresult) = true
@@ -6526,7 +6526,7 @@ mod SPEC2MAUDE-GENERATED is
   crl Step-pure(LABEL- N-3 { INSTR'* } ((VAL* BR(L)) INSTR*)) => RESULT-2
     if L > 0
       /\ _and_((_-_(L : nat <:> int, 1) : int <:> nat) >= 0, (_-_(L : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := VAL* BR(_-_(L : nat <:> int, 1) : int <:> nat) .
+      /\ RESULT-2 := VAL* BR(_-_(L : nat <:> int, 1 : nat <:> int) : int <:> nat) .
 
   rl Step-pure(HANDLER- N-3 { CATCH* } ((VAL* BR(L)) INSTR*)) => VAL* BR(L) .
 
@@ -6780,7 +6780,7 @@ mod SPEC2MAUDE-GENERATED is
   ceq Step-read-array-init-data-oob2-enabled(Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) (CONST(I32, # J) (CONST(I32, # N-3) ARRAY.INIT-DATA(X-4, Y)))))) = true
     if spectec-ARRAY(tuple(seq(MUT?) ZT)) := Expand(spectec-type(Z, X-4))
       /\ size(MUT?) <= 1
-      /\ (J + ((((N-3 * zsize(ZT)) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES) .
+      /\ (J + ((((N-3 * zsize(ZT)) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES) .
 
   eq Step-read-array-init-data-oob2-enabled(ENABLED-INPUT1) = false [owise] .
 
@@ -6905,7 +6905,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ N-3 =/= 0
       /\ _and_((I + 1) >= 0, (I + 1) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-2 := CONST(AT, # I) (VAL (TABLE.SET(X-4) (CONST(AT, # (I + 1)) (VAL (CONST(AT, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) TABLE.FILL(X-4)))))) .
+      /\ RESULT-2 := CONST(AT, # I) (VAL (TABLE.SET(X-4) (CONST(AT, # (I + 1)) (VAL (CONST(AT, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.FILL(X-4)))))) .
 
   crl Step-read(Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) TABLE.COPY(X_1-2, X_2-3))))) => TRAP
     if typecheck(AT_1, addrtype)
@@ -6930,7 +6930,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((I_1 + 1) >= 0, (I_1 + 1) <= (_-_((2 ^ spectec-size(AT_1)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((I_2 + 1) >= 0, (I_2 + 1) <= (_-_((2 ^ spectec-size(AT_2)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT')) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-2 := CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (TABLE.GET(Y) (TABLE.SET(X-4) (CONST(AT_1, # (I_1 + 1)) (CONST(AT_2, # (I_2 + 1)) (CONST(AT', # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) TABLE.COPY(X-4, Y))))))) .
+      /\ RESULT-2 := CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (TABLE.GET(Y) (TABLE.SET(X-4) (CONST(AT_1, # (I_1 + 1)) (CONST(AT_2, # (I_2 + 1)) (CONST(AT', # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.COPY(X-4, Y))))))) .
 
   crl Step-read(Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) TABLE.COPY(X-4, Y))))) => RESULT-2
     if typecheck(AT_1, addrtype)
@@ -6942,7 +6942,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((_-_((I_1 + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((I_1 + N-3) : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT_1)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT_2)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT')) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-2 := CONST(AT_1, # (_-_((I_1 + N-3) : nat <:> int, 1) : int <:> nat)) (CONST(AT_2, # (_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat)) (TABLE.GET(Y) (TABLE.SET(X-4) (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) TABLE.COPY(X-4, Y))))))) .
+      /\ RESULT-2 := CONST(AT_1, # (_-_((I_1 + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (CONST(AT_2, # (_-_((I_2 + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (TABLE.GET(Y) (TABLE.SET(X-4) (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.COPY(X-4, Y))))))) .
 
   crl Step-read(Z ; (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) TABLE.INIT(X-4, Y))))) => TRAP
     if typecheck(AT, addrtype)
@@ -6960,39 +6960,39 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((I + 1) >= 0, (I + 1) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((J + 1) >= 0, (J + 1) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := CONST(AT, # I) (((spectec-elem(Z, Y) . 'REFS) [ J ]) (TABLE.SET(X-4) (CONST(AT, # (I + 1)) (CONST(I32, # (J + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) TABLE.INIT(X-4, Y)))))) .
+      /\ RESULT-2 := CONST(AT, # I) (((spectec-elem(Z, Y) . 'REFS) [ J ]) (TABLE.SET(X-4) (CONST(AT, # (I + 1)) (CONST(I32, # (J + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.INIT(X-4, Y)))))) .
 
   crl Step-read(Z ; (CONST(AT, # I) LOAD(NT, nil, X-4, AO))) => TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(AT, # I) LOAD(NT, nil, X-4, AO))) => CONST(NT, C-2)
     if typecheck(AT, addrtype)
-      /\ C-2 := inv-nbytes-(NT, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat))
-      /\ nbytes-(NT, C-2) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat) .
+      /\ C-2 := inv-nbytes-(NT, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ nbytes-(NT, C-2) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat) .
 
   crl Step-read(Z ; (CONST(AT, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, X-4, AO))) => TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(AT, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, X-4, AO))) => RESULT-2
     if typecheck(AT, addrtype)
-      /\ C-3 := inv-ibytes-(N-3, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat))
-      /\ ibytes-(N-3, C-3) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat)
+      /\ C-3 := inv-ibytes-(N-3, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-3, C-3) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
       /\ RESULT-2 := CONST(INN, # extend--(N-3, spectec-size(INN), SX, C-3)) .
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, nil, X-4, AO))) => TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((vsize(V128) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((vsize(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, nil, X-4, AO))) => VCONST(V128, C-3)
     if typecheck(AT, addrtype)
-      /\ C-3 := inv-vbytes-(V128, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((vsize(V128) : nat <:> rat) / 8) : rat <:> nat))
-      /\ vbytes-(V128, C-3) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((vsize(V128) : nat <:> rat) / 8) : rat <:> nat) .
+      /\ C-3 := inv-vbytes-(V128, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((vsize(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ vbytes-(V128, C-3) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((vsize(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat) .
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, SHAPE_X_-_(K-2, M-2, SX) ?, X-4, AO))) => TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + ((((K-2 * M-2) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + ((((K-2 * M-2) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, SHAPE_X_-_(K-2, M-2, SX) ?, X-4, AO))) => VCONST(V128, C-3)
     if typecheck(AT, addrtype)
@@ -7003,37 +7003,37 @@ mod SPEC2MAUDE-GENERATED is
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, SPLAT(N-2) ?, X-4, AO))) => TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, SPLAT(N-2) ?, X-4, AO))) => VCONST(V128, C-3)
     if typecheck(AT, addrtype)
-      /\ J := inv-ibytes-(N-2, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat))
-      /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat)
+      /\ J := inv-ibytes-(N-2, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
       /\ JNN := inv-jsize(N-2)
       /\ N-2 == jsize(JNN)
-      /\ M-2 := (128 / (N-2 : nat <:> rat)) : rat <:> nat
+      /\ M-2 := ((128 : nat <:> rat) / (N-2 : nat <:> rat)) : rat <:> nat
       /\ (lsize(JNN) * M-2) == 128
       /\ all-Step-read-vload-splat-val(N-2, J, JNN, M-2)
       /\ C-3 := inv-lanes-(_X_(JNN, M-2), repeatSeq(M-2, # J)) .
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, spectec-ZERO(N-2) ?, X-4, AO))) => TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(AT, # I) VLOAD(V128, spectec-ZERO(N-2) ?, X-4, AO))) => VCONST(V128, C-3)
     if typecheck(AT, addrtype)
-      /\ J := inv-ibytes-(N-2, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat))
-      /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat)
+      /\ J := inv-ibytes-(N-2, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
       /\ C-3 := extend--(N-2, 128, U, J) .
 
   crl Step-read(Z ; (CONST(AT, # I) (VCONST(V128, C_1-2) VLOAD-LANE(V128, N-2, X-4, AO, J)))) => TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(AT, # I) (VCONST(V128, C_1-2) VLOAD-LANE(V128, N-2, X-4, AO, J)))) => VCONST(V128, C-3)
     if typecheck(AT, addrtype)
-      /\ K-3 := inv-ibytes-(N-2, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat))
-      /\ ibytes-(N-2, K-3) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat)
+      /\ K-3 := inv-ibytes-(N-2, array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-2, K-3) == array-read(spectec-mem(Z, X-4) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
       /\ JNN := inv-jsize(N-2)
       /\ N-2 == jsize(JNN)
       /\ M-2 := ((vsize(V128) : nat <:> rat) / (N-2 : nat <:> rat)) : rat <:> nat
@@ -7069,7 +7069,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_(true, 1 <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
       /\ _and_(iadd-(spectec-size(AT), I, 1) >= 0, iadd-(spectec-size(AT), I, 1) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-2 := CONST(AT, # I) (VAL (STORE(I32, (# 8) ?, X-4, memarg0) (CONST(AT, # iadd-(spectec-size(AT), I, 1)) (VAL (CONST(AT, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.FILL(X-4)))))) .
+      /\ RESULT-2 := CONST(AT, # I) (VAL (STORE(I32, (# 8) ?, X-4, memarg0) (CONST(AT, # iadd-(spectec-size(AT), I, 1)) (VAL (CONST(AT, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) MEMORY.FILL(X-4)))))) .
 
   crl Step-read(Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) MEMORY.COPY(X_1-2, X_2-3))))) => TRAP
     if typecheck(AT_1, addrtype)
@@ -7099,7 +7099,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_(true, 1 <= (_-_((2 ^ spectec-size(AT_2)) : nat <:> int, 1) : int <:> nat))
       /\ _and_(iadd-(spectec-size(AT_2), I_2, 1) >= 0, iadd-(spectec-size(AT_2), I_2, 1) <= (_-_((2 ^ spectec-size(AT_2)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT')) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-2 := CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (LOAD(I32, spectec-_-_(8, U) ?, X_2-3, memarg0) (STORE(I32, (# 8) ?, X_1-2, memarg0) (CONST(AT_1, # iadd-(spectec-size(AT_1), I_1, 1)) (CONST(AT_2, # iadd-(spectec-size(AT_2), I_2, 1)) (CONST(AT', # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.COPY(X_1-2, X_2-3))))))) .
+      /\ RESULT-2 := CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (LOAD(I32, spectec-_-_(8, U) ?, X_2-3, memarg0) (STORE(I32, (# 8) ?, X_1-2, memarg0) (CONST(AT_1, # iadd-(spectec-size(AT_1), I_1, 1)) (CONST(AT_2, # iadd-(spectec-size(AT_2), I_2, 1)) (CONST(AT', # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) MEMORY.COPY(X_1-2, X_2-3))))))) .
 
   crl Step-read(Z ; (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # N-3) MEMORY.COPY(X_1-2, X_2-3))))) => RESULT-2
     if typecheck(AT_1, addrtype)
@@ -7112,7 +7112,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT_2)) : nat <:> int, 1) : int <:> nat))
       /\ 8 < sizenn(I32)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= (_-_((2 ^ spectec-size(AT')) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-2 := CONST(AT_1, # (_-_((I_1 + N-3) : nat <:> int, 1) : int <:> nat)) (CONST(AT_2, # (_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat)) (LOAD(I32, spectec-_-_(8, U) ?, X_2-3, memarg0) (STORE(I32, (# 8) ?, X_1-2, memarg0) (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.COPY(X_1-2, X_2-3))))))) .
+      /\ RESULT-2 := CONST(AT_1, # (_-_((I_1 + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (CONST(AT_2, # (_-_((I_2 + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (LOAD(I32, spectec-_-_(8, U) ?, X_2-3, memarg0) (STORE(I32, (# 8) ?, X_1-2, memarg0) (CONST(AT_1, # I_1) (CONST(AT_2, # I_2) (CONST(AT', # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) MEMORY.COPY(X_1-2, X_2-3))))))) .
 
   crl Step-read(Z ; (CONST(AT, # I) (CONST(I32, # J) (CONST(I32, # N-3) MEMORY.INIT(X-4, Y))))) => TRAP
     if typecheck(AT, addrtype)
@@ -7133,7 +7133,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_(true, 1 <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
       /\ _and_(iadd-(spectec-size(AT), I, 1) >= 0, iadd-(spectec-size(AT), I, 1) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := CONST(AT, # I) (CONST(I32, # #rat(array-read(spectec-data(Z, Y) . 'BYTES, J, 1))) (STORE(I32, (# 8) ?, X-4, memarg0) (CONST(AT, # iadd-(spectec-size(AT), I, 1)) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) MEMORY.INIT(X-4, Y)))))) .
+      /\ RESULT-2 := CONST(AT, # I) (CONST(I32, # #rat(array-read(spectec-data(Z, Y) . 'BYTES, J, 1))) (STORE(I32, (# 8) ?, X-4, memarg0) (CONST(AT, # iadd-(spectec-size(AT), I, 1)) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) MEMORY.INIT(X-4, Y)))))) .
 
   rl Step-read(Z ; REF.NULL(HT)) => REF.NULL-ADDR .
 
@@ -7191,13 +7191,13 @@ mod SPEC2MAUDE-GENERATED is
   crl Step-read(Z ; (CONST(I32, # I) (CONST(I32, # N-3) ARRAY.NEW-DATA(X-4, Y)))) => TRAP
     if spectec-ARRAY(tuple(seq(MUT?) ZT)) := Expand(spectec-type(Z, X-4))
       /\ size(MUT?) <= 1
-      /\ (I + ((((N-3 * zsize(ZT)) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES) .
+      /\ (I + ((((N-3 * zsize(ZT)) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES) .
 
   crl Step-read(Z ; (CONST(I32, # I) (CONST(I32, # N-3) ARRAY.NEW-DATA(X-4, Y)))) => RESULT-2
     if spectec-ARRAY(tuple(seq(MUT?) ZT)) := Expand(spectec-type(Z, X-4))
       /\ size(MUT?) <= 1
-      /\ C* := unzip-zbytes(ZT, N-3, inv-concatn-(byte, ((zsize(ZT) : nat <:> rat) / 8) : rat <:> nat, array-read(spectec-data(Z, Y) . 'BYTES, I, (((N-3 * zsize(ZT)) : nat <:> rat) / 8) : rat <:> nat)))
-      /\ concatn-(byte, map-zbytes(ZT, N-3, C*), ((zsize(ZT) : nat <:> rat) / 8) : rat <:> nat) == array-read(spectec-data(Z, Y) . 'BYTES, I, (((N-3 * zsize(ZT)) : nat <:> rat) / 8) : rat <:> nat)
+      /\ C* := unzip-zbytes(ZT, N-3, inv-concatn-(byte, ((zsize(ZT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, array-read(spectec-data(Z, Y) . 'BYTES, I, (((N-3 * zsize(ZT)) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)))
+      /\ concatn-(byte, map-zbytes(ZT, N-3, C*), ((zsize(ZT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat) == array-read(spectec-data(Z, Y) . 'BYTES, I, (((N-3 * zsize(ZT)) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
       /\ _and_(N-3 >= 0, N-3 <= 4294967295)
       /\ RESULT-2 := map-const(ZT, N-3, C*) ARRAY.NEW-FIXED(X-4, N-3) .
 
@@ -7238,7 +7238,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ N-3 =/= 0
       /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (ARRAY.SET(X-4) (REF.ARRAY-ADDR(A) (CONST(I32, # (I + 1)) (VAL (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) ARRAY.FILL(X-4)))))))) .
+      /\ RESULT-2 := REF.ARRAY-ADDR(A) (CONST(I32, # I) (VAL (ARRAY.SET(X-4) (REF.ARRAY-ADDR(A) (CONST(I32, # (I + 1)) (VAL (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) ARRAY.FILL(X-4)))))))) .
 
   crl Step-read(Z ; ((REF.NULL-ADDR) (CONST(I32, # I_1) (REF-2 (CONST(I32, # I_2) (CONST(I32, # N-3) ARRAY.COPY(X_1-2, X_2-3))))))) => TRAP
     if typecheck(REF-2, ref) .
@@ -7269,7 +7269,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((I_1 + 1) >= 0, (I_1 + 1) <= 4294967295)
       /\ _and_((I_2 + 1) >= 0, (I_2 + 1) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := REF.ARRAY-ADDR(A_1) (CONST(I32, # I_1) (REF.ARRAY-ADDR(A_2) (CONST(I32, # I_2) (ARRAY.GET(SX?, X_2-3) (ARRAY.SET(X_1-2) (REF.ARRAY-ADDR(A_1) (CONST(I32, # (I_1 + 1)) (REF.ARRAY-ADDR(A_2) (CONST(I32, # (I_2 + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) ARRAY.COPY(X_1-2, X_2-3))))))))))) .
+      /\ RESULT-2 := REF.ARRAY-ADDR(A_1) (CONST(I32, # I_1) (REF.ARRAY-ADDR(A_2) (CONST(I32, # I_2) (ARRAY.GET(SX?, X_2-3) (ARRAY.SET(X_1-2) (REF.ARRAY-ADDR(A_1) (CONST(I32, # (I_1 + 1)) (REF.ARRAY-ADDR(A_2) (CONST(I32, # (I_2 + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) ARRAY.COPY(X_1-2, X_2-3))))))))))) .
 
   crl Step-read(Z ; (REF.ARRAY-ADDR(A_1) (CONST(I32, # I_1) (REF.ARRAY-ADDR(A_2) (CONST(I32, # I_2) (CONST(I32, # N-3) ARRAY.COPY(X_1-2, X_2-3))))))) => RESULT-2
     if ((I_1 + N-3) > map-size(map-read(spectec-s(Z) . 'ARRAYS, A_1) . 'FIELDS)) =/= true
@@ -7283,7 +7283,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((_-_((I_1 + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((I_1 + N-3) : nat <:> int, 1) : int <:> nat) <= 4294967295)
       /\ _and_((_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := REF.ARRAY-ADDR(A_1) (CONST(I32, # (_-_((I_1 + N-3) : nat <:> int, 1) : int <:> nat)) (REF.ARRAY-ADDR(A_2) (CONST(I32, # (_-_((I_2 + N-3) : nat <:> int, 1) : int <:> nat)) (ARRAY.GET(SX?, X_2-3) (ARRAY.SET(X_1-2) (REF.ARRAY-ADDR(A_1) (CONST(I32, # I_1) (REF.ARRAY-ADDR(A_2) (CONST(I32, # I_2) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) ARRAY.COPY(X_1-2, X_2-3))))))))))) .
+      /\ RESULT-2 := REF.ARRAY-ADDR(A_1) (CONST(I32, # (_-_((I_1 + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (REF.ARRAY-ADDR(A_2) (CONST(I32, # (_-_((I_2 + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (ARRAY.GET(SX?, X_2-3) (ARRAY.SET(X_1-2) (REF.ARRAY-ADDR(A_1) (CONST(I32, # I_1) (REF.ARRAY-ADDR(A_2) (CONST(I32, # I_2) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) ARRAY.COPY(X_1-2, X_2-3))))))))))) .
 
   rl Step-read(Z ; ((REF.NULL-ADDR) (CONST(I32, # I) (CONST(I32, # J) (CONST(I32, # N-3) ARRAY.INIT-ELEM(X-4, Y)))))) => TRAP .
 
@@ -7306,7 +7306,7 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
       /\ _and_((J + 1) >= 0, (J + 1) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := REF.ARRAY-ADDR(A) (CONST(I32, # I) (REF-2 (ARRAY.SET(X-4) (REF.ARRAY-ADDR(A) (CONST(I32, # (I + 1)) (CONST(I32, # (J + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) ARRAY.INIT-ELEM(X-4, Y)))))))) .
+      /\ RESULT-2 := REF.ARRAY-ADDR(A) (CONST(I32, # I) (REF-2 (ARRAY.SET(X-4) (REF.ARRAY-ADDR(A) (CONST(I32, # (I + 1)) (CONST(I32, # (J + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) ARRAY.INIT-ELEM(X-4, Y)))))))) .
 
   rl Step-read(Z ; ((REF.NULL-ADDR) (CONST(I32, # I) (CONST(I32, # J) (CONST(I32, # N-3) ARRAY.INIT-DATA(X-4, Y)))))) => TRAP .
 
@@ -7316,7 +7316,7 @@ mod SPEC2MAUDE-GENERATED is
   crl Step-read(Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) (CONST(I32, # J) (CONST(I32, # N-3) ARRAY.INIT-DATA(X-4, Y)))))) => TRAP
     if spectec-ARRAY(tuple(seq(MUT?) ZT)) := Expand(spectec-type(Z, X-4))
       /\ size(MUT?) <= 1
-      /\ (J + ((((N-3 * zsize(ZT)) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES) .
+      /\ (J + ((((N-3 * zsize(ZT)) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES) .
 
   crl Step-read(Z ; (REF.ARRAY-ADDR(A) (CONST(I32, # I) (CONST(I32, # J) (CONST(I32, # N-3) ARRAY.INIT-DATA(X-4, Y)))))) => nil
     if ((I + N-3) > map-size(map-read(spectec-s(Z) . 'ARRAYS, A) . 'FIELDS)) =/= true
@@ -7327,14 +7327,14 @@ mod SPEC2MAUDE-GENERATED is
     if ((I + N-3) > map-size(map-read(spectec-s(Z) . 'ARRAYS, A) . 'FIELDS)) =/= true
       /\ N-3 =/= 0
       /\ spectec-ARRAY(tuple(seq(MUT?) ZT)) := Expand(spectec-type(Z, X-4))
-      /\ ((J + ((((N-3 * zsize(ZT)) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES)) =/= true
+      /\ ((J + ((((N-3 * zsize(ZT)) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-data(Z, Y) . 'BYTES)) =/= true
       /\ size(MUT?) <= 1
-      /\ C-2 := inv-zbytes-(ZT, array-read(spectec-data(Z, Y) . 'BYTES, J, ((zsize(ZT) : nat <:> rat) / 8) : rat <:> nat))
-      /\ zbytes-(ZT, C-2) == array-read(spectec-data(Z, Y) . 'BYTES, J, ((zsize(ZT) : nat <:> rat) / 8) : rat <:> nat)
+      /\ C-2 := inv-zbytes-(ZT, array-read(spectec-data(Z, Y) . 'BYTES, J, ((zsize(ZT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ zbytes-(ZT, C-2) == array-read(spectec-data(Z, Y) . 'BYTES, J, ((zsize(ZT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
       /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
       /\ _and_((J + (((zsize(ZT) : nat <:> rat) / 8) : rat <:> nat)) >= 0, (J + (((zsize(ZT) : nat <:> rat) / 8) : rat <:> nat)) <= 4294967295)
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
-      /\ RESULT-2 := REF.ARRAY-ADDR(A) (CONST(I32, # I) (const(cunpack(ZT), cunpacknum-(ZT, C-2)) (ARRAY.SET(X-4) (REF.ARRAY-ADDR(A) (CONST(I32, # (I + 1)) (CONST(I32, # (J + (((zsize(ZT) : nat <:> rat) / 8) : rat <:> nat))) (CONST(I32, # (_-_(N-3 : nat <:> int, 1) : int <:> nat)) ARRAY.INIT-DATA(X-4, Y)))))))) .
+      /\ RESULT-2 := REF.ARRAY-ADDR(A) (CONST(I32, # I) (const(cunpack(ZT), cunpacknum-(ZT, C-2)) (ARRAY.SET(X-4) (REF.ARRAY-ADDR(A) (CONST(I32, # (I + 1)) (CONST(I32, # (J + (((zsize(ZT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) ARRAY.INIT-DATA(X-4, Y)))))))) .
 
   rl Step(Z ; ((REF.NULL-ADDR) CALL-REF(YY-2))) => Z ; TRAP .
 
@@ -7408,51 +7408,51 @@ mod SPEC2MAUDE-GENERATED is
     if typecheck(REF-2, ref)
       /\ typecheck(AT, addrtype)
       /\ _and_(inv-signed-(spectec-size(AT), -1) >= 0, inv-signed-(spectec-size(AT), -1) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-3 := Z ; CONST(AT, # inv-signed-(spectec-size(AT), -1)) .
+      /\ RESULT-3 := Z ; CONST(AT, # inv-signed-(spectec-size(AT), -_(1 : nat <:> int))) .
 
   crl Step(Z ; ELEM.DROP(X-4)) => RESULT-3
     if RESULT-3 := with-elem(Z, X-4, nil) ; nil .
 
   crl Step(Z ; (CONST(AT, # I) (CONST(NT, C-2) STORE(NT, nil, X-4, AO)))) => Z ; TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step(Z ; (CONST(AT, # I) (CONST(NT, C-2) STORE(NT, nil, X-4, AO)))) => RESULT-3
     if typecheck(AT, addrtype)
       /\ B* := nbytes-(NT, C-2)
-      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
+      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
 
   crl Step(Z ; (CONST(AT, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, X-4, AO)))) => Z ; TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step(Z ; (CONST(AT, # I) (CONST(INN, # C-3) STORE(INN, (# N-3) ?, X-4, AO)))) => RESULT-3
     if typecheck(AT, addrtype)
       /\ B* := ibytes-(N-3, wrap--(spectec-size(INN), N-3, C-3))
-      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
+      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
 
   crl Step(Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE(V128, X-4, AO)))) => Z ; TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((vsize(V128) : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((vsize(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step(Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE(V128, X-4, AO)))) => RESULT-3
     if typecheck(AT, addrtype)
       /\ B* := vbytes-(V128, C-3)
-      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((vsize(V128) : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
+      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((vsize(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
 
   crl Step(Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE-LANE(V128, N-2, X-4, AO, J)))) => Z ; TRAP
     if typecheck(AT, addrtype)
-      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / 8) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
+      /\ ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, X-4) . 'BYTES) .
 
   crl Step(Z ; (CONST(AT, # I) (VCONST(V128, C-3) VSTORE-LANE(V128, N-2, X-4, AO, J)))) => RESULT-3
     if typecheck(AT, addrtype)
       /\ JNN := inv-jsize(N-2)
       /\ N-2 == jsize(JNN)
-      /\ M-2 := (128 / (N-2 : nat <:> rat)) : rat <:> nat
+      /\ M-2 := ((128 : nat <:> rat) / (N-2 : nat <:> rat)) : rat <:> nat
       /\ (lsize(JNN) * M-2) == 128
       /\ _and_(#rat(lanes-(_X_(JNN, M-2), C-3) [ J ]) >= 0, #rat(lanes-(_X_(JNN, M-2), C-3) [ J ]) <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat))
       /\ B* := ibytes-(N-2, #rat(lanes-(_X_(JNN, M-2), C-3) [ J ]))
-      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / 8) : rat <:> nat, B*) ; nil .
+      /\ RESULT-3 := with-mem(Z, X-4, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
 
   crl Step(Z ; (CONST(AT, # N-3) MEMORY.GROW(X-4))) => RESULT-3
     if typecheck(AT, addrtype)
@@ -7463,7 +7463,7 @@ mod SPEC2MAUDE-GENERATED is
   crl Step(Z ; (CONST(AT, # N-3) MEMORY.GROW(X-4))) => RESULT-3
     if typecheck(AT, addrtype)
       /\ _and_(inv-signed-(spectec-size(AT), -1) >= 0, inv-signed-(spectec-size(AT), -1) <= (_-_((2 ^ spectec-size(AT)) : nat <:> int, 1) : int <:> nat))
-      /\ RESULT-3 := Z ; CONST(AT, # inv-signed-(spectec-size(AT), -1)) .
+      /\ RESULT-3 := Z ; CONST(AT, # inv-signed-(spectec-size(AT), -_(1 : nat <:> int))) .
 
   crl Step(Z ; DATA.DROP(X-4)) => RESULT-3
     if RESULT-3 := with-data(Z, X-4, nil) ; nil .
@@ -9612,8 +9612,8 @@ mod SPEC2MAUDE-GENERATED is
   eq bind-Step-read-vload-pack-val(K-2, Z, X-4, AT, I, AO, 0, K-3) = nil .
 
   ceq bind-Step-read-vload-pack-val(K-2, Z, X-4, AT, I, AO, s(ITER-COUNT), K-3) = (# J) bind-Step-read-vload-pack-val(K-2, Z, X-4, AT, I, AO, ITER-COUNT, s(K-3))
-    if J := inv-ibytes-(K-2, array-read(spectec-mem(Z, X-4) . 'BYTES, (I + #rat(AO . 'OFFSET)) + ((((K-3 * K-2) : nat <:> rat) / 8) : rat <:> nat), ((K-2 : nat <:> rat) / 8) : rat <:> nat))
-      /\ ibytes-(K-2, J) == array-read(spectec-mem(Z, X-4) . 'BYTES, (I + #rat(AO . 'OFFSET)) + ((((K-3 * K-2) : nat <:> rat) / 8) : rat <:> nat), ((K-2 : nat <:> rat) / 8) : rat <:> nat) .
+    if J := inv-ibytes-(K-2, array-read(spectec-mem(Z, X-4) . 'BYTES, (I + #rat(AO . 'OFFSET)) + ((((K-3 * K-2) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat), ((K-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(K-2, J) == array-read(spectec-mem(Z, X-4) . 'BYTES, (I + #rat(AO . 'OFFSET)) + ((((K-3 * K-2) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat), ((K-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat) .
 
   eq all-Step-read-vload-splat-val(N-2, J, JNN, 0) = true .
 
