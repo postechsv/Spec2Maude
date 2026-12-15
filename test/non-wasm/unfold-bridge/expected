@@ -1,0 +1,9 @@
+search in DRV : exec(< 7 ; PICK | nil >) =>1 exec(K) .
+K --> < 7 ; V | nil >
+K --> < 7 ; W | nil >
+search in DRV : exec(< 0 ; V LOOK V | nil >) =>1 exec(K) .
+K --> < 0 ; V W V | nil >
+search in DRV : exec(< 1 ; LOOK | nil >) =>1 exec(K) .
+search in DRV : Choose(PICK) =>1 X:InstrList .
+X:InstrList --> V
+X:InstrList --> W

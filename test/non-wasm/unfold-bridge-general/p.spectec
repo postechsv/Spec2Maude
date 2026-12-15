@@ -1,0 +1,30 @@
+;; A scalar bridge with two successors and a computed outer result.
+var m : nat
+relation Run: nat ~> nat
+relation Calc: nat ~> nat
+
+rule Calc/one:
+  n ~> 1
+  -- if n = 0
+
+rule Calc/two:
+  n ~> 2
+  -- if n = 0
+
+rule Run/forward:
+  n ~> $(m + 10)
+  -- Calc: n ~> m
+  hint(k_heatcool) hint(k_unfold_bridge)
+
+;; The child's n is the parent's m. Keep the parent's n distinct.
+syntax cfg = nat; nat; nat
+relation Move: cfg ~> cfg
+relation Act: nat ~> nat
+
+rule Act/succ:
+  n ~> $(n + 1)
+
+rule Move/forward:
+  n; m; k ~> k; n; n'
+  -- Act: m ~> n'
+  hint(k_heatcool) hint(k_unfold_bridge)

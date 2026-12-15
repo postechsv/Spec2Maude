@@ -1,0 +1,9 @@
+syntax on hint(maude_sort) hint(maude_subsort "flag") = ON
+syntax flag hint(maude_sort) = ON | OFF
+relation Run: flag ~> flag
+relation Act: flag ~> flag
+rule Act/all: flag ~> OFF
+rule Run/only-on:
+  on ~> flag'
+  -- Act: on ~> flag'
+  hint(k_heatcool) hint(k_unfold_bridge)

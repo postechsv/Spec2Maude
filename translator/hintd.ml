@@ -35,6 +35,7 @@ type relation =
   { id : id
   ; params : param list
   ; mixop : mixop
+  ; typ : typ
   ; rules : rule list
   }
 
@@ -109,8 +110,8 @@ let scan_source script =
       match def.it with
       | TypD (id, _, insts) ->
           definitions := add_assoc id.it insts !definitions
-      | RelD (id, params, mixop, _, rules) ->
-          relations := {id; params; mixop; rules} :: !relations
+      | RelD (id, params, mixop, typ, rules) ->
+          relations := {id; params; mixop; typ; rules} :: !relations
       | HintD ({it = TypH (id, values); _}) ->
           type_hints := add_assoc id.it values !type_hints
       | HintD ({it = RuleH (relation, rule, values); _} as hint) ->
@@ -1016,6 +1017,7 @@ type heatcool =
   ; group : id list option  (* the variables of hint(k_heatcool "...") *)
   ; partitioned : bool  (* hint(substitution_partition) *)
   ; proper : bool  (* hint(k_heatcool_proper) *)
+  ; unfold_bridge : bool
   }
 
 let unsupported at reason =
@@ -1493,7 +1495,16 @@ let scan_heatcool (metadata : t) execution_input_count =
   check_substitution_partition metadata;
   metadata.context_hints
   |> List.filter_map (fun (relation_id, rule_id, values, hintdef) ->
+       let unfold_bridge =
+         match hint_values "k_unfold_bridge" values with
+         | [] -> false
+         | [{hintexp = {it = El.Ast.SeqE []; _}; _}] -> true
+         | [_] -> unsupported hintdef.at "hint(k_unfold_bridge) takes no arguments"
+         | _ -> unsupported hintdef.at "duplicate hint(k_unfold_bridge)"
+       in
        match context_hint values with
+       | [] when unfold_bridge ->
+           unsupported hintdef.at "hint(k_unfold_bridge) requires hint(k_heatcool)"
        | [] -> None
        | _ :: _ :: _ -> unsupported hintdef.at
            "rule has more than one k_heatcool hint"
@@ -1521,7 +1532,14 @@ let scan_heatcool (metadata : t) execution_input_count =
            let proper = hint.hintid.it = "k_heatcool_proper" in
            if proper && Option.is_none group then
              fail "k_heatcool_proper requires a group of variables";
-           Some ({source; ordinal; rule; group; partitioned; proper} : heatcool))
+           if unfold_bridge then begin
+             match group, premises with
+             | None, [{it = RulePr (target, [], _, _); _}]
+               when target.it <> relation_id.it && source.params = [] -> ()
+             | _ -> fail "k_unfold_bridge needs plain k_heatcool and one RulePr \
+                          to a different execution relation without parameters"
+           end;
+           Some ({source; ordinal; rule; group; partitioned; proper; unfold_bridge} : heatcool))
 
 (* Like identifyFocus, count source premises before lowering and scheduling. *)
 let partial_eval metadata (heated : heatcool) =

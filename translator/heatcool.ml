@@ -2,7 +2,8 @@
  * cooling (split/plug, K book 5.4.5). Hintd supplies the validated rule
  * shapes; this module constructs the statements.
  *
- * Every hinted rule  C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'
+ * With k_unfold_bridge a single execution premise is specialized below.
+ * Otherwise C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'
  * heats by a rule into a request of its first execution premise and resumes
  * the next premise, then the conclusion, by equations:
  *   crl C => R_1(c_1) ~> hole_1 if identifyFocusContext(c_1) = true .
@@ -1335,7 +1336,80 @@ let heatcool_rule index (heated : Hintd.heatcool) =
   in
   resume true 1 body.left body.right body.conditions executions
 
-(* The statements for the hint(k_heatcool) rules of one relation. *)
+(* Only variables and free constructors can be matched structurally here.
+   A SubE, for example, could lose a narrower variable's domain. *)
+let rec bridge_pattern index exp =
+  match exp.it with
+  | VarE _ -> true
+  | CaseE (_, {it = TupE fields; _}, _) -> List.for_all (bridge_pattern index) fields
+  | IterE (body, iter) ->
+      Iter.identity_source ~pattern:false index body iter
+      |> Option.fold ~none:false ~some:(fun source ->
+           Il.Eq.eq_typ source.note exp.note && bridge_pattern index source)
+  | _ -> false
+
+(* Unfold L -> T -- R(P) -> Y once. Only the bridge variables are
+   instantiated. Each child R(A) -> B if C supplies P := A and Y := B. *)
+let unfold_bridge cache index (heated : Hintd.heatcool) =
+  let source = heated.source in
+  let RuleD (id, _, _, _, premises) = heated.rule.it in
+  let fail reason =
+    unsupported heated.rule.at
+      ("RuleD " ^ source.id.it ^ "/" ^ id.it ^ ": k_unfold_bridge " ^ reason)
+  in
+  let target, arguments =
+    match premises with
+    | [{it = RulePr (target, [], op, exp); _}] -> target, Prem.components op exp
+    | _ -> fail "requires a single unparameterized RulePr"
+  in
+  let child = Hintd.find_relation (Prescan.sort_metadata index).relations target target.at in
+  if child.rules = [] || List.exists (Prescan.is_heatcool_rule index target) child.rules then
+    fail "requires a nonempty relation of ordinary execution rules";
+  let _, arity = execution_shape index target in
+  let inputs, outputs = Prem.split arity arguments in
+  let domains, ranges = Prem.split arity (Reld.component_types child.typ) in
+  let at_type arg typ = Il.Eq.eq_typ arg.note typ && bridge_pattern index arg in
+  if not (List.for_all2 at_type inputs domains) then
+    fail "requires structural inputs at the declared types";
+  let result_sort =
+    match outputs, ranges with
+    | [result], [typ] when at_type result typ -> Term.translate_sort index typ
+    | _ -> fail "requires one result at the declared output type"
+  in
+  let policy = execution_policy index source.id in
+  let outer =
+    Reld.lower_execution_rule index source.id [] policy [] heated.ordinal heated.rule
+  in
+  let _, count = execution_shape index source.id in
+  let _, results = Prem.split count (Reld.component_types source.typ) in
+  let rhs, conditions = Reld.execution_parts (Reld.output_sort index results) outer in
+  let call, output, rest =
+    match conditions with
+    | RewriteCond (call, Var y) :: rest
+      when y.sort = result_sort && not (occurs y outer.left || occurs y call)
+        && variables_bound (term_variables [] outer.left) call -> call, y, rest
+    | _ -> fail "requires bound inputs and a fresh result without preceding guards"
+  in
+  let outer_vars = List.fold_left condition_variables
+      (term_variables (term_variables [] outer.left) rhs) conditions in
+  let unfold (inner : Reld.execution_rule) =
+    let right, checks = Reld.execution_parts result_sort inner in
+    let vars = List.fold_left condition_variables
+        (term_variables (term_variables [] inner.left) right) checks in
+    let rename = rename_apart (variable_names vars) (variable_names (outer_vars @ vars)) in
+    let apart = map_term_variables rename in
+    match match_term [] (apart call) inner.left with
+    | None ->
+        let id = Hintd.rule_id (List.nth child.rules inner.ordinal) in
+        fail ("cannot structurally match " ^ target.it ^ "/" ^ id.it)
+    | Some bindings ->
+        let bindings = (rename output, right) :: bindings in
+        let apply term = substitute bindings (apart term) in
+        rule (apply outer.left) (apply rhs)
+          (checks @ List.map (map_rule_condition_terms apply) rest)
+  in
+  List.map unfold (lower_relation cache index child)
+
 let translate_relation index id =
   let outside context =
     let _, _, _, before, after = outside_group index context in
@@ -1358,6 +1432,8 @@ let translate_relation index id =
     |> List.filter (fun (heated : Hintd.heatcool) ->
          heated.source.id.it = id.it
          && not (Prescan.is_context_rule index heated.source.id heated.rule))
-    |> List.concat_map (heatcool_rule index)
+    |> List.concat_map (fun heated ->
+         if heated.Hintd.unfold_bridge then unfold_bridge cache index heated
+         else heatcool_rule index heated)
   in
   sequence @ heated

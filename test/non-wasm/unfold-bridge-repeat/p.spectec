@@ -1,0 +1,8 @@
+syntax pair = nat; nat
+relation Run: nat ~> nat
+relation Act: pair ~> nat
+rule Act/any: n; m ~> n
+rule Run/twice:
+  n ~> m
+  -- Act: n; n ~> m
+  hint(k_heatcool) hint(k_unfold_bridge)

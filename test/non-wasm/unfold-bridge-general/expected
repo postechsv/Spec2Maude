@@ -1,0 +1,6 @@
+search in SPEC2MAUDE-GENERATED : Run(0) =>1 X:Nat .
+X:Nat --> 11
+X:Nat --> 12
+search in SPEC2MAUDE-GENERATED : Run(1) =>1 X:Nat .
+search in SPEC2MAUDE-GENERATED : Move(7 ; 2 ; 8) =>1 Y:SpectecTerminal .
+Y:SpectecTerminal --> 8 ; 7 ; 3

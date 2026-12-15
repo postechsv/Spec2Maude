@@ -775,7 +775,7 @@ let typecheck_guards rule =
 (* A computed result is bound to a variable of the result sort, so the rule
    applies only where it is defined: a step whose result is undefined (e.g. a
    partial function outside its domain) is no step of the relation. *)
-let execution_statement result_sort rule =
+let execution_parts result_sort rule =
   let guards = typecheck_guards rule in
   let conditions = schedule_execution_conditions guards rule.left rule.conditions in
   let right, conditions =
@@ -784,6 +784,10 @@ let execution_statement result_sort rule =
       let result = Var (generated_variable "RESULT" result_sort) in
       result, conditions @ [EqCondition (MatchCond (result, rule.right))]
   in
+  right, conditions
+
+let execution_statement result_sort rule =
+  let right, conditions = execution_parts result_sort rule in
   Maude_il.rule rule.left right conditions
 
 let helper_conditions id rule =

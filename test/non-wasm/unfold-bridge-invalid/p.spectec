@@ -1,0 +1,10 @@
+;; A bridge that filters the child's result cannot forward every child rule.
+syntax instr hint(maude_sort) = A | B
+syntax config = nat; instr*
+relation Move: config ~> config
+relation Pick: instr* ~> instr*
+rule Pick/a: A ~> B
+rule Move/filter:
+  z; instr* ~> z; instr'*
+  -- Pick: instr* ~> A instr'*
+  hint(k_heatcool) hint(k_unfold_bridge)

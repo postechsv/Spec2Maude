@@ -436,6 +436,7 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. A range write must keep the length (`x*[i : n] = y*` with `|y*| = n`): the formal IL (`UPD-SLICE-inb`) and `eval.ml` also allow another length, which a fixed-size array cannot represent, so such a write has no result. These conditions are not checked (they hold for Wasm: `byte`, and every `$with_mem` caller writes `n/8` bytes into a range of `n/8`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
 | `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Optional. Without it, a rule with execution premises is a conditional rule whose rewrite conditions are the premises (below). With it, translates the rule by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
+| `k_unfold_bridge` (rule flag) | With plain `k_heatcool`, specialize a single execution premise by its child rules. Each bridge opts in independently. See [bridge unfolding](#bridge-unfolding). |
 | `k_heatcool_proper "v_1 ... v_k"` (rule) | As `k_heatcool "v_1 ... v_k"`, and the group is split by sort at its first element that is not a value (`k_proper` on the element type). A group that is only the input sequence `x*` of an execution premise is no sequence context: the rule splits `x*` so that the start condition takes the parts (`heatcool.ml:split_premise_sequence`). A rule whose premise relation has such a context needs it. |
 | `k_proper "v"` (`syntax e`) | `v` (a `maude_sort` subsort of `e`) is the value type of `e`. Lists of `e` get the sorts `Proper<E>List` (first element that is not a value is not `maude_result`) and `NonProper<E>List` (values only, or the first such element is `maude_result`), and `<E>NonValue` for one element that is not a value (`hintd.ml:proper_of`, `typd.ml:proper_list`). |
 | `maude_result` (variant case) | The constructor is not a value but ends the work of a context (a jump or a trap); it needs `k_proper` on a type above it (`hintd.ml:results_of`). |
@@ -583,6 +584,56 @@ and it is checked first in the caller's execution rule.
 The internal state of a context is distinguished from the source state. Agreement of search results is not a
 preservation proof for arbitrary LTL properties; the current limits are recorded in [limits of verification and model checking](#limits-of-verification-and-model-checking).
 
+### Bridge unfolding
+
+For Technique B ③-a, add `hint(k_unfold_bridge)` beside `hint(k_heatcool)` on
+the bridge rule. Remove only the extra flag to restore heating and cooling.
+The Wasm sources default to off. For example, the two independent choices in
+`wasm-3.0/4.3-execution.instructions.spectec` are
+
+```spectec
+rule Step/pure:
+  z; instr* ~> z; instr'*
+  -- Step_pure: instr* ~> instr'*
+  hint(k_heatcool) hint(k_unfold_bridge)
+
+rule Step/read:
+  z; instr* ~> z; instr'*
+  -- Step_read: z; instr* ~> instr'*
+  hint(k_heatcool) hint(k_unfold_bridge)
+```
+
+The hint unfolds one `RulePr` in a `RuleD`. For a bridge
+`S(L) => T if R(P) => Y` and each child rule `R(A) => B if C`, rename
+variables apart, match `P` against `A`, then extend that substitution with
+`Y ↦ B`. Apply it to `S(L)`, `T` and any remaining result checks. Keep
+all of `C` before those checks, including bindings for computed results.
+This instantiates only bridge variables. Each child rule contributes its own
+rule, even if several children have the same input. The connection to formal
+IL `Step_prems/REL` is the fresh child premises and equality of the two
+relation tuples under substitution.
+
+For example, if `Act(n) => n + 1`, a bridge
+`Move(a ; b ; c) => c ; a ; y if Act(b) => y` specializes to
+`Move(a ; n ; c) => c ; a ; n + 1` (with the result checked by matching).
+The translator does not inspect the number or meaning of configuration
+fields. A scalar relation works the same way.
+
+* Both relations are unparameterized. The only premise calls a different
+  execution relation with ordinary, non-heated rules.
+* Premise inputs are bound variables, constructor patterns over them or
+  type-preserving identity iterations at the declared types. The result
+  must be one fresh variable of the full output sort. A guard preceding the
+  call, a narrowing coercion or a filtered result is unsupported.
+* Matching is directional and structural. Repeated variables must match
+  identical terms. If any child needs more general unification (including
+  associative sequence splitting), reject the hint for the whole bridge.
+  The usual child translation and focus-filter assumptions still apply.
+
+Compare completed source steps after plugging holes. The intermediate bridge
+requests and holes disappear on this path. Direct calls to the child relations,
+sequence contexts, block handling, and the driver keep their original translations.
+
 ### k_heatcool scope
 
 **Without the hint.** A rule with execution premises is translated directly: a conditional rule whose rewrite
@@ -604,7 +655,7 @@ Without a `k_heatcool` sequence context there are no `identifyFocus` rules, so `
 
 `hint(k_heatcool)` translates a rule with execution premises by heating and cooling, following split/plug
 (K book §5.4.5): splitting is a rule, since a term may split in several ways, and plugging is an equation.
-Every hinted rule is translated the same way. The translator reads the rule; it does not divide rules by the Wasm
+The optional `k_unfold_bridge` specialization is described above. The translator reads the rule; it does not divide rules by the Wasm
 names of relations or constructors.
 
 For a hinted rule `C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'` (other premises in between):
