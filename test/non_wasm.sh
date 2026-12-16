@@ -29,11 +29,12 @@ spec2maude="$root/_build/default/bin/spec2maude.exe"
 backend="$root/translator/backend"
 
 # Keep each echoed command and the binding lines of its solutions, with the
-# bindings of one command sorted (search order is not part of the expectation).
+# bindings of one command sorted by bytes, independent of the caller's locale
+# (search order is not part of the expectation).
 solutions() {
   awk '/^search / { n++; print n "\t0\t" $0; next }
        / --> /    { print n "\t1\t" $0 }' "$1" |
-    sort -t "$(printf '\t')" -k1,1n -k2,2n -k3 | cut -f3-
+    LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n -k3 | cut -f3-
 }
 
 # name -> prints the actual result; returns nonzero on a Maude load diagnostic

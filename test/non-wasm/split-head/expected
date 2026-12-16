@@ -1,5 +1,5 @@
-search in SPEC2MAUDE-GENERATED : Run(V, PICK, W) =>+ X:CmdList .
-X:CmdList --> V V W
-X:CmdList --> V W W
-search in SPEC2MAUDE-GENERATED : Run(V V W, SWAP, PICK) =>+ X:CmdList .
-X:CmdList --> V W V PICK
+search in SPEC2MAUDE-GENERATED : Run(0, V, PICK, W) =>+ X:SpectecTerminal .
+X:SpectecTerminal --> 0 ; V V W
+X:SpectecTerminal --> 0 ; V W W
+search in SPEC2MAUDE-GENERATED : Run(0, V W, SWAP, V) =>+ X:SpectecTerminal .
+X:SpectecTerminal --> 0 ; W V V

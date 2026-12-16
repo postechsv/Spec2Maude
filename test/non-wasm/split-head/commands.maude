@@ -1,2 +1,2 @@
-search in SPEC2MAUDE-GENERATED : Run(V, PICK, W) =>+ X:CmdList .
-search in SPEC2MAUDE-GENERATED : Run(V V W, SWAP, PICK) =>+ X:CmdList .
+search in SPEC2MAUDE-GENERATED : Run(0, V, PICK, W) =>+ X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : Run(0, V W, SWAP, V) =>+ X:SpectecTerminal .

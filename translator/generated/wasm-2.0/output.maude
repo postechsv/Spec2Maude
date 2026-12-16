@@ -18,12 +18,6 @@ mod SPEC2MAUDE-GENERATED is
 
   subsort SpectecTerminal < Step-Request .
 
-  sort FocusSearch .
-
-  sort FocusTarget .
-
-  subsort FocusTarget < FocusSearch .
-
   sort KCont .
 
   sort KOpen .
@@ -49,10 +43,6 @@ mod SPEC2MAUDE-GENERATED is
   sort Hole-Step-ctxt-instrs .
 
   subsort Hole-Step-ctxt-instrs < Hole .
-
-  sort Hole-Step-pure .
-
-  sort Hole-Step-read .
 
   sort Hole-Step-ctxt-label .
 
@@ -1050,15 +1040,9 @@ mod SPEC2MAUDE-GENERATED is
 
   op Step-read-call-indirect-call-enabled : SpectecTerminal -> Bool [frozen (1)] .
 
-  op Step : SpectecTerminal -> Step-Request [frozen (1)] .
-
-  op identifyFocus : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> FocusSearch [frozen (1 2 3 4)] .
-
-  op identifyFocus : SpectecTerminal ValList AdmininstrDet AdmininstrList -> FocusSearch [frozen (1 2 3 4)] .
+  op Step : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> Step-Request [frozen (1 2 3 4)] .
 
   op identifyFocusContext : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> Bool .
-
-  op {_|_|_} : ValList SpectecTerminal AdmininstrList -> FocusTarget [ctor] .
 
   op close : KCont -> SpectecTerminal .
 
@@ -1077,18 +1061,6 @@ mod SPEC2MAUDE-GENERATED is
   op _~>_ : Step-Request Hole-Step-ctxt-instrs -> Step-Request [frozen (2)] .
 
   op _~>_ : KOpen Hole-Step-ctxt-instrs -> KOpen [frozen (2)] .
-
-  op hole-Step-pure : SpectecTerminal -> Hole-Step-pure [ctor] .
-
-  op _~>_ : Step-pure-Request Hole-Step-pure -> Step-Request [frozen (2)] .
-
-  op identifyFocusStep-pure : AdmininstrList -> Bool .
-
-  op hole-Step-read : SpectecTerminal -> Hole-Step-read [ctor] .
-
-  op _~>_ : Step-read-Request Hole-Step-read -> Step-Request [frozen (2)] .
-
-  op identifyFocusStep-read : SpectecTerminal -> Bool .
 
   op hole-Step-ctxt-label : InstrList Nat -> Hole-Step-ctxt-label [ctor] .
 
@@ -1396,7 +1368,7 @@ mod SPEC2MAUDE-GENERATED is
 
   var X : SpectecType .
 
-  vars W W_1 VALUE-3 VALTYPE LIMITS REFTYPE NUMTYPE PACKTYPE LANETYPE LNN INN JNN FNN NT LT-2 PNN VNN INN_1 INN_2 FNN_2 FNN_1 SHAPE SX JNN_1 JNN_2 HALF VECTYPE BLOCKTYPE VALUE2 NUMTYPE_1 NUMTYPE_2 VALUE3 VVUNOP-2 VVBINOP-2 VVTERNOP-2 VVTESTOP-2 ISHAPE ISHAPE_1 ISHAPE_2 SHAPE_1 SHAPE_2 MEMARG GLOBALTYPE ELEMMODE DATAMODE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FUNC-2 FN FN_1 FN_2 C-3 ZERO-3 LNN_1 LNN_2 VCVTOP-2 VALUE-15 VALUE-16 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI RT TI' I'-2 MI' BT UNOP-2 C_1-2 BINOP-2 C_2-2 TESTOP-2 RELOP-2 NT_1 NT_2 CVTOP-2 SH VUNOP-2 VBINOP-2 VRELOP-2 VSHIFTOP-2 INPUT-FIELD-2 PT SH_1 SH_2 VEXTUNOP-2 VEXTBINOP-2 Z T ENABLED-INPUT1-2 MM AO RESULT-2 K-CONFIG F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE EI DI MODULE-2 S_3 S_4 S_5 S_6 MODULEINST_INIT F_INIT LANE_1-3 LANE_2-3 EXPORT-3 JNN-1-2 INN-1-2 : SpectecTerminal .
+  vars W W_1 VALUE-3 VALTYPE LIMITS REFTYPE NUMTYPE PACKTYPE LANETYPE LNN INN JNN FNN NT LT-2 PNN VNN INN_1 INN_2 FNN_2 FNN_1 SHAPE SX JNN_1 JNN_2 HALF VECTYPE BLOCKTYPE VALUE2 NUMTYPE_1 NUMTYPE_2 VALUE3 VVUNOP-2 VVBINOP-2 VVTERNOP-2 VVTESTOP-2 ISHAPE ISHAPE_1 ISHAPE_2 SHAPE_1 SHAPE_2 MEMARG GLOBALTYPE ELEMMODE DATAMODE EXTERNIDX EXTERNTYPE FT GT-2 TT MT FUNC-2 FN FN_1 FN_2 C-3 ZERO-3 LNN_1 LNN_2 VCVTOP-2 VALUE-15 VALUE-16 STORE-2 FRAME STATE EXTERNADDR S-2 F TI MI RT TI' I'-2 MI' BT UNOP-2 C_1-2 BINOP-2 C_2-2 TESTOP-2 RELOP-2 NT_1 NT_2 CVTOP-2 SH VUNOP-2 VBINOP-2 VRELOP-2 VSHIFTOP-2 INPUT-FIELD-2 PT SH_1 SH_2 VEXTUNOP-2 VEXTBINOP-2 Z T ENABLED-INPUT1-2 MM AO RESULT-2 FIELD K-CONFIG F' Z' S' F'' Z'' MODULEINST FI S_1 S_2 GI TABLETYPE MEMTYPE EI DI MODULE-2 S_3 S_4 S_5 S_6 MODULEINST_INIT F_INIT LANE_1-3 LANE_2-3 EXPORT-3 JNN-1-2 INN-1-2 : SpectecTerminal .
 
   vars I-2 VALUE-2 EXP EXP-1 J_1 J_2 : Int .
 
@@ -1406,7 +1378,7 @@ mod SPEC2MAUDE-GENERATED is
 
   vars LEFT RIGHT : Record .
 
-  vars ADMININSTR* ENABLED-INPUT1 RESULT ADMININSTR_1* ADMININSTR'* ADMININSTRS ADMININSTR''* : AdmininstrList .
+  vars ADMININSTR* ENABLED-INPUT1 RESULT FIELD-2 ADMININSTR_1* ADMININSTR'* ADMININSTRS ADMININSTR''* : AdmininstrList .
 
   var K-CONT : KCont .
 
@@ -1416,17 +1388,13 @@ mod SPEC2MAUDE-GENERATED is
 
   var K-STACK : HoleStack .
 
-  var VALS+ : NeValList .
-
-  var PADMININSTR : AdmininstrNonValue .
-
-  var ADMININSTRS+ : NeAdmininstrList .
-
   var K-HOLE-2 : Hole-Step-ctxt-label .
 
   var NPADMININSTR'* : NonProperAdmininstrList .
 
   var K-PROPER : ProperConfig .
+
+  var PADMININSTR : AdmininstrNonValue .
 
   var K-HOLE-3 : Hole-Step-ctxt-frame .
 
@@ -4462,313 +4430,207 @@ mod SPEC2MAUDE-GENERATED is
       /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
       /\ RESULT := CONST(I32, # J) (CONST(I32, # #rat(map-read(spectec-data(Z, X-4) . 'BYTES, I))) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # iadd-(32, I, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) MEMORY.INIT(X-4)))))) .
 
-  crl Step(Z ; (VAL LOCAL.SET(X-4))) => RESULT-2
+  crl Step(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if typecheck(VAL, val)
-      /\ RESULT-2 := with-local(Z, X-4, VAL) ; nil .
+      /\ RESULT-2 := with-local(Z, X-4, VAL) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (VAL GLOBAL.SET(X-4))) => RESULT-2
+  crl Step(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if typecheck(VAL, val)
-      /\ RESULT-2 := with-global(Z, X-4, VAL) ; nil .
+      /\ RESULT-2 := with-global(Z, X-4, VAL) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (CONST(I32, # I) (REF TABLE.SET(X-4)))) => Z ; TRAP
+  crl Step(Z, VAL* (CONST(I32, # I) REF), TABLE.SET(X-4), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
     if typecheck(REF, ref)
       /\ I >= map-size(spectec-table(Z, X-4) . 'REFS) .
 
-  crl Step(Z ; (CONST(I32, # I) (REF TABLE.SET(X-4)))) => RESULT-2
+  crl Step(Z, VAL* (CONST(I32, # I) REF), TABLE.SET(X-4), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if typecheck(REF, ref)
       /\ I < map-size(spectec-table(Z, X-4) . 'REFS)
-      /\ RESULT-2 := with-table(Z, X-4, I, REF) ; nil .
+      /\ RESULT-2 := with-table(Z, X-4, I, REF) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (REF (CONST(I32, # N-3) TABLE.GROW(X-4)))) => RESULT-2
+  crl Step(Z, VAL* (REF CONST(I32, # N-3)), TABLE.GROW(X-4), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if typecheck(REF, ref)
       /\ TI := growtable(spectec-table(Z, X-4), N-3, REF)
       /\ _and_(map-size(spectec-table(Z, X-4) . 'REFS) >= 0, map-size(spectec-table(Z, X-4) . 'REFS) <= 4294967295)
-      /\ RESULT-2 := with-tableinst(Z, X-4, TI) ; CONST(I32, # map-size(spectec-table(Z, X-4) . 'REFS)) .
+      /\ RESULT-2 := with-tableinst(Z, X-4, TI) ; CONST(I32, # map-size(spectec-table(Z, X-4) . 'REFS))
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (REF (CONST(I32, # N-3) TABLE.GROW(X-4)))) => RESULT-2
+  crl Step(Z, VAL* (REF CONST(I32, # N-3)), TABLE.GROW(X-4), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if typecheck(REF, ref)
       /\ _and_(inv-signed-(32, -1) >= 0, inv-signed-(32, -1) <= 4294967295)
-      /\ RESULT-2 := Z ; CONST(I32, # inv-signed-(32, -_(1 : nat <:> int))) .
+      /\ RESULT-2 := Z ; CONST(I32, # inv-signed-(32, -_(1 : nat <:> int)))
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; ELEM.DROP(X-4)) => RESULT-2
-    if RESULT-2 := with-elem(Z, X-4, nil) ; nil .
+  crl Step(Z, VAL*, ELEM.DROP(X-4), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
+    if RESULT-2 := with-elem(Z, X-4, nil) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(NT, C-3) STORE(NT, nil, AO)))) => Z ; TRAP
+  crl Step(Z, VAL* (CONST(I32, # I) CONST(NT, C-3)), STORE(NT, nil, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
     if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(NT, C-3) STORE(NT, nil, AO)))) => RESULT-2
+  crl Step(Z, VAL* (CONST(I32, # I) CONST(NT, C-3)), STORE(NT, nil, AO), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if B* := nbytes-(NT, C-3)
-      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
+      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(INN, # C-2) STORE(INN, (# N-3) ?, AO)))) => Z ; TRAP
+  crl Step(Z, VAL* (CONST(I32, # I) CONST(INN, # C-2)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
     if ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (CONST(INN, # C-2) STORE(INN, (# N-3) ?, AO)))) => RESULT-2
+  crl Step(Z, VAL* (CONST(I32, # I) CONST(INN, # C-2)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if B* := ibytes-(N-3, wrap--(spectec-size(INN), N-3, C-2))
-      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
+      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE(V128, AO)))) => Z ; TRAP
+  crl Step(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE(V128, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
     if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE(V128, AO)))) => RESULT-2
+  crl Step(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE(V128, AO), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if B* := vbytes-(V128, C-2)
-      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
+      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE-LANE(V128, N-2, AO, J)))) => Z ; TRAP
+  crl Step(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE-LANE(V128, N-2, AO, J), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
     if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl Step(Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE-LANE(V128, N-2, AO, J)))) => RESULT-2
+  crl Step(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE-LANE(V128, N-2, AO, J), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if JNN := inv-jsize(N-2)
       /\ N-2 == jsize(JNN)
       /\ M-2 := ((128 : nat <:> rat) / (N-2 : nat <:> rat)) : rat <:> nat
       /\ (lsize(JNN) * M-2) == 128
       /\ _and_(#rat(lanes-(_X_(JNN, M-2), C-2) [ J ]) >= 0, #rat(lanes-(_X_(JNN, M-2), C-2) [ J ]) <= (_-_((2 ^ N-2) : nat <:> int, 1) : int <:> nat))
       /\ B* := ibytes-(N-2, #rat(lanes-(_X_(JNN, M-2), C-2) [ J ]))
-      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil .
+      /\ RESULT-2 := with-mem(Z, 0, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat, B*) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (CONST(I32, # N-3) (MEMORY.GROW))) => RESULT-2
+  crl Step(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if MI := growmemory(spectec-mem(Z, 0), N-3)
       /\ _and_((((array-size(spectec-mem(Z, 0) . 'BYTES) : nat <:> rat) / ((64 * Ki) : nat <:> rat)) : rat <:> nat) >= 0, (((array-size(spectec-mem(Z, 0) . 'BYTES) : nat <:> rat) / ((64 * Ki) : nat <:> rat)) : rat <:> nat) <= 4294967295)
-      /\ RESULT-2 := with-meminst(Z, 0, MI) ; CONST(I32, # (((array-size(spectec-mem(Z, 0) . 'BYTES) : nat <:> rat) / ((64 * Ki) : nat <:> rat)) : rat <:> nat)) .
+      /\ RESULT-2 := with-meminst(Z, 0, MI) ; CONST(I32, # (((array-size(spectec-mem(Z, 0) . 'BYTES) : nat <:> rat) / ((64 * Ki) : nat <:> rat)) : rat <:> nat))
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; (CONST(I32, # N-3) (MEMORY.GROW))) => RESULT-2
+  crl Step(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
     if _and_(inv-signed-(32, -1) >= 0, inv-signed-(32, -1) <= 4294967295)
-      /\ RESULT-2 := Z ; CONST(I32, # inv-signed-(32, -_(1 : nat <:> int))) .
+      /\ RESULT-2 := Z ; CONST(I32, # inv-signed-(32, -_(1 : nat <:> int)))
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
-  crl Step(Z ; DATA.DROP(X-4)) => RESULT-2
-    if RESULT-2 := with-data(Z, X-4, nil) ; nil .
+  crl Step(Z, VAL*, DATA.DROP(X-4), ADMININSTR_1*) => FIELD ; (VAL* (FIELD-2 ADMININSTR_1*))
+    if RESULT-2 := with-data(Z, X-4, nil) ; nil
+      /\ FIELD ; FIELD-2 := RESULT-2 .
 
   eq close(K-CONFIG) = K-CONFIG .
 
   eq close(< K-CONT | nil >) = close(K-CONT) .
 
-  eq [focus-unreachable] : identifyFocus(Z, VAL*, UNREACHABLE, ADMININSTR_1*) = { VAL* | (Z ; UNREACHABLE) | ADMININSTR_1* } .
-
   eq [context-focus-unreachable] : identifyFocusContext(Z, VAL*, UNREACHABLE, ADMININSTR_1*) = true .
-
-  eq [focus-nop] : identifyFocus(Z, VAL*, NOP, ADMININSTR_1*) = { VAL* | (Z ; NOP) | ADMININSTR_1* } .
 
   eq [context-focus-nop] : identifyFocusContext(Z, VAL*, NOP, ADMININSTR_1*) = true .
 
-  ceq [focus-drop] : identifyFocus(Z, VAL* VAL, DROP, ADMININSTR_1*) = { VAL* | (Z ; (VAL DROP)) | ADMININSTR_1* }
-    if typecheck(VAL, val) .
-
   ceq [context-focus-drop] : identifyFocusContext(Z, VAL* VAL, DROP, ADMININSTR_1*) = true
     if typecheck(VAL, val) .
-
-  ceq [focus-select-true] : identifyFocus(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-2))), SELECT(T*?), ADMININSTR_1*) = { VAL* | (Z ; (VAL_1 (VAL_2 (CONST(I32, # C-2) SELECT(T*?))))) | ADMININSTR_1* }
-    if typecheck(VAL_1, val)
-      /\ typecheck(VAL_2, val)
-      /\ size(T*?) <= 1 .
 
   ceq [context-focus-select-true] : identifyFocusContext(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-2))), SELECT(T*?), ADMININSTR_1*) = true
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
       /\ size(T*?) <= 1 .
 
-  eq [focus-if-true] : identifyFocus(Z, VAL* CONST(I32, # C-2), IF__ELSE_(BT, INSTR_1*, INSTR_2*), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # C-2) IF__ELSE_(BT, INSTR_1*, INSTR_2*))) | ADMININSTR_1* } .
-
   eq [context-focus-if-true] : identifyFocusContext(Z, VAL* CONST(I32, # C-2), IF__ELSE_(BT, INSTR_1*, INSTR_2*), ADMININSTR_1*) = true .
-
-  eq [focus-label-vals] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR* } VAL*)) | ADMININSTR_1* } .
 
   eq [context-focus-label-vals] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) = true .
 
-  ceq [focus-br-zero] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*))) | ADMININSTR_1* }
-    if size(VAL*) = N-3 .
-
   ceq [context-focus-br-zero] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
-
-  ceq [focus-br-succ] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*))) | ADMININSTR_1* }
-    if L := sd(INPUT-FIELD, 1)
-      /\ L + 1 = INPUT-FIELD .
 
   ceq [context-focus-br-succ] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*), ADMININSTR_1*) = true
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  eq [focus-br-if-true] : identifyFocus(Z, VAL* CONST(I32, # C-2), BR-IF(L), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # C-2) BR-IF(L))) | ADMININSTR_1* } .
-
   eq [context-focus-br-if-true] : identifyFocusContext(Z, VAL* CONST(I32, # C-2), BR-IF(L), ADMININSTR_1*) = true .
-
-  eq [focus-br-table-lt] : identifyFocus(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) BR-TABLE(L*, L'))) | ADMININSTR_1* } .
 
   eq [context-focus-br-table-lt] : identifyFocusContext(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) = true .
 
-  ceq [focus-frame-vals] : identifyFocus(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) = { VAL*-1 | (Z ; (FRAME- N-3 { F } VAL*)) | ADMININSTR_1* }
-    if size(VAL*) = N-3 .
-
   ceq [context-focus-frame-vals] : identifyFocusContext(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) = true
-    if size(VAL*) = N-3 .
-
-  ceq [focus-return-frame] : identifyFocus(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*))) | ADMININSTR_1* }
     if size(VAL*) = N-3 .
 
   ceq [context-focus-return-frame] : identifyFocusContext(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
 
-  eq [focus-return-label] : identifyFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*))) | ADMININSTR_1* } .
-
   eq [context-focus-return-label] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) = true .
-
-  crl [focus-trap-vals] : identifyFocus(Z, VAL*-1 VAL*, TRAP, ADMININSTR* ADMININSTR_1*) => { VAL*-1 | (Z ; (VAL* (TRAP ADMININSTR*))) | ADMININSTR_1* }
-    if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
   ceq [context-focus-trap-vals] : identifyFocusContext(Z, VAL*-1 VAL*, TRAP, ADMININSTR* ADMININSTR_1*) = true
     if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
-  eq [focus-trap-label] : identifyFocus(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) = { VAL* | (Z ; (LABEL- N-3 { INSTR'* } TRAP)) | ADMININSTR_1* } .
-
   eq [context-focus-trap-label] : identifyFocusContext(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) = true .
-
-  eq [focus-trap-frame] : identifyFocus(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) = { VAL* | (Z ; (FRAME- N-3 { F } TRAP)) | ADMININSTR_1* } .
 
   eq [context-focus-trap-frame] : identifyFocusContext(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) = true .
 
-  eq [focus-unop-val] : identifyFocus(Z, VAL* CONST(NT, C_1-2), UNOP(NT, UNOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(NT, C_1-2) UNOP(NT, UNOP-2))) | ADMININSTR_1* } .
-
   eq [context-focus-unop-val] : identifyFocusContext(Z, VAL* CONST(NT, C_1-2), UNOP(NT, UNOP-2), ADMININSTR_1*) = true .
-
-  eq [focus-binop-val] : identifyFocus(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), BINOP(NT, BINOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(NT, C_1-2) (CONST(NT, C_2-2) BINOP(NT, BINOP-2)))) | ADMININSTR_1* } .
 
   eq [context-focus-binop-val] : identifyFocusContext(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), BINOP(NT, BINOP-2), ADMININSTR_1*) = true .
 
-  eq [focus-testop] : identifyFocus(Z, VAL* CONST(NT, C_1-2), TESTOP(NT, TESTOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(NT, C_1-2) TESTOP(NT, TESTOP-2))) | ADMININSTR_1* } .
-
   eq [context-focus-testop] : identifyFocusContext(Z, VAL* CONST(NT, C_1-2), TESTOP(NT, TESTOP-2), ADMININSTR_1*) = true .
-
-  eq [focus-relop] : identifyFocus(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), RELOP(NT, RELOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(NT, C_1-2) (CONST(NT, C_2-2) RELOP(NT, RELOP-2)))) | ADMININSTR_1* } .
 
   eq [context-focus-relop] : identifyFocusContext(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), RELOP(NT, RELOP-2), ADMININSTR_1*) = true .
 
-  eq [focus-cvtop-val] : identifyFocus(Z, VAL* CONST(NT_1, C_1-2), CVTOP(NT_2, NT_1, CVTOP-2), ADMININSTR_1*) = { VAL* | (Z ; (CONST(NT_1, C_1-2) CVTOP(NT_2, NT_1, CVTOP-2))) | ADMININSTR_1* } .
-
   eq [context-focus-cvtop-val] : identifyFocusContext(Z, VAL* CONST(NT_1, C_1-2), CVTOP(NT_2, NT_1, CVTOP-2), ADMININSTR_1*) = true .
-
-  ceq [focus-ref-is-null-true] : identifyFocus(Z, VAL* REF, REF.IS-NULL, ADMININSTR_1*) = { VAL* | (Z ; (REF (REF.IS-NULL))) | ADMININSTR_1* }
-    if typecheck(REF, ref) .
 
   ceq [context-focus-ref-is-null-true] : identifyFocusContext(Z, VAL* REF, REF.IS-NULL, ADMININSTR_1*) = true
     if typecheck(REF, ref) .
 
-  eq [focus-vvunop] : identifyFocus(Z, VAL* VCONST(V128, C_1-3), VVUNOP(V128, VVUNOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) VVUNOP(V128, VVUNOP-2))) | ADMININSTR_1* } .
-
   eq [context-focus-vvunop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VVUNOP(V128, VVUNOP-2), ADMININSTR_1*) = true .
-
-  eq [focus-vvbinop] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VVBINOP(V128, VVBINOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2)))) | ADMININSTR_1* } .
 
   eq [context-focus-vvbinop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VVBINOP(V128, VVBINOP-2), ADMININSTR_1*) = true .
 
-  eq [focus-vvternop] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) VCONST(V128, C_3))), VVTERNOP(V128, VVTERNOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2))))) | ADMININSTR_1* } .
-
   eq [context-focus-vvternop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) VCONST(V128, C_3))), VVTERNOP(V128, VVTERNOP-2), ADMININSTR_1*) = true .
-
-  eq [focus-vvtestop] : identifyFocus(Z, VAL* VCONST(V128, C_1-3), VVTESTOP(V128, ANY-TRUE), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) VVTESTOP(V128, ANY-TRUE))) | ADMININSTR_1* } .
 
   eq [context-focus-vvtestop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VVTESTOP(V128, ANY-TRUE), ADMININSTR_1*) = true .
 
-  eq [focus-vunop] : identifyFocus(Z, VAL* VCONST(V128, C_1-3), VUNOP(SH, VUNOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) VUNOP(SH, VUNOP-2))) | ADMININSTR_1* } .
-
   eq [context-focus-vunop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VUNOP(SH, VUNOP-2), ADMININSTR_1*) = true .
-
-  eq [focus-vbinop-val] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VBINOP(SH, VBINOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2)))) | ADMININSTR_1* } .
 
   eq [context-focus-vbinop-val] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VBINOP(SH, VBINOP-2), ADMININSTR_1*) = true .
 
-  eq [focus-vtestop-true] : identifyFocus(Z, VAL* VCONST(V128, C-2), VTESTOP(_X_(JNN, N-2), ALL-TRUE), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE))) | ADMININSTR_1* } .
-
   eq [context-focus-vtestop-true] : identifyFocusContext(Z, VAL* VCONST(V128, C-2), VTESTOP(_X_(JNN, N-2), ALL-TRUE), ADMININSTR_1*) = true .
-
-  eq [focus-vrelop] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VRELOP(SH, VRELOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2)))) | ADMININSTR_1* } .
 
   eq [context-focus-vrelop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VRELOP(SH, VRELOP-2), ADMININSTR_1*) = true .
 
-  eq [focus-vshiftop] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) CONST(I32, # N-3)), VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2)))) | ADMININSTR_1* } .
-
   eq [context-focus-vshiftop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) CONST(I32, # N-3)), VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2), ADMININSTR_1*) = true .
-
-  ceq [focus-vbitmask] : identifyFocus(Z, VAL* VCONST(V128, C-2), VBITMASK(_X_(JNN, N-2)), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C-2) VBITMASK(_X_(JNN, N-2)))) | ADMININSTR_1* }
-    if typecheck(JNN, Jnn) .
 
   ceq [context-focus-vbitmask] : identifyFocusContext(Z, VAL* VCONST(V128, C-2), VBITMASK(_X_(JNN, N-2)), ADMININSTR_1*) = true
     if typecheck(JNN, Jnn) .
 
-  ceq [focus-vswizzle] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSWIZZLE(_X_(PNN, M-2)), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2))))) | ADMININSTR_1* }
-    if typecheck(PNN, Pnn) .
-
   ceq [context-focus-vswizzle] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSWIZZLE(_X_(PNN, M-2)), ADMININSTR_1*) = true
-    if typecheck(PNN, Pnn) .
-
-  ceq [focus-vshuffle] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSHUFFLE(_X_(PNN, N-2), I*), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*)))) | ADMININSTR_1* }
     if typecheck(PNN, Pnn) .
 
   ceq [context-focus-vshuffle] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSHUFFLE(_X_(PNN, N-2), I*), ADMININSTR_1*) = true
     if typecheck(PNN, Pnn) .
 
-  ceq [focus-vsplat] : identifyFocus(Z, VAL* CONST(INPUT-FIELD-2, C_1-2), VSPLAT(_X_(LNN, N-2)), ADMININSTR_1*) = { VAL* | (Z ; (CONST(INPUT-FIELD-2, C_1-2) VSPLAT(_X_(LNN, N-2)))) | ADMININSTR_1* }
-    if unpack(LNN) = INPUT-FIELD-2 .
-
   ceq [context-focus-vsplat] : identifyFocusContext(Z, VAL* CONST(INPUT-FIELD-2, C_1-2), VSPLAT(_X_(LNN, N-2)), ADMININSTR_1*) = true
     if unpack(LNN) = INPUT-FIELD-2 .
-
-  ceq [focus-vextract-lane-num] : identifyFocus(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(NT, N-2), nil, I), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(NT, N-2), nil, I))) | ADMININSTR_1* }
-    if typecheck(NT, numtype) .
 
   ceq [context-focus-vextract-lane-num] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(NT, N-2), nil, I), ADMININSTR_1*) = true
     if typecheck(NT, numtype) .
 
-  ceq [focus-vextract-lane-pack] : identifyFocus(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(PT, N-2), SX ?, I), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I))) | ADMININSTR_1* }
-    if typecheck(PT, packtype) .
-
   ceq [context-focus-vextract-lane-pack] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(PT, N-2), SX ?, I), ADMININSTR_1*) = true
     if typecheck(PT, packtype) .
-
-  ceq [focus-vreplace-lane] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) CONST(INPUT-FIELD-2, C_2-2)), VREPLACE-LANE(_X_(LNN, N-2), I), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I)))) | ADMININSTR_1* }
-    if unpack(LNN) = INPUT-FIELD-2 .
 
   ceq [context-focus-vreplace-lane] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) CONST(INPUT-FIELD-2, C_2-2)), VREPLACE-LANE(_X_(LNN, N-2), I), ADMININSTR_1*) = true
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  eq [focus-vextunop] : identifyFocus(Z, VAL* VCONST(V128, C_1-3), VEXTUNOP(SH_2, SH_1, VEXTUNOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) VEXTUNOP(SH_2, SH_1, VEXTUNOP-2))) | ADMININSTR_1* } .
-
   eq [context-focus-vextunop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VEXTUNOP(SH_2, SH_1, VEXTUNOP-2), ADMININSTR_1*) = true .
 
-  eq [focus-vextbinop] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VEXTBINOP(SH_2, SH_1, VEXTBINOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VEXTBINOP(SH_2, SH_1, VEXTBINOP-2)))) | ADMININSTR_1* } .
-
   eq [context-focus-vextbinop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VEXTBINOP(SH_2, SH_1, VEXTBINOP-2), ADMININSTR_1*) = true .
-
-  ceq [focus-vnarrow] : identifyFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX)))) | ADMININSTR_1* }
-    if typecheck(JNN_2, Jnn)
-      /\ typecheck(JNN_1, Jnn) .
 
   ceq [context-focus-vnarrow] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX), ADMININSTR_1*) = true
     if typecheck(JNN_2, Jnn)
       /\ typecheck(JNN_1, Jnn) .
 
-  eq [focus-vcvtop] : identifyFocus(Z, VAL* VCONST(V128, C_1-3), VCVTOP(SH_2, SH_1, VCVTOP-2), ADMININSTR_1*) = { VAL* | (Z ; (VCONST(V128, C_1-3) VCVTOP(SH_2, SH_1, VCVTOP-2))) | ADMININSTR_1* } .
-
   eq [context-focus-vcvtop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VCVTOP(SH_2, SH_1, VCVTOP-2), ADMININSTR_1*) = true .
-
-  ceq [focus-local-tee] : identifyFocus(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) = { VAL* | (Z ; (VAL LOCAL.TEE(X-4))) | ADMININSTR_1* }
-    if typecheck(VAL, val) .
 
   ceq [context-focus-local-tee] : identifyFocusContext(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  ceq [focus-block] : identifyFocus(Z, VAL*-1 VAL*, BLOCK(BT, INSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (VAL* BLOCK(BT, INSTR*))) | ADMININSTR_1* }
-    if K := size(VAL*)
-      /\ T_1* -> T_2* := spectec-blocktype(Z, BT)
-      /\ K = size(T_1*)
-      /\ N-3 := size(T_2*) .
-
   ceq [context-focus-block] : identifyFocusContext(Z, VAL*-1 VAL*, BLOCK(BT, INSTR*), ADMININSTR_1*) = true
-    if K := size(VAL*)
-      /\ T_1* -> T_2* := spectec-blocktype(Z, BT)
-      /\ K = size(T_1*)
-      /\ N-3 := size(T_2*) .
-
-  ceq [focus-loop] : identifyFocus(Z, VAL*-1 VAL*, LOOP(BT, INSTR*), ADMININSTR_1*) = { VAL*-1 | (Z ; (VAL* LOOP(BT, INSTR*))) | ADMININSTR_1* }
     if K := size(VAL*)
       /\ T_1* -> T_2* := spectec-blocktype(Z, BT)
       /\ K = size(T_1*)
@@ -4780,19 +4642,9 @@ mod SPEC2MAUDE-GENERATED is
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  eq [focus-call] : identifyFocus(Z, VAL*, CALL(X-4), ADMININSTR_1*) = { VAL* | (Z ; CALL(X-4)) | ADMININSTR_1* } .
-
   eq [context-focus-call] : identifyFocusContext(Z, VAL*, CALL(X-4), ADMININSTR_1*) = true .
 
-  eq [focus-call-indirect-call] : identifyFocus(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4, Y), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) CALL-INDIRECT(X-4, Y))) | ADMININSTR_1* } .
-
   eq [context-focus-call-indirect-call] : identifyFocusContext(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4, Y), ADMININSTR_1*) = true .
-
-  ceq [focus-call-addr] : identifyFocus(Z, VAL*-1 VAL*, CALL-ADDR(A), ADMININSTR_1*) = { VAL*-1 | (Z ; (VAL* CALL-ADDR(A))) | ADMININSTR_1* }
-    if K := size(VAL*)
-      /\ { (field('TYPE, T_1* -> T_2*) ; (field('MODULE, MM) ; field('CODE, FUNC-2))) } := map-read(spectec-funcinst(Z), A)
-      /\ K = size(T_1*)
-      /\ N-3 := size(T_2*) .
 
   ceq [context-focus-call-addr] : identifyFocusContext(Z, VAL*-1 VAL*, CALL-ADDR(A), ADMININSTR_1*) = true
     if K := size(VAL*)
@@ -4800,145 +4652,74 @@ mod SPEC2MAUDE-GENERATED is
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  eq [focus-ref-func] : identifyFocus(Z, VAL*, REF.FUNC(X-4), ADMININSTR_1*) = { VAL* | (Z ; REF.FUNC(X-4)) | ADMININSTR_1* } .
-
   eq [context-focus-ref-func] : identifyFocusContext(Z, VAL*, REF.FUNC(X-4), ADMININSTR_1*) = true .
-
-  eq [focus-local-get] : identifyFocus(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) = { VAL* | (Z ; LOCAL.GET(X-4)) | ADMININSTR_1* } .
 
   eq [context-focus-local-get] : identifyFocusContext(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) = true .
 
-  eq [focus-global-get] : identifyFocus(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) = { VAL* | (Z ; GLOBAL.GET(X-4)) | ADMININSTR_1* } .
-
   eq [context-focus-global-get] : identifyFocusContext(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) = true .
-
-  eq [focus-table-get-trap] : identifyFocus(Z, VAL* CONST(I32, # I), TABLE.GET(X-4), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) TABLE.GET(X-4))) | ADMININSTR_1* } .
 
   eq [context-focus-table-get-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), TABLE.GET(X-4), ADMININSTR_1*) = true .
 
-  eq [focus-table-size] : identifyFocus(Z, VAL*, TABLE.SIZE(X-4), ADMININSTR_1*) = { VAL* | (Z ; TABLE.SIZE(X-4)) | ADMININSTR_1* } .
-
   eq [context-focus-table-size] : identifyFocusContext(Z, VAL*, TABLE.SIZE(X-4), ADMININSTR_1*) = true .
-
-  ceq [focus-table-fill-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), TABLE.FILL(X-4), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (VAL (CONST(I32, # N-3) TABLE.FILL(X-4))))) | ADMININSTR_1* }
-    if typecheck(VAL, val) .
 
   ceq [context-focus-table-fill-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), TABLE.FILL(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  eq [focus-table-copy-trap] : identifyFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) TABLE.COPY(X-4, Y))))) | ADMININSTR_1* } .
-
   eq [context-focus-table-copy-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) = true .
-
-  eq [focus-table-init-trap] : identifyFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.INIT(X-4, Y), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) TABLE.INIT(X-4, Y))))) | ADMININSTR_1* } .
 
   eq [context-focus-table-init-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.INIT(X-4, Y), ADMININSTR_1*) = true .
 
-  eq [focus-load-num-trap] : identifyFocus(Z, VAL* CONST(I32, # I), LOAD(NT, nil, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) LOAD(NT, nil, AO))) | ADMININSTR_1* } .
-
   eq [context-focus-load-num-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), LOAD(NT, nil, AO), ADMININSTR_1*) = true .
-
-  eq [focus-load-pack-trap] : identifyFocus(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, AO))) | ADMININSTR_1* } .
 
   eq [context-focus-load-pack-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) = true .
 
-  eq [focus-vload-oob] : identifyFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, nil, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) VLOAD(V128, nil, AO))) | ADMININSTR_1* } .
-
   eq [context-focus-vload-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, nil, AO), ADMININSTR_1*) = true .
-
-  ceq [focus-vload-shape-oob] : identifyFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO))) | ADMININSTR_1* }
-    if M-2 := INPUT-FIELD .
 
   ceq [context-focus-vload-shape-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO), ADMININSTR_1*) = true
     if M-2 := INPUT-FIELD .
 
-  eq [focus-vload-splat-oob] : identifyFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, SPLAT(N-2) ?, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) VLOAD(V128, SPLAT(N-2) ?, AO))) | ADMININSTR_1* } .
-
   eq [context-focus-vload-splat-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, SPLAT(N-2) ?, AO), ADMININSTR_1*) = true .
-
-  eq [focus-vload-zero-oob] : identifyFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, spectec-ZERO(N-2) ?, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) VLOAD(V128, spectec-ZERO(N-2) ?, AO))) | ADMININSTR_1* } .
 
   eq [context-focus-vload-zero-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, spectec-ZERO(N-2) ?, AO), ADMININSTR_1*) = true .
 
-  eq [focus-vload-lane-oob] : identifyFocus(Z, VAL* (CONST(I32, # I) VCONST(V128, C_1-3)), VLOAD-LANE(V128, N-2, AO, J), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C_1-3) VLOAD-LANE(V128, N-2, AO, J)))) | ADMININSTR_1* } .
-
   eq [context-focus-vload-lane-oob] : identifyFocusContext(Z, VAL* (CONST(I32, # I) VCONST(V128, C_1-3)), VLOAD-LANE(V128, N-2, AO, J), ADMININSTR_1*) = true .
 
-  eq [focus-memory-size] : identifyFocus(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) = { VAL* | (Z ; (MEMORY.SIZE)) | ADMININSTR_1* } .
-
   eq [context-focus-memory-size] : identifyFocusContext(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) = true .
-
-  ceq [focus-memory-fill-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), MEMORY.FILL, ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (VAL (CONST(I32, # N-3) (MEMORY.FILL))))) | ADMININSTR_1* }
-    if typecheck(VAL, val) .
 
   ceq [context-focus-memory-fill-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), MEMORY.FILL, ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  eq [focus-memory-copy-trap] : identifyFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) (MEMORY.COPY))))) | ADMININSTR_1* } .
-
   eq [context-focus-memory-copy-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) = true .
-
-  eq [focus-memory-init-trap] : identifyFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.INIT(X-4), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) MEMORY.INIT(X-4))))) | ADMININSTR_1* } .
 
   eq [context-focus-memory-init-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.INIT(X-4), ADMININSTR_1*) = true .
 
-  eq [focus-ctxt-label] : identifyFocus(Z, VAL*, LABEL- N-3 { INSTR_0* } ADMININSTR*, ADMININSTR_1*) = { VAL* | (Z ; (LABEL- N-3 { INSTR_0* } ADMININSTR*)) | ADMININSTR_1* } .
-
   eq [context-focus-ctxt-label] : identifyFocusContext(Z, VAL*, LABEL- N-3 { INSTR_0* } ADMININSTR*, ADMININSTR_1*) = true .
-
-  eq [focus-ctxt-frame] : identifyFocus(S-2 ; F, VAL*, FRAME- N-3 { F' } ADMININSTR*, ADMININSTR_1*) = { VAL* | ((S-2 ; F) ; (FRAME- N-3 { F' } ADMININSTR*)) | ADMININSTR_1* } .
 
   eq [context-focus-ctxt-frame] : identifyFocusContext(S-2 ; F, VAL*, FRAME- N-3 { F' } ADMININSTR*, ADMININSTR_1*) = true .
 
-  ceq [focus-local-set] : identifyFocus(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) = { VAL* | (Z ; (VAL LOCAL.SET(X-4))) | ADMININSTR_1* }
-    if typecheck(VAL, val) .
-
   ceq [context-focus-local-set] : identifyFocusContext(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) = true
-    if typecheck(VAL, val) .
-
-  ceq [focus-global-set] : identifyFocus(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) = { VAL* | (Z ; (VAL GLOBAL.SET(X-4))) | ADMININSTR_1* }
     if typecheck(VAL, val) .
 
   ceq [context-focus-global-set] : identifyFocusContext(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  ceq [focus-table-set-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) REF), TABLE.SET(X-4), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (REF TABLE.SET(X-4)))) | ADMININSTR_1* }
-    if typecheck(REF, ref) .
-
   ceq [context-focus-table-set-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) REF), TABLE.SET(X-4), ADMININSTR_1*) = true
-    if typecheck(REF, ref) .
-
-  ceq [focus-table-grow-succeed] : identifyFocus(Z, VAL* (REF CONST(I32, # N-3)), TABLE.GROW(X-4), ADMININSTR_1*) = { VAL* | (Z ; (REF (CONST(I32, # N-3) TABLE.GROW(X-4)))) | ADMININSTR_1* }
     if typecheck(REF, ref) .
 
   ceq [context-focus-table-grow-succeed] : identifyFocusContext(Z, VAL* (REF CONST(I32, # N-3)), TABLE.GROW(X-4), ADMININSTR_1*) = true
     if typecheck(REF, ref) .
 
-  eq [focus-elem-drop] : identifyFocus(Z, VAL*, ELEM.DROP(X-4), ADMININSTR_1*) = { VAL* | (Z ; ELEM.DROP(X-4)) | ADMININSTR_1* } .
-
   eq [context-focus-elem-drop] : identifyFocusContext(Z, VAL*, ELEM.DROP(X-4), ADMININSTR_1*) = true .
-
-  eq [focus-store-num-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) CONST(NT, C-3)), STORE(NT, nil, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (CONST(NT, C-3) STORE(NT, nil, AO)))) | ADMININSTR_1* } .
 
   eq [context-focus-store-num-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) CONST(NT, C-3)), STORE(NT, nil, AO), ADMININSTR_1*) = true .
 
-  eq [focus-store-pack-trap] : identifyFocus(Z, VAL* (CONST(I32, # I) CONST(INN, # C-2)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (CONST(INN, # C-2) STORE(INN, (# N-3) ?, AO)))) | ADMININSTR_1* } .
-
   eq [context-focus-store-pack-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) CONST(INN, # C-2)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) = true .
-
-  eq [focus-vstore-oob] : identifyFocus(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE(V128, AO), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE(V128, AO)))) | ADMININSTR_1* } .
 
   eq [context-focus-vstore-oob] : identifyFocusContext(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE(V128, AO), ADMININSTR_1*) = true .
 
-  eq [focus-vstore-lane-oob] : identifyFocus(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE-LANE(V128, N-2, AO, J), ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # I) (VCONST(V128, C-2) VSTORE-LANE(V128, N-2, AO, J)))) | ADMININSTR_1* } .
-
   eq [context-focus-vstore-lane-oob] : identifyFocusContext(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE-LANE(V128, N-2, AO, J), ADMININSTR_1*) = true .
 
-  eq [focus-memory-grow-succeed] : identifyFocus(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) = { VAL* | (Z ; (CONST(I32, # N-3) (MEMORY.GROW))) | ADMININSTR_1* } .
-
   eq [context-focus-memory-grow-succeed] : identifyFocusContext(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) = true .
-
-  eq [focus-data-drop] : identifyFocus(Z, VAL*, DATA.DROP(X-4), ADMININSTR_1*) = { VAL* | (Z ; DATA.DROP(X-4)) | ADMININSTR_1* } .
 
   eq [context-focus-data-drop] : identifyFocusContext(Z, VAL*, DATA.DROP(X-4), ADMININSTR_1*) = true .
 
@@ -4952,195 +4733,470 @@ mod SPEC2MAUDE-GENERATED is
   ceq close(< K-CONFIG | (hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*) K-STACK) >) = close(< (Z' ; (VAL* (ADMININSTR'* ADMININSTR_1*))) | K-STACK >)
     if Z' ; ADMININSTR'* := K-CONFIG .
 
-  crl [step-ctxt-instrs-heat-1] : Step(Z ; (VALS+ (PADMININSTR ADMININSTRS))) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
-    if identifyFocus(Z, VALS+, PADMININSTR, ADMININSTRS) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
-      /\ _or_(VAL* =/= nil, ADMININSTR_1* =/= nil) .
-
-  crl [step-ctxt-instrs-heat-2] : Step(Z ; (PADMININSTR ADMININSTRS+)) => Step(Z ; ADMININSTR*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
-    if identifyFocus(Z, nil, PADMININSTR, ADMININSTRS+) => { VAL* | (Z ; ADMININSTR*) | ADMININSTR_1* }
-      /\ _or_(VAL* =/= nil, ADMININSTR_1* =/= nil) .
-
   eq [step-ctxt-instrs-cool] : (Z' ; ADMININSTR'*) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*) = Z' ; (VAL* (ADMININSTR'* ADMININSTR_1*)) .
 
-  eq [focus-pure-unreachable] : identifyFocusStep-pure(UNREACHABLE) = true .
+  rl Step(Z, VAL*, UNREACHABLE, ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*)) .
 
-  eq [focus-pure-nop] : identifyFocusStep-pure(NOP) = true .
+  rl Step(Z, VAL*, NOP, ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*) .
 
-  ceq [focus-pure-drop] : identifyFocusStep-pure(VAL DROP) = true
+  crl Step(Z, VAL* VAL, DROP, ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
     if typecheck(VAL, val) .
 
-  ceq [focus-pure-select-true] : identifyFocusStep-pure(VAL_1 (VAL_2 (CONST(I32, # C-2) SELECT(T*?)))) = true
+  crl Step(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-2))), SELECT(T*?), ADMININSTR_1*) => Z ; (VAL* (VAL_1 ADMININSTR_1*))
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
-      /\ size(T*?) <= 1 .
+      /\ size(T*?) <= 1
+      /\ C-2 =/= 0 .
 
-  eq [focus-pure-if-true] : identifyFocusStep-pure(CONST(I32, # C-2) IF__ELSE_(BT, INSTR_1*, INSTR_2*)) = true .
+  crl Step(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-2))), SELECT(T*?), ADMININSTR_1*) => Z ; (VAL* (VAL_2 ADMININSTR_1*))
+    if typecheck(VAL_1, val)
+      /\ typecheck(VAL_2, val)
+      /\ size(T*?) <= 1
+      /\ C-2 == 0 .
 
-  eq [focus-pure-label-vals] : identifyFocusStep-pure(LABEL- N-3 { INSTR* } VAL*) = true .
+  crl Step(Z, VAL* CONST(I32, # C-2), IF__ELSE_(BT, INSTR_1*, INSTR_2*), ADMININSTR_1*) => Z ; (VAL* (BLOCK(BT, INSTR_1*) ADMININSTR_1*))
+    if C-2 =/= 0 .
 
-  ceq [focus-pure-br-zero] : identifyFocusStep-pure(LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*)) = true
+  crl Step(Z, VAL* CONST(I32, # C-2), IF__ELSE_(BT, INSTR_1*, INSTR_2*), ADMININSTR_1*) => Z ; (VAL* (BLOCK(BT, INSTR_2*) ADMININSTR_1*))
+    if C-2 == 0 .
+
+  rl Step(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) => Z ; (VAL*-1 (VAL* ADMININSTR_1*)) .
+
+  crl Step(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) => Z ; (VAL*-1 ((VAL* INSTR'*) ADMININSTR_1*))
     if size(VAL*) = N-3 .
 
-  ceq [focus-pure-br-succ] : identifyFocusStep-pure(LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*)) = true
+  crl Step(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*), ADMININSTR_1*) => Z ; (VAL*-1 ((VAL* BR(L)) ADMININSTR_1*))
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  eq [focus-pure-br-if-true] : identifyFocusStep-pure(CONST(I32, # C-2) BR-IF(L)) = true .
+  crl Step(Z, VAL* CONST(I32, # C-2), BR-IF(L), ADMININSTR_1*) => Z ; (VAL* (BR(L) ADMININSTR_1*))
+    if C-2 =/= 0 .
 
-  eq [focus-pure-br-table-lt] : identifyFocusStep-pure(CONST(I32, # I) BR-TABLE(L*, L')) = true .
+  crl Step(Z, VAL* CONST(I32, # C-2), BR-IF(L), ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
+    if C-2 == 0 .
 
-  ceq [focus-pure-frame-vals] : identifyFocusStep-pure(FRAME- N-3 { F } VAL*) = true
+  crl Step(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if I < size(L*)
+      /\ RESULT := BR(#rat(L* [ I ])) .
+
+  crl Step(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) => Z ; (VAL* (BR(L') ADMININSTR_1*))
+    if I >= size(L*) .
+
+  crl Step(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) => Z ; (VAL*-1 (VAL* ADMININSTR_1*))
     if size(VAL*) = N-3 .
 
-  ceq [focus-pure-return-frame] : identifyFocusStep-pure(FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*)) = true
+  crl Step(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) => Z ; (VAL*-1 (VAL* ADMININSTR_1*))
     if size(VAL*) = N-3 .
 
-  eq [focus-pure-return-label] : identifyFocusStep-pure(LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*)) = true .
+  rl Step(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) => Z ; (VAL*-1 ((VAL* RETURN) ADMININSTR_1*)) .
 
-  ceq [focus-pure-trap-vals] : identifyFocusStep-pure(VAL* (TRAP ADMININSTR*)) = true
+  crl Step(Z, VAL*-1 VAL*, TRAP, ADMININSTR* ADMININSTR_1*) => Z ; (VAL*-1 (TRAP ADMININSTR_1*))
     if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
-  eq [focus-pure-trap-label] : identifyFocusStep-pure(LABEL- N-3 { INSTR'* } TRAP) = true .
+  rl Step(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*)) .
 
-  eq [focus-pure-trap-frame] : identifyFocusStep-pure(FRAME- N-3 { F } TRAP) = true .
+  rl Step(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*)) .
 
-  eq [focus-pure-unop-val] : identifyFocusStep-pure(CONST(NT, C_1-2) UNOP(NT, UNOP-2)) = true .
+  crl Step(Z, VAL* CONST(NT, C_1-2), UNOP(NT, UNOP-2), ADMININSTR_1*) => Z ; (VAL* (CONST(NT, C-3) ADMININSTR_1*))
+    if MEMBER-PREFIX (C-3 MEMBER-SUFFIX) := spectec-unop-(NT, UNOP-2, C_1-2) .
 
-  eq [focus-pure-binop-val] : identifyFocusStep-pure(CONST(NT, C_1-2) (CONST(NT, C_2-2) BINOP(NT, BINOP-2))) = true .
+  crl Step(Z, VAL* CONST(NT, C_1-2), UNOP(NT, UNOP-2), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if spectec-unop-(NT, UNOP-2, C_1-2) == nil .
 
-  eq [focus-pure-testop] : identifyFocusStep-pure(CONST(NT, C_1-2) TESTOP(NT, TESTOP-2)) = true .
+  crl Step(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), BINOP(NT, BINOP-2), ADMININSTR_1*) => Z ; (VAL* (CONST(NT, C-3) ADMININSTR_1*))
+    if MEMBER-PREFIX (C-3 MEMBER-SUFFIX) := spectec-binop-(NT, BINOP-2, C_1-2, C_2-2) .
 
-  eq [focus-pure-relop] : identifyFocusStep-pure(CONST(NT, C_1-2) (CONST(NT, C_2-2) RELOP(NT, RELOP-2))) = true .
+  crl Step(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), BINOP(NT, BINOP-2), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if spectec-binop-(NT, BINOP-2, C_1-2, C_2-2) == nil .
 
-  eq [focus-pure-cvtop-val] : identifyFocusStep-pure(CONST(NT_1, C_1-2) CVTOP(NT_2, NT_1, CVTOP-2)) = true .
+  crl Step(Z, VAL* CONST(NT, C_1-2), TESTOP(NT, TESTOP-2), ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # C-2) ADMININSTR_1*))
+    if C-2 := spectec-testop-(NT, TESTOP-2, C_1-2) .
 
-  ceq [focus-pure-ref-is-null-true] : identifyFocusStep-pure(REF (REF.IS-NULL)) = true
-    if typecheck(REF, ref) .
+  crl Step(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), RELOP(NT, RELOP-2), ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # C-2) ADMININSTR_1*))
+    if C-2 := spectec-relop-(NT, RELOP-2, C_1-2, C_2-2) .
 
-  eq [focus-pure-vvunop] : identifyFocusStep-pure(VCONST(V128, C_1-3) VVUNOP(V128, VVUNOP-2)) = true .
+  crl Step(Z, VAL* CONST(NT_1, C_1-2), CVTOP(NT_2, NT_1, CVTOP-2), ADMININSTR_1*) => Z ; (VAL* (CONST(NT_2, C-3) ADMININSTR_1*))
+    if MEMBER-PREFIX (C-3 MEMBER-SUFFIX) := spectec-cvtop--(NT_1, NT_2, CVTOP-2, C_1-2) .
 
-  eq [focus-pure-vvbinop] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VVBINOP(V128, VVBINOP-2))) = true .
+  crl Step(Z, VAL* CONST(NT_1, C_1-2), CVTOP(NT_2, NT_1, CVTOP-2), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if spectec-cvtop--(NT_1, NT_2, CVTOP-2, C_1-2) == nil .
 
-  eq [focus-pure-vvternop] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) (VCONST(V128, C_3) VVTERNOP(V128, VVTERNOP-2)))) = true .
+  crl Step(Z, VAL* REF, REF.IS-NULL, ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # 1) ADMININSTR_1*))
+    if typecheck(REF, ref)
+      /\ REF.NULL(RT) := REF .
 
-  eq [focus-pure-vvtestop] : identifyFocusStep-pure(VCONST(V128, C_1-3) VVTESTOP(V128, ANY-TRUE)) = true .
+  crl Step(Z, VAL* REF, REF.IS-NULL, ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # 0) ADMININSTR_1*))
+    if typecheck(REF, ref)
+      /\ Step-pure-ref-is-null-true-enabled(REF (REF.IS-NULL)) = false .
 
-  eq [focus-pure-vunop] : identifyFocusStep-pure(VCONST(V128, C_1-3) VUNOP(SH, VUNOP-2)) = true .
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VVUNOP(V128, VVUNOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if C-2 := vvunop-(V128, VVUNOP-2, C_1-3) .
 
-  eq [focus-pure-vbinop-val] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VBINOP(SH, VBINOP-2))) = true .
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VVBINOP(V128, VVBINOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if C-2 := vvbinop-(V128, VVBINOP-2, C_1-3, C_2) .
 
-  eq [focus-pure-vtestop-true] : identifyFocusStep-pure(VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = true .
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) VCONST(V128, C_3))), VVTERNOP(V128, VVTERNOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if C-2 := vvternop-(V128, VVTERNOP-2, C_1-3, C_2, C_3) .
 
-  eq [focus-pure-vrelop] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VRELOP(SH, VRELOP-2))) = true .
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VVTESTOP(V128, ANY-TRUE), ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # C-2) ADMININSTR_1*))
+    if C-2 := ine-(spectec-size(V128), C_1-3, 0) .
 
-  eq [focus-pure-vshiftop] : identifyFocusStep-pure(VCONST(V128, C_1-3) (CONST(I32, # N-3) VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2))) = true .
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VUNOP(SH, VUNOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if MEMBER-PREFIX ((# C-2) MEMBER-SUFFIX) := spectec-vunop-(SH, VUNOP-2, C_1-3) .
 
-  ceq [focus-pure-vbitmask] : identifyFocusStep-pure(VCONST(V128, C-2) VBITMASK(_X_(JNN, N-2))) = true
-    if typecheck(JNN, Jnn) .
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VUNOP(SH, VUNOP-2), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if spectec-vunop-(SH, VUNOP-2, C_1-3) == nil .
 
-  ceq [focus-pure-vswizzle] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VSWIZZLE(_X_(PNN, M-2)))) = true
-    if typecheck(PNN, Pnn) .
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VBINOP(SH, VBINOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if MEMBER-PREFIX ((# C-2) MEMBER-SUFFIX) := spectec-vbinop-(SH, VBINOP-2, C_1-3, C_2) .
 
-  ceq [focus-pure-vshuffle] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VSHUFFLE(_X_(PNN, N-2), I*))) = true
-    if typecheck(PNN, Pnn) .
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VBINOP(SH, VBINOP-2), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if spectec-vbinop-(SH, VBINOP-2, C_1-3, C_2) == nil .
 
-  ceq [focus-pure-vsplat] : identifyFocusStep-pure(CONST(INPUT-FIELD-2, C_1-2) VSPLAT(_X_(LNN, N-2))) = true
-    if unpack(LNN) = INPUT-FIELD-2 .
+  crl Step(Z, VAL* VCONST(V128, C-2), VTESTOP(_X_(JNN, N-2), ALL-TRUE), ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # 1) ADMININSTR_1*))
+    if _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ CI_1* := lanes-(_X_(JNN, N-2), C-2)
+      /\ all-Step-pure-vtestop-true(JNN, N-2, CI_1*) .
 
-  ceq [focus-pure-vextract-lane-num] : identifyFocusStep-pure(VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(NT, N-2), nil, I)) = true
-    if typecheck(NT, numtype) .
+  crl Step(Z, VAL* VCONST(V128, C-2), VTESTOP(_X_(JNN, N-2), ALL-TRUE), ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # 0) ADMININSTR_1*))
+    if Step-pure-vtestop-true-enabled(VCONST(V128, C-2) VTESTOP(_X_(JNN, N-2), ALL-TRUE)) = false
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(JNN) * N-2) == 128 .
 
-  ceq [focus-pure-vextract-lane-pack] : identifyFocusStep-pure(VCONST(V128, C_1-3) VEXTRACT-LANE(_X_(PT, N-2), SX ?, I)) = true
-    if typecheck(PT, packtype) .
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VRELOP(SH, VRELOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if C-2 := spectec-vrelop-(SH, VRELOP-2, C_1-3, C_2) .
 
-  ceq [focus-pure-vreplace-lane] : identifyFocusStep-pure(VCONST(V128, C_1-3) (CONST(INPUT-FIELD-2, C_2-2) VREPLACE-LANE(_X_(LNN, N-2), I))) = true
-    if unpack(LNN) = INPUT-FIELD-2 .
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) CONST(I32, # N-3)), VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ C'* := lanes-(_X_(JNN, N-2), C_1-3)
+      /\ all-Step-pure-vshiftop(N-2, C'*)
+      /\ all-Step-pure-vshiftop-2(JNN, N-2, C'*)
+      /\ JNN-1* := bind-Step-pure-vshiftop(JNN, N-2, C'*)
+      /\ all-Step-pure-vshiftop-3(N-3, C'*)
+      /\ C-2 := inv-lanes-(_X_(JNN, N-2), map-vshiftop(JNN, N-2, VSHIFTOP-2, N-3, C'*)) .
 
-  eq [focus-pure-vextunop] : identifyFocusStep-pure(VCONST(V128, C_1-3) VEXTUNOP(SH_2, SH_1, VEXTUNOP-2)) = true .
+  crl Step(Z, VAL* VCONST(V128, C-2), VBITMASK(_X_(JNN, N-2)), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if typecheck(JNN, Jnn)
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ CI_1* := lanes-(_X_(JNN, N-2), C-2)
+      /\ all-Step-pure-vbitmask(JNN, CI_1*)
+      /\ all-Step-pure-vbitmask-2(JNN, CI_1*)
+      /\ CI-2 := inv-ibits-(32, map-Step-pure-vbitmask(JNN, CI_1*) repeatSeq(_-_(32 : nat <:> int, N-2 : nat <:> int) : int <:> nat, # 0))
+      /\ ibits-(32, CI-2) == (map-Step-pure-vbitmask(JNN, CI_1*) repeatSeq(_-_(32 : nat <:> int, N-2 : nat <:> int) : int <:> nat, # 0))
+      /\ RESULT := CONST(I32, # irev-(32, CI-2)) .
 
-  eq [focus-pure-vextbinop] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VEXTBINOP(SH_2, SH_1, VEXTBINOP-2))) = true .
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSWIZZLE(_X_(PNN, M-2)), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if typecheck(PNN, Pnn)
+      /\ (lsize(PNN) * M-2) == 128
+      /\ CI* := lanes-(_X_(PNN, M-2), C_2)
+      /\ all-Step-pure-vswizzle(PNN, _-_(256 : nat <:> int, M-2 : nat <:> int) : int <:> nat)
+      /\ C'* := lanes-(_X_(PNN, M-2), C_1-3) repeatSeq(_-_(256 : nat <:> int, M-2 : nat <:> int) : int <:> nat, # 0)
+      /\ C-2 := inv-lanes-(_X_(PNN, M-2), map-Step-pure-vswizzle(PNN, M-2, C'*, CI*, M-2, 0)) .
 
-  ceq [focus-pure-vnarrow] : identifyFocusStep-pure(VCONST(V128, C_1-3) (VCONST(V128, C_2) VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX))) = true
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSHUFFLE(_X_(PNN, N-2), I*), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if typecheck(PNN, Pnn)
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(PNN) * N-2) == 128
+      /\ C'* := lanes-(_X_(PNN, N-2), C_1-3) lanes-(_X_(PNN, N-2), C_2)
+      /\ C-2 := inv-lanes-(_X_(PNN, N-2), map-Step-pure-vswizzle(PNN, N-2, C'*, I*, N-2, 0)) .
+
+  crl Step(Z, VAL* CONST(INPUT-FIELD-2, C_1-2), VSPLAT(_X_(LNN, N-2)), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if unpack(LNN) = INPUT-FIELD-2
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(LNN) * N-2) == 128
+      /\ C-2 := inv-lanes-(_X_(LNN, N-2), repeatSeq(N-2, packnum-(LNN, C_1-2))) .
+
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(NT, N-2), nil, I), ADMININSTR_1*) => Z ; (VAL* (CONST(NT, C_2-2) ADMININSTR_1*))
+    if typecheck(NT, numtype)
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(NT) * N-2) == 128
+      /\ C_2-2 := unpacknum-(NT, lanes-(_X_(NT, N-2), C_1-3) [ I ]) .
+
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(PT, N-2), SX ?, I), ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # C_2) ADMININSTR_1*))
+    if typecheck(PT, packtype)
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(PT) * N-2) == 128
+      /\ C_2 := extend--(psize(PT), 32, SX, #rat(lanes-(_X_(PT, N-2), C_1-3) [ I ])) .
+
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) CONST(INPUT-FIELD-2, C_2-2)), VREPLACE-LANE(_X_(LNN, N-2), I), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if unpack(LNN) = INPUT-FIELD-2
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(LNN) * N-2) == 128
+      /\ C-2 := inv-lanes-(_X_(LNN, N-2), lanes-(_X_(LNN, N-2), C_1-3) [ I = packnum-(LNN, C_2-2) ]) .
+
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VEXTUNOP(SH_2, SH_1, VEXTUNOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if C-2 := spectec-vextunop--(SH_1, SH_2, VEXTUNOP-2, C_1-3) .
+
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VEXTBINOP(SH_2, SH_1, VEXTBINOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if C-2 := spectec-vextbinop--(SH_1, SH_2, VEXTBINOP-2, C_1-3, C_2) .
+
+  crl Step(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
     if typecheck(JNN_2, Jnn)
-      /\ typecheck(JNN_1, Jnn) .
+      /\ typecheck(JNN_1, Jnn)
+      /\ _or_(_or_(_or_(_or_(N_1 == 1, N_1 == 2), N_1 == 4), N_1 == 8), N_1 == 16)
+      /\ (lsize(JNN_1) * N_1) == 128
+      /\ CI_1* := lanes-(_X_(JNN_1, N_1), C_1-3)
+      /\ CI_2* := lanes-(_X_(JNN_1, N_1), C_2)
+      /\ CJ_1* := map-narrow(JNN_2, JNN_1, SX, CI_1*)
+      /\ CJ_2* := map-narrow(JNN_2, JNN_1, SX, CI_2*)
+      /\ _or_(_or_(_or_(_or_(N_2 == 1, N_2 == 2), N_2 == 4), N_2 == 8), N_2 == 16)
+      /\ (lsize(JNN_2) * N_2) == 128
+      /\ C-2 := inv-lanes-(_X_(JNN_2, N_2), CJ_1* CJ_2*) .
 
-  eq [focus-pure-vcvtop] : identifyFocusStep-pure(VCONST(V128, C_1-3) VCVTOP(SH_2, SH_1, VCVTOP-2)) = true .
+  crl Step(Z, VAL* VCONST(V128, C_1-3), VCVTOP(SH_2, SH_1, VCVTOP-2), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if spectec-vcvtop--(SH_1, SH_2, VCVTOP-2, C_1-3) => C-2 .
 
-  ceq [focus-pure-local-tee] : identifyFocusStep-pure(VAL LOCAL.TEE(X-4)) = true
+  crl Step(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) => Z ; (VAL* ((VAL (VAL LOCAL.SET(X-4))) ADMININSTR_1*))
     if typecheck(VAL, val) .
 
-  crl [step-pure-heat] : Step(Z ; ADMININSTR*) => Step-pure(ADMININSTR*) ~> hole-Step-pure(Z)
-    if identifyFocusStep-pure(ADMININSTR*) .
-
-  eq [step-pure-cool] : ADMININSTR'* ~> hole-Step-pure(Z) = Z ; ADMININSTR'* .
-
-  ceq [focus-read-block] : identifyFocusStep-read(Z ; (VAL* BLOCK(BT, INSTR*))) = true
+  crl Step(Z, VAL*-1 VAL*, BLOCK(BT, INSTR*), ADMININSTR_1*) => Z ; (VAL*-1 ((LABEL- N-3 { nil } (VAL* INSTR*)) ADMININSTR_1*))
     if K := size(VAL*)
       /\ T_1* -> T_2* := spectec-blocktype(Z, BT)
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  ceq [focus-read-loop] : identifyFocusStep-read(Z ; (VAL* LOOP(BT, INSTR*))) = true
+  crl Step(Z, VAL*-1 VAL*, LOOP(BT, INSTR*), ADMININSTR_1*) => Z ; (VAL*-1 ((LABEL- K { LOOP(BT, INSTR*) } (VAL* INSTR*)) ADMININSTR_1*))
     if K := size(VAL*)
       /\ T_1* -> T_2* := spectec-blocktype(Z, BT)
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  eq [focus-read-call] : identifyFocusStep-read(Z ; CALL(X-4)) = true .
+  crl Step(Z, VAL*, CALL(X-4), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if RESULT := CALL-ADDR(#rat(map-read(spectec-funcaddr(Z), X-4))) .
 
-  eq [focus-read-call-indirect-call] : identifyFocusStep-read(Z ; (CONST(I32, # I) CALL-INDIRECT(X-4, Y))) = true .
+  crl Step(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4, Y), ADMININSTR_1*) => Z ; (VAL* (CALL-ADDR(A) ADMININSTR_1*))
+    if REF.FUNC-ADDR(A) := map-read(spectec-table(Z, X-4) . 'REFS, I)
+      /\ spectec-type(Z, Y) == (map-read(spectec-funcinst(Z), A) . 'TYPE) .
 
-  ceq [focus-read-call-addr] : identifyFocusStep-read(Z ; (VAL* CALL-ADDR(A))) = true
+  crl Step(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4, Y), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if Step-read-call-indirect-call-enabled(Z ; (CONST(I32, # I) CALL-INDIRECT(X-4, Y))) = false .
+
+  crl Step(Z, VAL*-1 VAL*, CALL-ADDR(A), ADMININSTR_1*) => Z ; (VAL*-1 ((FRAME- N-3 { F } (LABEL- N-3 { nil } INSTR*)) ADMININSTR_1*))
     if K := size(VAL*)
       /\ { (field('TYPE, T_1* -> T_2*) ; (field('MODULE, MM) ; field('CODE, FUNC-2))) } := map-read(spectec-funcinst(Z), A)
       /\ K = size(T_1*)
-      /\ N-3 := size(T_2*) .
+      /\ N-3 := size(T_2*)
+      /\ spectec-FUNC(CASE-PART1, CASE-PART2, CASE-PART3) := FUNC-2
+      /\ X-4 := CASE-PART1
+      /\ INSTR* := CASE-PART3
+      /\ T* := unzip-LOCAL(CASE-PART2)
+      /\ F := { (field('LOCALS, map-of(VAL* map-default(T*))) ; field('MODULE, MM)) } .
 
-  eq [focus-read-ref-func] : identifyFocusStep-read(Z ; REF.FUNC(X-4)) = true .
+  crl Step(Z, VAL*, REF.FUNC(X-4), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if RESULT := REF.FUNC-ADDR(#rat(map-read(spectec-funcaddr(Z), X-4))) .
 
-  eq [focus-read-local-get] : identifyFocusStep-read(Z ; LOCAL.GET(X-4)) = true .
+  crl Step(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if RESULT := spectec-local(Z, X-4) .
 
-  eq [focus-read-global-get] : identifyFocusStep-read(Z ; GLOBAL.GET(X-4)) = true .
+  crl Step(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if RESULT := spectec-global(Z, X-4) . 'VALUE .
 
-  eq [focus-read-table-get-trap] : identifyFocusStep-read(Z ; (CONST(I32, # I) TABLE.GET(X-4))) = true .
+  crl Step(Z, VAL* CONST(I32, # I), TABLE.GET(X-4), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if I >= map-size(spectec-table(Z, X-4) . 'REFS) .
 
-  eq [focus-read-table-size] : identifyFocusStep-read(Z ; TABLE.SIZE(X-4)) = true .
+  crl Step(Z, VAL* CONST(I32, # I), TABLE.GET(X-4), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if I < map-size(spectec-table(Z, X-4) . 'REFS)
+      /\ RESULT := map-read(spectec-table(Z, X-4) . 'REFS, I) .
 
-  ceq [focus-read-table-fill-trap] : identifyFocusStep-read(Z ; (CONST(I32, # I) (VAL (CONST(I32, # N-3) TABLE.FILL(X-4))))) = true
-    if typecheck(VAL, val) .
+  crl Step(Z, VAL*, TABLE.SIZE(X-4), ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # N-3) ADMININSTR_1*))
+    if N-3 := map-size(spectec-table(Z, X-4) . 'REFS)
+      /\ _and_(N-3 >= 0, N-3 <= 4294967295) .
 
-  eq [focus-read-table-copy-trap] : identifyFocusStep-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) TABLE.COPY(X-4, Y))))) = true .
+  crl Step(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), TABLE.FILL(X-4), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if typecheck(VAL, val)
+      /\ (I + N-3) > map-size(spectec-table(Z, X-4) . 'REFS) .
 
-  eq [focus-read-table-init-trap] : identifyFocusStep-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) TABLE.INIT(X-4, Y))))) = true .
+  crl Step(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), TABLE.FILL(X-4), ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
+    if typecheck(VAL, val)
+      /\ ((I + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) =/= true
+      /\ N-3 == 0 .
 
-  eq [focus-read-load-num-trap] : identifyFocusStep-read(Z ; (CONST(I32, # I) LOAD(NT, nil, AO))) = true .
+  crl Step(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), TABLE.FILL(X-4), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if typecheck(VAL, val)
+      /\ ((I + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) =/= true
+      /\ N-3 =/= 0
+      /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # I) (VAL (TABLE.SET(X-4) (CONST(I32, # (I + 1)) (VAL (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.FILL(X-4)))))) .
 
-  eq [focus-read-load-pack-trap] : identifyFocusStep-read(Z ; (CONST(I32, # I) LOAD(INN, spectec-_-_(N-3, SX) ?, AO))) = true .
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if _or_((I + N-3) > map-size(spectec-table(Z, Y) . 'REFS), (J + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) .
 
-  eq [focus-read-vload-oob] : identifyFocusStep-read(Z ; (CONST(I32, # I) VLOAD(V128, nil, AO))) = true .
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
+    if _or_((I + N-3) > map-size(spectec-table(Z, Y) . 'REFS), (J + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) =/= true
+      /\ N-3 == 0 .
 
-  ceq [focus-read-vload-shape-oob] : identifyFocusStep-read(Z ; (CONST(I32, # I) VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO))) = true
-    if M-2 := INPUT-FIELD .
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if _or_((I + N-3) > map-size(spectec-table(Z, Y) . 'REFS), (J + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) =/= true
+      /\ N-3 =/= 0
+      /\ J <= I
+      /\ _and_((J + 1) >= 0, (J + 1) <= 4294967295)
+      /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # J) (CONST(I32, # I) (TABLE.GET(Y) (TABLE.SET(X-4) (CONST(I32, # (J + 1)) (CONST(I32, # (I + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.COPY(X-4, Y))))))) .
 
-  eq [focus-read-vload-splat-oob] : identifyFocusStep-read(Z ; (CONST(I32, # I) VLOAD(V128, SPLAT(N-2) ?, AO))) = true .
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if _or_((I + N-3) > map-size(spectec-table(Z, Y) . 'REFS), (J + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) =/= true
+      /\ N-3 =/= 0
+      /\ J > I
+      /\ _and_((_-_((J + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((J + N-3) : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ _and_((_-_((I + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((I + N-3) : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # (_-_((J + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (CONST(I32, # (_-_((I + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (TABLE.GET(Y) (TABLE.SET(X-4) (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.COPY(X-4, Y))))))) .
 
-  eq [focus-read-vload-zero-oob] : identifyFocusStep-read(Z ; (CONST(I32, # I) VLOAD(V128, spectec-ZERO(N-2) ?, AO))) = true .
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.INIT(X-4, Y), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if _or_((I + N-3) > map-size(spectec-elem(Z, Y) . 'REFS), (J + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) .
 
-  eq [focus-read-vload-lane-oob] : identifyFocusStep-read(Z ; (CONST(I32, # I) (VCONST(V128, C_1-3) VLOAD-LANE(V128, N-2, AO, J)))) = true .
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.INIT(X-4, Y), ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
+    if _or_((I + N-3) > map-size(spectec-elem(Z, Y) . 'REFS), (J + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) =/= true
+      /\ N-3 == 0 .
 
-  eq [focus-read-memory-size] : identifyFocusStep-read(Z ; (MEMORY.SIZE)) = true .
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.INIT(X-4, Y), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if _or_((I + N-3) > map-size(spectec-elem(Z, Y) . 'REFS), (J + N-3) > map-size(spectec-table(Z, X-4) . 'REFS)) =/= true
+      /\ N-3 =/= 0
+      /\ _and_((J + 1) >= 0, (J + 1) <= 4294967295)
+      /\ _and_((I + 1) >= 0, (I + 1) <= 4294967295)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # J) (map-read(spectec-elem(Z, Y) . 'REFS, I) (TABLE.SET(X-4) (CONST(I32, # (J + 1)) (CONST(I32, # (I + 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) TABLE.INIT(X-4, Y)))))) .
 
-  ceq [focus-read-memory-fill-trap] : identifyFocusStep-read(Z ; (CONST(I32, # I) (VAL (CONST(I32, # N-3) (MEMORY.FILL))))) = true
-    if typecheck(VAL, val) .
+  crl Step(Z, VAL* CONST(I32, # I), LOAD(NT, nil, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  eq [focus-read-memory-copy-trap] : identifyFocusStep-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) (MEMORY.COPY))))) = true .
+  crl Step(Z, VAL* CONST(I32, # I), LOAD(NT, nil, AO), ADMININSTR_1*) => Z ; (VAL* (CONST(NT, C-3) ADMININSTR_1*))
+    if C-3 := inv-nbytes-(NT, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ nbytes-(NT, C-3) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(NT) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat) .
 
-  eq [focus-read-memory-init-trap] : identifyFocusStep-read(Z ; (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # N-3) MEMORY.INIT(X-4))))) = true .
+  crl Step(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if ((I + #rat(AO . 'OFFSET)) + (((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
 
-  crl [step-read-heat] : Step(Z ; ADMININSTR*) => Step-read(Z ; ADMININSTR*) ~> hole-Step-read(Z)
-    if identifyFocusStep-read(Z ; ADMININSTR*) .
+  crl Step(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if C-2 := inv-ibytes-(N-3, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-3, C-2) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-3 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
+      /\ RESULT := CONST(INN, # extend--(N-3, spectec-size(INN), SX, C-2)) .
 
-  eq [step-read-cool] : ADMININSTR'* ~> hole-Step-read(Z) = Z ; ADMININSTR'* .
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, nil, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if ((I + #rat(AO . 'OFFSET)) + (((spectec-size(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
+
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, nil, AO), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if C-2 := inv-vbytes-(V128, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ vbytes-(V128, C-2) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((spectec-size(V128) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat) .
+
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if M-2 := INPUT-FIELD
+      /\ ((I + #rat(AO . 'OFFSET)) + ((((M-2 * N-2) : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
+
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if M-2 := INPUT-FIELD
+      /\ J* := bind-Step-read-vload-shape-val(M-2, Z, I, AO, N-2, 0)
+      /\ JNN := inv-jsize(M-2 * 2)
+      /\ jsize(JNN) == (M-2 * 2)
+      /\ _or_(_or_(_or_(_or_(N-2 == 1, N-2 == 2), N-2 == 4), N-2 == 8), N-2 == 16)
+      /\ (lsize(JNN) * N-2) == 128
+      /\ C-2 := inv-lanes-(_X_(JNN, N-2), map-Step-read-vload-shape-val(JNN, N-2, M-2, SX, N-2, J*)) .
+
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, SPLAT(N-2) ?, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
+
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, SPLAT(N-2) ?, AO), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if J := inv-ibytes-(N-2, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
+      /\ JNN := inv-jsize(N-2)
+      /\ N-2 == jsize(JNN)
+      /\ M-2 := ((128 : nat <:> rat) / (N-2 : nat <:> rat)) : rat <:> nat
+      /\ (lsize(JNN) * M-2) == 128
+      /\ all-Step-read-vload-splat-val(N-2, J, JNN, M-2)
+      /\ C-2 := inv-lanes-(_X_(JNN, M-2), repeatSeq(M-2, # J)) .
+
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, spectec-ZERO(N-2) ?, AO), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
+
+  crl Step(Z, VAL* CONST(I32, # I), VLOAD(V128, spectec-ZERO(N-2) ?, AO), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if J := inv-ibytes-(N-2, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-2, J) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
+      /\ C-2 := extend--(N-2, 128, U, J) .
+
+  crl Step(Z, VAL* (CONST(I32, # I) VCONST(V128, C_1-3)), VLOAD-LANE(V128, N-2, AO, J), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if ((I + #rat(AO . 'OFFSET)) + (((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)) > array-size(spectec-mem(Z, 0) . 'BYTES) .
+
+  crl Step(Z, VAL* (CONST(I32, # I) VCONST(V128, C_1-3)), VLOAD-LANE(V128, N-2, AO, J), ADMININSTR_1*) => Z ; (VAL* (VCONST(V128, C-2) ADMININSTR_1*))
+    if K := inv-ibytes-(N-2, array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat))
+      /\ ibytes-(N-2, K) == array-read(spectec-mem(Z, 0) . 'BYTES, I + #rat(AO . 'OFFSET), ((N-2 : nat <:> rat) / (8 : nat <:> rat)) : rat <:> nat)
+      /\ JNN := inv-jsize(N-2)
+      /\ N-2 == jsize(JNN)
+      /\ M-2 := ((128 : nat <:> rat) / (N-2 : nat <:> rat)) : rat <:> nat
+      /\ (lsize(JNN) * M-2) == 128
+      /\ _and_(K >= 0, K <= (_-_((2 ^ lsize(JNN)) : nat <:> int, 1) : int <:> nat))
+      /\ C-2 := inv-lanes-(_X_(JNN, M-2), lanes-(_X_(JNN, M-2), C_1-3) [ J = (# K) ]) .
+
+  crl Step(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) => Z ; (VAL* (CONST(I32, # N-3) ADMININSTR_1*))
+    if Ki =/= 0
+      /\ 64 =/= 0
+      /\ N-3 := _quo_(_quo_(array-size(spectec-mem(Z, 0) . 'BYTES), Ki), 64)
+      /\ N-3 * 64 = _quo_(array-size(spectec-mem(Z, 0) . 'BYTES), Ki)
+      /\ (N-3 * 64) * Ki = array-size(spectec-mem(Z, 0) . 'BYTES)
+      /\ _and_(N-3 >= 0, N-3 <= 4294967295) .
+
+  crl Step(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), MEMORY.FILL, ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if typecheck(VAL, val)
+      /\ (I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES) .
+
+  crl Step(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), MEMORY.FILL, ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
+    if typecheck(VAL, val)
+      /\ ((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+      /\ N-3 == 0 .
+
+  crl Step(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), MEMORY.FILL, ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if typecheck(VAL, val)
+      /\ ((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+      /\ N-3 =/= 0
+      /\ INN?-1 := bind-Step-read-memory-fill-succ((# 8) ?)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # I) (VAL (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, I, 1)) (VAL (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) (MEMORY.FILL)))))) .
+
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if _or_((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) .
+
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
+    if _or_((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+      /\ N-3 == 0 .
+
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if _or_((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+      /\ N-3 =/= 0
+      /\ J <= I
+      /\ 8 < sizenn(I32)
+      /\ INN?-2 := bind-Step-read-memory-fill-succ((# 8) ?)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # J) (CONST(I32, # I) (LOAD(I32, spectec-_-_(8, U) ?, memarg0) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # iadd-(32, I, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) (MEMORY.COPY))))))) .
+
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if _or_((I + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+      /\ N-3 =/= 0
+      /\ J > I
+      /\ _and_((_-_((J + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((J + N-3) : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ _and_((_-_((I + N-3) : nat <:> int, 1) : int <:> nat) >= 0, (_-_((I + N-3) : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ 8 < sizenn(I32)
+      /\ INN?-3 := bind-Step-read-memory-fill-succ((# 8) ?)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # (_-_((J + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (CONST(I32, # (_-_((I + N-3) : nat <:> int, 1 : nat <:> int) : int <:> nat)) (LOAD(I32, spectec-_-_(8, U) ?, memarg0) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # J) (CONST(I32, # I) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) (MEMORY.COPY))))))) .
+
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.INIT(X-4), ADMININSTR_1*) => Z ; (VAL* (TRAP ADMININSTR_1*))
+    if _or_((I + N-3) > map-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) .
+
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.INIT(X-4), ADMININSTR_1*) => Z ; (VAL* ADMININSTR_1*)
+    if _or_((I + N-3) > map-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+      /\ N-3 == 0 .
+
+  crl Step(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.INIT(X-4), ADMININSTR_1*) => Z ; (VAL* (RESULT ADMININSTR_1*))
+    if _or_((I + N-3) > map-size(spectec-data(Z, X-4) . 'BYTES), (J + N-3) > array-size(spectec-mem(Z, 0) . 'BYTES)) =/= true
+      /\ N-3 =/= 0
+      /\ _and_(#rat(map-read(spectec-data(Z, X-4) . 'BYTES, I)) >= 0, #rat(map-read(spectec-data(Z, X-4) . 'BYTES, I)) <= 4294967295)
+      /\ INN?-4 := bind-Step-read-memory-fill-succ((# 8) ?)
+      /\ _and_((_-_(N-3 : nat <:> int, 1) : int <:> nat) >= 0, (_-_(N-3 : nat <:> int, 1) : int <:> nat) <= 4294967295)
+      /\ RESULT := CONST(I32, # J) (CONST(I32, # #rat(map-read(spectec-data(Z, X-4) . 'BYTES, I))) (STORE(I32, (# 8) ?, memarg0) (CONST(I32, # iadd-(32, J, 1)) (CONST(I32, # iadd-(32, I, 1)) (CONST(I32, # (_-_(N-3 : nat <:> int, 1 : nat <:> int) : int <:> nat)) MEMORY.INIT(X-4)))))) .
 
   ceq close(K-OPEN ~> hole-Step-ctxt-label(INSTR_0*, N-3)) = close(Z' ; (LABEL- N-3 { INSTR_0* } ADMININSTR'*))
     if Z' ; ADMININSTR'* := close(K-OPEN) .
@@ -5157,8 +5213,12 @@ mod SPEC2MAUDE-GENERATED is
 
   eq < (K-PROPER ~> K-HOLE-2) | K-STACK > = < K-PROPER | (K-HOLE-2 K-STACK) > .
 
-  crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } (VALS (PADMININSTR ADMININSTRS)))) => Step(Z ; (VALS (PADMININSTR ADMININSTRS))) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
+  crl [step-ctxt-label-heat] : Step(Z, nil, LABEL- N-3 { INSTR_0* } (VALS (PADMININSTR ADMININSTRS)), nil) => Step(Z, VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
     if identifyFocusContext(Z, VALS, PADMININSTR, ADMININSTRS) .
+
+  crl [step-ctxt-label-heat-context] : Step(Z, VAL*, LABEL- N-3 { INSTR_0* } (VALS (PADMININSTR ADMININSTRS)), ADMININSTR_1*) => (Step(Z, VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-label(INSTR_0*, N-3)) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
+    if _or_(VAL* =/= nil, ADMININSTR_1* =/= nil)
+      /\ identifyFocusContext(Z, VALS, PADMININSTR, ADMININSTRS) .
 
   eq [step-ctxt-label-cool] : (Z' ; NPADMININSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } NPADMININSTR'*) .
 
@@ -5177,14 +5237,18 @@ mod SPEC2MAUDE-GENERATED is
 
   eq < (K-PROPER ~> K-HOLE-3) | K-STACK > = < K-PROPER | (K-HOLE-3 K-STACK) > .
 
-  crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } (VALS (PADMININSTR ADMININSTRS)))) => Step((S-2 ; F') ; (VALS (PADMININSTR ADMININSTRS))) ~> hole-Step-ctxt-frame(N-3, F)
+  crl [step-ctxt-frame-heat] : Step(S-2 ; F, nil, FRAME- N-3 { F' } (VALS (PADMININSTR ADMININSTRS)), nil) => Step(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-frame(N-3, F)
     if identifyFocusContext(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) .
+
+  crl [step-ctxt-frame-heat-context] : Step(S-2 ; F, VAL*, FRAME- N-3 { F' } (VALS (PADMININSTR ADMININSTRS)), ADMININSTR_1*) => (Step(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-frame(N-3, F)) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
+    if _or_(VAL* =/= nil, ADMININSTR_1* =/= nil)
+      /\ identifyFocusContext(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) .
 
   eq [step-ctxt-frame-cool] : ((S' ; F'') ; NPADMININSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } NPADMININSTR'*) .
 
   rl Steps(Z ; ADMININSTR*) => Z ; ADMININSTR* .
 
-  crl [steps-trans-heat] : Steps(Z ; (VALS (PADMININSTR ADMININSTRS))) => Step(Z ; (VALS (PADMININSTR ADMININSTRS))) ~> hole-Steps-trans-Step
+  crl [steps-trans-heat] : Steps(Z ; (VALS (PADMININSTR ADMININSTRS))) => Step(Z, VALS, PADMININSTR, ADMININSTRS) ~> hole-Steps-trans-Step
     if identifyFocusContext(Z, VALS, PADMININSTR, ADMININSTRS) .
 
   ceq [steps-trans-next] : K-CONT ~> hole-Steps-trans-Step = Steps(Z' ; ADMININSTR'*) ~> hole-Steps-trans-Steps

@@ -11,7 +11,8 @@ the paper, or to check how a constructor is handled.
   `DecD`, `reld.ml` for `RelD`, `prem.ml` for premises, `term.ml` for
   expressions and types, `iter.ml` for iterations). A lowering selected by a
   hint rather than by an IL constructor has its own file (`heatcool.ml` for
-  `hint(k_heatcool)`). Generated iteration helpers are in `iter_helpers.ml`,
+  `hint(k_heatcool)` and `hint(unfold_bridge)`, `sequence.ml` for
+  `hint(unfold_context)` and `hint(split_head)`). Generated iteration helpers are in `iter_helpers.ml`,
   and the reordering of Maude conditions is in one section of
   `maude/maude_il.ml`.
 - Code locations are given as `file:function` in the current code.
@@ -163,6 +164,9 @@ earlier rules. In the WebAssembly specification, no relation has both
 | `hint(maude_subsume)` on a rule of a computed relation | The rule defines a separate check operator. A premise whose outputs are already known calls this check (section 3). | `reld.ml:translate` |
 | `hint(maude_trans "C" …)` on a transitivity rule of a checked relation | The other rules are emitted under a separate operator `r̂-step`, and `ceq r̂(xs) = true if r̂-step(xs)` links the two. The transitivity rule becomes `ceq r̂(x, z) = true if y` ranges over the listed constructors `∧ typecheck(y, t) ∧ y =/= x ∧ y =/= z ∧ r̂-step(x, y) ∧ r̂(y, z)`, where `t` is the type of `y`. | `reld.ml:translate_trans`, `reld.ml:step_bridge` |
 | `hint(k_heatcool)` or `hint(k_heatcool "v_1 ... v_k")` on a rule with an execution premise | Heating and cooling, as in "Rules with `hint(k_heatcool)`" below; with `"v_1 ... v_k"` the rule is also a sequence context. | `heatcool.ml:translate_relation`, `hintd.ml:scan_heatcool` |
+| `hint(unfold_bridge)` on a rule `r̂(L) => T if inner(P) => Y` | One rule `r̂(Lσ) => Tσ if ⟦C⟧` for each rule `inner(A) => B if C` of the premise relation, with `σ` the matching of `P` against `A` extended by `Y ↦ B`. No hole. | `heatcool.ml:unfold_bridge` |
+| `hint(unfold_context)` on a recursive sequence context `l* x* r*` | Each rule `r̂(Z ; P) => Z' ; Q if C` of the relation becomes `r̂(Z ; l* P r*) => Z' ; l* Q r* if C`. A rule that ends in a hole keeps its form for the empty context, and gets a second rule with the hole of the context and the nonempty test. | `hintd.ml:infer_context`, `sequence.ml:unfold_relation` |
+| `hint(split_head)` on a relation | The sequence argument of `r̂` becomes three: values, first element that is not a value, rest. All calls in the generated statements are changed with it. | `hintd.ml:sequence_input`, `sequence.ml:split_heads` |
 
 ### Rules with `hint(k_heatcool)`
 

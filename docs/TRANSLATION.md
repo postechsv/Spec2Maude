@@ -642,11 +642,10 @@ sequence contexts, block handling, and the driver keep their original translatio
 
 ### Sequence contexts and split requests
 
-The checked-in Wasm 3.0 source uses three independent optimizations.
-It selects `unfold_bridge` on `Step/pure` and `Step/read`, `unfold_context`
+The checked-in Wasm 1.0, 2.0 and 3.0 sources use three independent optimizations.
+They select `unfold_bridge` on `Step/pure` and `Step/read`, `unfold_context`
 on `Step/ctxt-instrs`, and `split_head` on the relation. Blocks and
-multi-step rules retain their heating hints. Wasm 1.0 and 2.0 retain
-their original unary requests.
+multi-step rules retain their heating hints.
 
 ```spectec
 relation Step: config ~> config hint(split_head)
@@ -689,6 +688,8 @@ See `test/non-wasm/unfold-context-computed` and `unfold-context-result`.
 Suspended blocks still need their own continuations. Keep an empty-context
 case and guard the outer sequence hole by the nonempty test. The block
 focus predicate, open holes, and `close` retain the heating contract.
+With `unfold_context` the relation has no `identifyFocus` rules, so `k_focus_det`
+does not change its execution rules.
 Compare complete source steps after closing holes. Several ways to consume
 operands or tails can still yield different successors.
 
@@ -699,9 +700,13 @@ value prefix, the first non-value and the remaining list. Other fields retain
 their order. A bare list gives three arguments. A configuration with one
 other field gives four. Output types stay unchanged. Each base pattern must
 expose a non-value. A value-only transition, ambiguous field, or unsupported
-split is diagnosed. The translator splits bound sequence variables in callers
-and checks delegated patterns on retained bridges. A direct recursive rule
-can test a bound nonempty guard before attempting the identical self call.
+split is diagnosed. Each generated statement is rewritten on its own: the
+arguments of the request are separated, and in a rule that passes its whole
+sequence `x*` on to a premise, `x*` becomes `VS HEAD REST`. Such a rule is not
+applied to a sequence of values only. This is the assumption of the hint: the
+premise has no step for such a sequence. The translator does not check it here;
+a relation with a hinted sequence context rejects such a premise rule when it
+builds the focus patterns.
 
 The request signature changes for external clients too. The Wasm encoder
 reads `split_head` from the SpecTec source. See the
@@ -720,9 +725,10 @@ See `test/non-wasm/split-head-list` for a stateless relation and
 ### k_heatcool scope
 
 The unary examples below describe the heating configuration. To restore
-it for Wasm 3.0, remove `split_head`, replace the two `unfold_bridge`
+it, remove `split_head`, replace the two `unfold_bridge`
 annotations with `k_heatcool`, and replace `unfold_context` with
-`hint(k_heatcool_proper "val* instr* instr_1*") hint(substitution_partition) hint(partial_eval "2")`.
+`hint(k_heatcool_proper "val* instr* instr_1*") hint(substitution_partition) hint(partial_eval "2")`
+(`admininstr` for `instr` in Wasm 1.0 and 2.0).
 Regenerate the semantics from the modified source.
 
 **Without an execution hint.** A rule with execution premises is translated directly: a conditional rule whose rewrite

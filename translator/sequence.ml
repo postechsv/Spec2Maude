@@ -85,11 +85,16 @@ let unfold_relation index id statements =
   | [h, u] -> unfold index h u statements
   | _ -> Hintd.unsupported id.at "multiple unfold_context rules"
 
-let split_relation index (source : Hintd.relation) statements =
-  let id = source.id in
+(* hint(split_head) on a relation: a request r(C[vs h rest]) becomes
+   r(C with vs, h, rest as separate arguments), where h is the first element
+   that is not a value. Each statement is rewritten on its own. A rule that
+   passes its whole sequence x* on to a premise gets x* := vs h rest. This
+   assumes that the premise has no step for a sequence of values only. *)
+let split_relation index id =
+  let metadata = Prescan.sort_metadata index in
+  let source = Hintd.find_relation metadata.relations id id.at in
   let owner = "RelD " ^ id.it ^ " hint(split_head)" in
   let fail reason = Util.Error.error id.at "translation" ("Unsupported: " ^ owner ^ ": " ^ reason) in
-  let metadata = Prescan.sort_metadata index in
   let count = Heatcool.execution_input_count index in
   if source.params <> [] || count id.it <> Some 1 then
     fail "requires a single execution input without parameters";
@@ -124,13 +129,12 @@ let split_relation index (source : Hintd.relation) statements =
     | Some frame -> List.map (Term.translate_sort index) frame.components
   in
   let domain = splice fields [prefix; head; rep.sort] in
-  let split_parts seq =
-    Heatcool.split_at_nonvalue ~owner index (value, element) id.at
-      (Heatcool.flatten rep.concat seq)
-  in
+  let _, is_value = Heatcool.value_tests metadata value in
+  let input_sequence input = fst (field index shape id.at input) in
   let split input =
-    let seq, _ = field index shape id.at input in
-    let l, h, r = split_parts seq in
+    let l, h, r =
+      Heatcool.split_at_nonvalue ~owner index (value, element) id.at
+        (Heatcool.flatten rep.concat (input_sequence input)) in
     let args = match input with App (_, xs) -> xs | _ -> [] in
     App (name, splice args [sequence l; h; sequence r])
   in
@@ -139,92 +143,56 @@ let split_relation index (source : Hintd.relation) statements =
     | App (op, xs) -> App (op, List.map calls xs)
     | term -> term
   in
-  (* For an unexpanded bridge, the child must require a non-value in
-     the very sequence passed to it. Check every child pattern before
-     restricting that variable in the caller. *)
-  let children =
-    metadata.relations |> List.filter_map (fun (r : Hintd.relation) ->
-      Option.map (fun _ -> Prescan.rel_name index r.id) (count r.id.it))
-  in
-  let bridge_binding lhs call =
-    match lhs, call with
-    | App (op, [input]), App (child, _) when op = name && child <> name && List.mem child children ->
-        let seq, _ = field index shape id.at input in
-        let _, is_value = Heatcool.value_tests metadata value in
-        let first = Heatcool.flatten rep.concat seq |> List.find_opt (fun part ->
-          part <> Const "nil" &&
-          not (Option.fold ~none:false ~some:is_value (Heatcool.part_sort index part))) in
-        begin match first with
-        | Some (Var v) when v.sort = rep.sort && Heatcool.occurs v call ->
-            let check = function
-              | Rl (_, (App (c, _) as pattern), _)
-              | Crl (_, (App (c, _) as pattern), _, _) when c = child ->
-                  let bindings = Option.value ~default:[] (match_term [] call pattern) in
-                  let part = match List.find_opt (fun (w, _) -> same_variable v w) bindings with
-                    | Some (_, part) -> part
-                    | None -> fail "cannot locate the delegated sequence" in
-                  ignore (split_parts part)
-              | _ -> ()
-            in
-            List.iter check statements;
-            Some (v, sequence (parts ()))
+  (* x* := vs h rest for a request whose sequence is the variable x*. *)
+  let binding = function
+    | App (op, [Var v]) when op = name ->
+        begin match shape.layout with
+        | None when v.sort = rep.sort -> Some (v, sequence (parts ()))
+        | Some frame when v.sort = Term.translate_sort index frame.config_typ ->
+            let _, build = field index shape id.at (configuration index frame) in
+            Some (v, build (sequence (parts ())))
+        | _ -> fail "cannot split a narrowed input variable"
+        end
+    | App (op, [input]) when op = name ->
+        begin match input_sequence input with
+        | Var v when v.sort = rep.sort -> Some (v, sequence (parts ()))
         | _ -> None
         end
     | _ -> None
   in
-  (* An input sequence bound by an enclosing pattern (including the
-     result of identifyFocus) can be split at that binding site. *)
-  let prepare = function
-    | Crl (label, lhs, rhs, cs) ->
-        let rec request = function
-          | App ("_~>_", [inner; _]) -> request inner
+  let bind_sequences = function
+    | Crl (_, lhs, rhs, conditions) as statement ->
+        let rec suspended = function
+          | App ("_~>_", [inner; _]) -> suspended inner
           | term -> term
         in
-        let inputs = List.filter_map (function RewriteCond (x, _) -> Some x | _ -> None) cs in
-        let inputs = match rhs with
-          | App ("_~>_", _) -> request rhs :: inputs
-          | _ -> inputs in
-        let bindings = inputs |> List.filter_map (function
-          | App (op, [Var v]) when op = name ->
-              let replacement = match shape.layout with
-                | None when v.sort = rep.sort -> sequence (parts ())
-                | Some frame when v.sort = Term.translate_sort index frame.config_typ ->
-                    let _, build = field index shape id.at (configuration index frame) in
-                    build (sequence (parts ()))
-                | _ -> fail "cannot split a narrowed input variable"
-              in
-              Some (v, replacement)
+        let premises =
+          (match rhs with App ("_~>_", _) -> [suspended rhs] | _ -> [])
+          @ List.filter_map (function RewriteCond (call, _) -> Some call | EqCondition _ -> None)
+              conditions in
+        let passed_on = match lhs with
           | App (op, [input]) when op = name ->
-              (match fst (field index shape id.at input) with
-               | Var v when v.sort = rep.sort -> Some (v, sequence (parts ()))
-               | _ -> None)
-          | call -> bridge_binding lhs call) in
-        (* Exclude the empty/empty self call before entering the
-           recursive search. Only move a total, already bound list test. *)
-        let rec nonempty = function
-          | App ("_or_", [a; b]) -> nonempty a && nonempty b
-          | App ("_=/=_", [Var _; Const "nil"]) -> true
-          | _ -> false
+              let first = Heatcool.flatten rep.concat (input_sequence input)
+                |> List.find_opt (fun part -> not (Option.fold ~none:false ~some:is_value
+                     (Heatcool.part_sort index part))) in
+              begin match first with
+              | Some (Var v) when v.sort = rep.sort
+                  && List.exists (Heatcool.occurs v) premises -> [v, sequence (parts ())]
+              | _ -> []
+              end
+          | _ -> []
         in
-        let cs = match lhs, cs with
-          | App (op, _), [(RewriteCond (App (c, _), _) as rec_call);
-                           (EqCondition (BoolCond test) as guard)]
-            when op = name && c = name && nonempty test
-              && variables_bound (term_variables [] lhs) test -> [guard; rec_call]
-          | _ -> cs
-        in
-        let statement = Crl (label, lhs, rhs, cs) in
-        if bindings = [] then statement else
-        map_statement_terms (Heatcool.substitute bindings) statement
-    | s -> s
+        begin match passed_on @ List.filter_map binding premises with
+        | [] -> statement
+        | bindings -> map_statement_terms (Heatcool.substitute bindings) statement
+        end
+    | statement -> statement
   in
-  List.map (function
-    | OpDecl d when d.name = name ->
-        OpDecl {d with domain; attrs = frozen_all (List.length domain)}
-    | s -> map_statement_terms calls (prepare s)) statements
+  function
+  | OpDecl d when d.name = name ->
+      OpDecl {d with domain; attrs = frozen_all (List.length domain)}
+  | statement -> map_statement_terms calls (bind_sequences statement)
 
 let split_heads index statements =
-  let metadata = Prescan.sort_metadata index in
-  List.fold_left (fun statements id ->
-    let source = Hintd.find_relation metadata.relations id id.at in
-    split_relation index source statements) statements metadata.split_heads
+  List.fold_left (fun statements id -> List.map (split_relation index id) statements)
+    statements (Prescan.sort_metadata index).split_heads

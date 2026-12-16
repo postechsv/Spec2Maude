@@ -2,7 +2,7 @@
 ;; Configurations
 ;;
 
-relation Step: config ~> config                 hint(show "E") hint(tabular)
+relation Step: config ~> config                 hint(show "E") hint(tabular) hint(split_head)
 relation Step_pure: admininstr* ~> admininstr*  hint(show "E") hint(tabular)
 relation Step_read: config ~> admininstr*       hint(show "E") hint(tabular)
 relation Steps: config ~>* config               hint(show "E") hint(tabular)
@@ -10,12 +10,12 @@ relation Steps: config ~>* config               hint(show "E") hint(tabular)
 rule Step/pure:
   z; admininstr*  ~>  z; admininstr'*
   -- Step_pure: admininstr* ~> admininstr'*
-  hint(k_heatcool)
+  hint(unfold_bridge)
 
 rule Step/read:
   z; admininstr*  ~>  z; admininstr'*
   -- Step_read: z; admininstr* ~> admininstr'*
-  hint(k_heatcool)
+  hint(unfold_bridge)
 
 rule Steps/refl:
   z; admininstr* ~>* z; admininstr*
@@ -182,7 +182,7 @@ rule Step/ctxt-instrs:
   z; val* admininstr* admininstr_1*  ~>  z'; val* admininstr'* admininstr_1*
   -- Step: z; admininstr* ~> z'; admininstr'*
   -- if val* =/= eps \/ admininstr_1* =/= eps
-  hint(k_heatcool_proper "val* admininstr* admininstr_1*") hint(substitution_partition) hint(partial_eval "2")
+  hint(unfold_context)
 
 
 ;; Numeric instructions

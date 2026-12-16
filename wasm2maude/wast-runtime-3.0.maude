@@ -5,12 +5,17 @@ mod WASM-WAST-DRIVER is
   var WSHK2 : KCont .
   var WSHHS : HoleStack .
   var WSHC0 : SpectecTerminal .
-  vars WSHS WSHAT WSHC : SpectecTerminal .
+  vars WSHS WSHAT : SpectecTerminal .
   vars WSHA WSHN : Nat .
   crl [step] : run(< WSHC0 | WSHHS >) => run(< WSHK2 | WSHHS >)
     if Step(WSHC0) => WSHK2 .
 
-  ceq Step(WSHS ; (WSHC (CONST(WSHAT, # WSHN) TABLE.GROW(WSHA)))) =
-    WSHS ; CONST(WSHAT, # inv-signed-(spectec-size(WSHAT), -_(1 : nat <:> int)))
+  --- The table operation may occur inside a larger instruction sequence:
+  --- with hint(unfold_context) no rule extracts it first.
+  var WSHVS : ValList .
+  var WSHV : val .
+  var WSHRS : InstrList .
+  ceq Step(WSHS ; (WSHVS (WSHV (CONST(WSHAT, # WSHN) (TABLE.GROW(WSHA) WSHRS))))) =
+    WSHS ; (WSHVS (CONST(WSHAT, # inv-signed-(spectec-size(WSHAT), -_(1 : nat <:> int))) WSHRS))
     if tableFits(WSHS, WSHA, WSHN) = false .
 endm
