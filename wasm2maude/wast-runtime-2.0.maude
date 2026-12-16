@@ -1,49 +1,17 @@
---- WAST runtime for the Wasm 2.0 semantics (on wast-runtime-vector.maude): the
---- 2.0 memory, table, and memory.grow shapes, administrative instructions, and
---- the 2.0 reference results.
-
-load wast-runtime-vector.maude
+load wast-common-2.0.maude
 
 mod WASM-WAST-DRIVER is
-  including WASM-WAST-VECTOR .
+  including WASM-WAST-BASE .
+  vars WSHS WSHC WSHAT : SpectecTerminal .
+  var WSHN : Nat .
+  var WSHK2 : KCont .
+  var WSHHS : HoleStack .
+  var WSHC0 : SpectecTerminal .
+  var WSHA : Nat .
+  crl [step] : run(< WSHC0 | WSHHS >) => run(< WSHK2 | WSHHS >)
+    if Step(WSHC0) => WSHK2 .
 
-  op activeFrameDepth : AdmininstrList -> Nat .
-
-  vars WSHC WSHS WSHF WSHAT WSHRT : SpectecTerminal .
-  var WSHMAX : SpectecTerminals .
-  var WSHINSTRS : InstrList .
-  vars WSHBODY WSHREST : AdmininstrList .
-  var WSHCMDS : Commands .
-  var WSHK : KState .
-  var WSHENV : InstanceEnv .
-  vars WSHID WSHADDR WSHN WSHMIN WSHREQUIRED : Nat .
-
-  eq memoryMin(_PAGE([WSHMIN .. WSHMAX])) = WSHMIN .
-  eq tableMin(tuple([WSHMIN .. WSHMAX] WSHRT)) = WSHMIN .
-
-  --- The frames around the running instruction: leading values are skipped
-  --- one by one, then the first other instruction decides.
-  var WSHV : val .
-  ceq activeFrameDepth(WSHV WSHREST) = activeFrameDepth(WSHREST)
-    if runtimeResults(WSHV) .
-  eq activeFrameDepth((FRAME- WSHN { WSHC } WSHBODY) WSHREST) =
-    1 + activeFrameDepth(WSHBODY) .
-  eq activeFrameDepth((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST) =
-    activeFrameDepth(WSHBODY) .
-  eq activeFrameDepth(WSHBODY) = 0 [owise] .
-
-  --- Wasm 2.0 references: REF.NULL reftype, REF.FUNC_ADDR, and REF.HOST_ADDR,
-  --- which is ref.extern in WAST.
-  eq match.value(REF.NULL(WSHRT), result.null-ref(WSHRT)) = match.yes .
-  eq match.value(REF.FUNC-ADDR(WSHADDR), result.ref-type(FUNCREF)) = match.yes .
-  eq match.value(REF.HOST-ADDR(WSHADDR), result.ref-type(EXTERNREF)) = match.yes .
-
-  --- SpecTec has no call-stack limit: assert_exhaustion passes once the frame
-  --- depth of the configuration exceeds the bound (--call-depth), so a PASS is
-  --- relative to that bound.
-  crl [exhaustion-done] :
-    script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS, run(WSHK))
-    => script.ready(WSHS, WSHENV, WSHCMDS)
-    if (WSHS ; WSHF) ; WSHBODY := close(WSHK)
-       /\ activeFrameDepth(WSHBODY) > WSHREQUIRED = true .
+  ceq Step(WSHS ; (WSHC (CONST(WSHAT, # WSHN) TABLE.GROW(WSHA)))) =
+    WSHS ; CONST(WSHAT, # inv-signed-(spectec-size(WSHAT), -_(1 : nat <:> int)))
+    if tableFits(WSHS, WSHA, WSHN) = false .
 endm

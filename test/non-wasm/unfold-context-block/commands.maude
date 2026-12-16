@@ -1,0 +1,11 @@
+mod DRV is
+  protecting SPEC2MAUDE-GENERATED .
+  sort St .
+  op exec : KState -> St [ctor frozen (1)] .
+  var Z : Nat . var VS : ValList . var H : InstrNonValue . var RS : InstrList .
+  var K : KState .
+  var K2 : KCont .
+  var HS : HoleStack .
+  crl [step] : exec(< Z ; (VS (H RS)) | HS >) => exec(< K2 | HS >) if Step(Z, VS, H, RS) => K2 .
+endm
+search in DRV : exec(< 1 ; BOX(A) | nil >) =>* exec(K) .

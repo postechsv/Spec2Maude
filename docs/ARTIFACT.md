@@ -240,32 +240,28 @@ semantics they load (`translator/backend/main.maude` for 3.0,
 `main-wasm-VERSION.maude` otherwise; below). `.wast` scripts use `wast-run`
 for their modules, actions, and assertions.
 
-The fixed rules for `run` and `modelcheck` are in
-`wasm2maude/run-runtime.maude` and `wasm2maude/modelcheck-runtime.maude`;
-the latter loads the shared invocation module (`WASM-INVOCATION`) from
-`run-runtime.maude` beside it. The generated modules import these rules and
-supply the module, invocation, and query data. Both commands emit an absolute runtime path resolved from
-the working directory; `--runtime FILE` selects a different location.
+For `run`, `modelcheck`, `harness`, `wast-run`, and `suite-run`, the encoder
+reads `hint(split_head)` on `Step` from the selected version's SpecTec
+source. It caches the result together with `maude_map` and `maude_array`
+field layouts. Regenerate the semantics after changing hints.
+A custom `--semantics FILE` must match these source hints. The loader path
+does not select the hints. For `harness` the caller loads the matching semantics.
 
-The WAST execution rules are hand-written in `wasm2maude/`:
-`wast-runtime-core.maude` (all versions), `wast-runtime-vector.maude` (2.0
-and 3.0: v128 and reference results, `assert_unlinkable`, `table.grow`), and
-the driver module of each version, `wast-runtime-3.0.maude`,
-`wast-runtime-2.0.maude`, and `wast-runtime-1.0.maude`, which give the memory,
-table, and grow shapes of that version. The generated `WASM2MAUDE-WAST` module
-imports the driver and supplies the input commands, host data, and initial
-state.
-Both `wast-run` and `suite-run` resolve that default path against the working
-directory and emit an absolute `load` path. Use `--wast-runtime FILE` when
-running from another directory or relocating the runtime. This path is
-independent of `--semantics FILE`, which selects the translated Wasm semantics.
+The shared rules are in `run-common.maude`, `modelcheck-common.maude`,
+`wast-common-VERSION.maude` and the WAST core and vector files. For a
+split `Step`, `wasm2maude/driver.ml` emits the short entry rules that bind
+the operands, current instruction and tail directly in the caller. For a
+unary `Step`, the bundled runtime files provide these entry rules.
+An explicit `--runtime FILE` or `--wast-runtime FILE` takes precedence and
+must provide the full driver with the matching signature. Paths are
+resolved relative to the working directory.
 
 The WAST runtime is a test runner, not part of the translated semantics:
 
 - It runs one execution per script with `rew`, like the reference
   interpreter. A running command holds its state in `run(< C | HS >)`, the
   configuration C and its open sequence-context holes HS, and one rewrite
-  `run(< C | HS >) => run(< K | HS >) if Step(C) => K` is one source step, as in
+  The rewrite of `run` with its `Step` condition is one source step, as in
   the `run` runtime; there is no step bound, and `suite-run --timeout` bounds the
   run. The rewrite condition takes the first successor in Maude's search order,
   the rule declared first. The reference interpreter grows a memory or table
@@ -424,10 +420,10 @@ script:
 ## Model-checking claims
 
 The `modelcheck` command generates an initialization/invocation wrapper around
-the translated `Step` relation. One transition is one rule
-`exec(C) => exec(C2) if Step(C) => C2`: the heating and cooling of
-`hint(k_heatcool)` rules happen inside its rewrite condition, so every state is a
-source configuration ([state correspondence](TRANSLATION.md#k_heatcool-scope)).
+the translated `Step` relation. One execution transition is one application
+of the driver rule. Its rewrite condition invokes `Step` with either a
+configuration or its split components. Heating and cooling happen inside this
+condition. Closing the pending holes recovers the source configuration ([state correspondence](TRANSLATION.md#k_heatcool-scope)).
 It currently observes returned numeric values.
 `<> returned(expected)` is universal eventual return, while
 `[] ~ returned(rejected)` excludes only that particular returned value; it is

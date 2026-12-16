@@ -25,12 +25,9 @@ let instantiate_term store module_ imports =
 let invoke store address arguments =
   T.app "invoke" [store; address; arguments]
 
-let step config = T.app "Step" [config]
-
 type runtime_terms = {
   function_export : string;
   instantiate : string;
-  step : string;
   initialized : string;
   finished : string;
   invocation : string;
@@ -114,7 +111,6 @@ let runtime_terms name =
       (variable (name "inputModule")) empty
     |> render
   in
-  let step = step (variable "C") |> render in
   let initialized = pair z empty |> render in
   let finished = pair z (variable "RESULT") |> render in
   let store = T.app "spectec-store" [z] in
@@ -126,7 +122,6 @@ let runtime_terms name =
   let invocation = invoke store address (variable "ARGS") |> render in
   { function_export;
     instantiate;
-    step;
     initialized;
     finished;
     invocation }
@@ -177,6 +172,12 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "  op %s : SpectecTerminals SpectecTerminals ~> Nat .\n" (name "findFunc");
   emit "\n";
   emit "  vars C Z : SpectecTerminal .\n  var K : KCont .\n  var HS : HoleStack .\n";
+  let config, step =
+    if Stored.split_step () then begin
+      emit "%s" (Driver.focus_declarations ());
+      "Z ; (VS (H RS))", "Step(Z, VS, H, RS)"
+    end else "C", "Step(C)"
+  in
   emit "  var NAME : SpectecTerminals .\n";
   emit "  vars ARGS RESULT : ValList .\n  vars ADDR MAP-SIZE MAP-INDEX : Nat .\n";
   emit "  var MAP : TerminalMap .\n\n";
@@ -186,27 +187,24 @@ let harness ~module_name ~prefix ~export (m : Frontend.module_) =
   emit "%s\n" (export_lookup name runtime);
   (* One rewrite of init or exec is one source step. A state < C | HS > is
      the configuration C that the next step executes and the open
-     sequence-context holes HS; the condition Step(C) => K runs one step of
+     sequence-context holes HS; the Step condition runs one step of
      C with the heating, the inner rule, and the cooling of hint(k_heatcool)
      rules, and the holes it leaves open move onto HS. *)
   emit "  crl [%s] : %s(ARGS) => %s(< C | nil >, ARGS)\n    if %s => C .\n"
     (name "instantiate") (name "call") (name "init") runtime.instantiate;
-  emit "  crl [%s] : %s(< C | HS >, ARGS) => %s(< K | HS >, ARGS)\n    if %s => K .\n"
-    (name "init-step") (name "init") (name "init") runtime.step;
+  emit "  crl [%s] : %s(< %s | HS >, ARGS) => %s(< K | HS >, ARGS)\n    if %s => K .\n"
+    (name "init-step") (name "init") config (name "init") step;
   emit "  rl [%s] : %s(< %s | nil >, ARGS) => %s(< %s | nil >) .\n"
     (name "invoke") (name "init") runtime.initialized (name "exec") runtime.invocation;
-  emit "  crl [%s] : %s(< C | HS >) => %s(< K | HS >)\n    if %s => K .\n"
-    (name "step") (name "exec") (name "exec") runtime.step;
+  emit "  crl [%s] : %s(< %s | HS >) => %s(< K | HS >)\n    if %s => K .\n"
+    (name "step") (name "exec") config (name "exec") step;
   emit "  rl [%s] : %s(< %s | nil >) => %s(RESULT) .\nendm\n"
     (name "finished") (name "exec") runtime.finished (name "result");
   Buffer.contents buffer
 
-let runtime_path path =
-  if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
-  else path
-
-let run ?(runtime = "wasm2maude/run-runtime.maude")
+let run ?runtime
     ~semantics ~export ~args ~steps:limit m =
+  let driver = Driver.invocation ~runtime "run" in
   if Frontend.import_count m <> 0 then
     Ingress_error.raise Ingress_error.Unsupported m.source
       "running a module with imports needs an explicit host-address mapping"
@@ -214,7 +212,7 @@ let run ?(runtime = "wasm2maude/run-runtime.maude")
     let input, export, args = invocation m export args in
     Printf.sprintf
       {|load %s
-load %s
+%s
 
 mod WASM2MAUDE-RUN is
   including WASM-RUN-DRIVER .
@@ -227,11 +225,12 @@ endm
 
 rew [%d] in WASM2MAUDE-RUN : boot .
 |}
-      semantics (runtime_path runtime) (render (empty_store ())) input export args
+      semantics driver (render (empty_store ())) input export args
       limit
 
-let modelcheck ?(runtime = "wasm2maude/modelcheck-runtime.maude")
+let modelcheck ?runtime
     ~semantics ~export ~args ~expected ~rejected ~steps:limit m =
+  let driver = Driver.invocation ~runtime "modelcheck" in
   if Frontend.import_count m <> 0 then
     Ingress_error.raise Ingress_error.Unsupported m.source
       "model checking a module with imports needs an explicit host-address mapping"
@@ -246,7 +245,7 @@ let modelcheck ?(runtime = "wasm2maude/modelcheck-runtime.maude")
     let rejected = Encode.num_instr rejected |> render in
     Printf.sprintf
       {|load %s
-load %s
+%s
 
 mod WASM2MAUDE-MODELCHECK is
   including WASM-MODELCHECK-DRIVER .
@@ -277,6 +276,6 @@ red in WASM2MAUDE-MODELCHECK :
 red in WASM2MAUDE-MODELCHECK :
   modelCheck(boot, <> returned(rejected)) .
 |}
-      semantics (runtime_path runtime) (render (empty_store ())) input export args
+      semantics driver (render (empty_store ())) input export args
       expected rejected
       limit limit limit

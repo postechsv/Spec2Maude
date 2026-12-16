@@ -159,7 +159,7 @@ let run_case ~runtime ~semantics ~maude ~timeout ~call_depth ~log_dir index sour
   let unchecked = ref 0 in
   let status, detail =
     try
-      let harness, emitted = Wast_run.emit ~runtime ~semantics ~call_depth source in
+      let harness, emitted = Wast_run.emit ?runtime ~semantics ~call_depth source in
       commands := Wast_run.commands emitted;
       checked_assertions := Wast_run.checked_assertions emitted;
       runtime_assertions := Wast_run.runtime_assertions emitted;
@@ -208,7 +208,7 @@ let run_case ~runtime ~semantics ~maude ~timeout ~call_depth ~log_dir index sour
     runtime_assertions = !runtime_assertions;
     detail }
 
-let run ~runtime ~semantics ~maude ~timeout ~call_depth ?progress ?log_dir path =
+let run ?runtime ~semantics ~maude ~timeout ~call_depth ?progress ?log_dir path =
   if timeout <= 0. then invalid_arg "Suite_run.run: non-positive timeout";
   Option.iter ensure_directory log_dir;
   let sources = Wast.sources path in

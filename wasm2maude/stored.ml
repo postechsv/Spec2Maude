@@ -23,22 +23,26 @@ let spectec_files dir =
 
 let tables = Hashtbl.create 3
 
-let stored_fields () =
+let hints () =
   let version = !Wasm_version.current in
   match Hashtbl.find_opt tables version with
-  | Some fields -> fields
+  | Some hints -> hints
   | None ->
-      let fields =
-        H.stored_fields_of_files (spectec_files (Wasm_version.spectec_source version))
-      in
-      Hashtbl.add tables version fields;
-      fields
+      let files = spectec_files (Wasm_version.spectec_source version) in
+      let hints = H.source_hints_of_files files in
+      Hashtbl.add tables version hints;
+      hints
+
+let split_step () =
+  let _, split_heads = hints () in
+  List.mem "Step" split_heads
 
 (* The field's value as the translator stores a source value into it
    (Term.translate_stored_value): 0^n is the empty array of size n, another
    sequence is converted. A byte 0 is #_ 0 (Encode.terminal). *)
 let rec field record name value =
-  match List.assoc_opt (record, name) (stored_fields ()), value with
+  let fields, _ = hints () in
+  match List.assoc_opt (record, name) fields, value with
   | Some H.Array, Zeros count -> M.app "sized-array" [count; M.atom "empty"]
   | _, Zeros count ->
       field record name (Value (M.app "repeatSeq" [count; M.app "#_" [M.atom "0"]]))

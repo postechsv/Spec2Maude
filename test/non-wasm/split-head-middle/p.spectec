@@ -1,0 +1,20 @@
+syntax bit hint(maude_sort) hint(maude_subsort "op") = B
+syntax op hint(maude_sort) hint(k_proper "bit") = B | NEXT
+syntax machine = nat; op*; nat
+var m : nat
+relation Move: machine ~> machine hint(split_head)
+
+rule Move/inc:
+  n; NEXT; m ~> $(n + 1); eps; m
+  -- if n < m
+
+rule Move/seq:
+  n; bit* op* op_1*; m ~> n'; bit* op'* op_1*; m'
+  -- Move: n; op*; m ~> n'; op'*; m'
+  -- if bit* =/= eps \/ op_1* =/= eps
+  hint(unfold_context)
+
+relation Again: machine ~> machine
+rule Again/repeat:
+  machine ~> machine'
+  -- Move: machine ~> machine'

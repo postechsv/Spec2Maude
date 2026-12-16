@@ -1,0 +1,3 @@
+search in SPEC2MAUDE-GENERATED : Move(2, B, NEXT, NEXT, 3) =>1 X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : Move(3, B, NEXT, NEXT, 3) =>1 X:SpectecTerminal .
+search in SPEC2MAUDE-GENERATED : Again(2 ; B NEXT ; 3) =>1 X:SpectecTerminal .

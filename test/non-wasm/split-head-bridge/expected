@@ -1,0 +1,4 @@
+search in SPEC2MAUDE-GENERATED : Step(7, W, PICK, V) =>+ X:SpectecTerminal .
+X:SpectecTerminal --> 7 ; W V V
+X:SpectecTerminal --> 7 ; W W V
+search in SPEC2MAUDE-GENERATED : Step(1, W, LOOK, V) =>+ X:SpectecTerminal .

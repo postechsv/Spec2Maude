@@ -43,6 +43,7 @@ type t =
   { type_env : Il.Env.t
   ; type_definitions : (string * inst list) list
   ; relations : relation list
+  ; split_heads : id list
   ; context_hints : (id * id * hint list * hintdef) list
   ; origins : (maude_sort * region) list
   ; annotated : maude_sort list
@@ -89,10 +90,22 @@ let add_assoc key values entries =
   in
   add entries
 
+let hint_values name values =
+  values |> List.filter (fun hint -> hint.hintid.it = name)
+
+let require_flags name values =
+  List.iter
+    (fun hint ->
+      match hint.hintexp.it with
+      | El.Ast.SeqE [] -> ()
+      | _ -> unsupported_sort hint.hintid.at (name ^ " must be a flag"))
+    values
+
 type source_index =
   { definitions : (string * inst list) list
   ; type_hints : (string * hint list) list
   ; relations : relation list
+  ; split_heads : id list
   ; context_hints : (id * id * hint list * hintdef) list
   ; list_uses : string list
   }
@@ -102,6 +115,7 @@ let scan_source script =
   let type_hints = ref [] in
   let relations = ref [] in
   let context_hints = ref [] in
+  let split_heads = ref [] in
   let list_uses = ref [] in
   let module Visitor = Il.Iter.Make (struct
     include Il.Iter.Skip
@@ -112,6 +126,13 @@ let scan_source script =
           definitions := add_assoc id.it insts !definitions
       | RelD (id, params, mixop, typ, rules) ->
           relations := {id; params; mixop; typ; rules} :: !relations
+      | HintD {it = RelH (id, values); _} ->
+          let flags = hint_values "split_head" values in
+          require_flags "split_head" flags;
+          List.iter (fun flag ->
+            if List.exists (fun prev -> prev.it = id.it) !split_heads then
+              unsupported_sort flag.hintid.at "duplicate split_head";
+            split_heads := id :: !split_heads) flags
       | HintD ({it = TypH (id, values); _}) ->
           type_hints := add_assoc id.it values !type_hints
       | HintD ({it = RuleH (relation, rule, values); _} as hint) ->
@@ -129,20 +150,10 @@ let scan_source script =
   { definitions = !definitions
   ; type_hints = !type_hints
   ; relations = List.rev !relations
+  ; split_heads = List.rev !split_heads
   ; context_hints = List.rev !context_hints
   ; list_uses = !list_uses
   }
-
-let hint_values name values =
-  values |> List.filter (fun hint -> hint.hintid.it = name)
-
-let require_flags name values =
-  List.iter
-    (fun hint ->
-      match hint.hintexp.it with
-      | El.Ast.SeqE [] -> ()
-      | _ -> unsupported_sort hint.hintid.at (name ^ " must be a flag"))
-    values
 
 let annotated_sorts_of hints =
   hints
@@ -230,14 +241,14 @@ let scan_stored script =
   let source = scan_source script in
   stored_of (Il.Env.env_of_script script) source.definitions source.type_hints
 
-(* The stored fields of SpecTec source files as (record, field) and kind, read
-   as the translator reads them, for a program encoder that builds records of
-   the translated semantics (wasm2maude/stored.ml). *)
-let stored_fields_of_files files =
+(* The encoder needs both record layouts and execution request signatures. *)
+let source_hints_of_files files =
   let script =
     files |> List.concat_map Frontend.Parse.parse_file |> Frontend.Elab.elab |> fst
   in
-  (scan_stored script).fields
+  let source = scan_source script in
+  let stored = stored_of (Il.Env.env_of_script script) source.definitions source.type_hints in
+  stored.fields, List.map (fun id -> id.it) source.split_heads
 
 let stored_record_name stored typ =
   match (reduce_typ stored.stored_env typ).it with
@@ -674,15 +685,24 @@ let scan_sorts script =
   let edges = subsort_edges_of hints annotated in
   validate_edges origins edges;
   let annotated = order_sorts origins edges annotated in
-  let lists = typed_list_sorts_of source.list_uses annotated edges in
+  (* A split request uses a value list even if the source only uses
+     individual operands. *)
+  let proper = proper_of hints annotated edges in
+  let uses = match source.split_heads with
+    | [] -> source.list_uses
+    | _ -> List.fold_left (fun uses (element, value) ->
+             if List.mem element uses then value :: uses else uses)
+             source.list_uses proper
+  in
+  let lists = typed_list_sorts_of uses annotated edges in
   let owners = constructor_owners_of definitions annotated in
   let annotated, edges, lists = add_meets definitions owners annotated edges lists in
   validate_list_families origins lists edges;
-  let proper = proper_of hints annotated edges in
   let type_env = Il.Env.env_of_script script in
   { type_env
   ; type_definitions = definitions
   ; relations = source.relations
+  ; split_heads = source.split_heads
   ; context_hints = source.context_hints
   ; origins
   ; annotated
@@ -1010,6 +1030,15 @@ type context =
   ; proper : bool
   }
 
+type sequence_input = {layout : frame option; list_type : typ}
+
+type unfolding =
+  { input : sequence_input
+  ; prefix : (id * typ) list
+  ; focus : id * typ
+  ; suffix : (id * typ) list
+  }
+
 type heatcool =
   { source : relation
   ; ordinal : int
@@ -1017,6 +1046,7 @@ type heatcool =
   ; group : id list option  (* the variables of hint(k_heatcool "...") *)
   ; partitioned : bool  (* hint(substitution_partition) *)
   ; proper : bool  (* hint(k_heatcool_proper) *)
+  ; unfolding : unfolding option
   ; unfold_bridge : bool
   }
 
@@ -1033,7 +1063,7 @@ let context_hint values =
     hint.hintid.it = "k_heatcool" || hint.hintid.it = "k_heatcool_proper")
 
 let execution_hints values =
-  context_hint values @ hint_values "unfold_bridge" values
+  context_hint values @ hint_values "unfold_bridge" values @ hint_values "unfold_context" values
 
 (* hint(k_heatcool) or hint(k_heatcool "v_1 ... v_k"), where v_1 ... v_k name
    the group: consecutive variables of the conclusion's input sequence. *)
@@ -1494,6 +1524,109 @@ let reapplies_with_block (metadata : t) execution_input_count (frame : frame)
       end
   | IfPr _ | LetPr _ | ElsePr | IterPr _ -> None
 
+let sequence_input metadata input =
+  let candidate e =
+    match e.note.it, typed_list_owner metadata e.note with
+    | IterT (_, List), Some _ -> true
+    | _ -> false
+  in
+  if candidate input then {layout = None; list_type = input.note} else
+  match input.it with
+  | CaseE (_, {it = TupE fields; _}, _) ->
+      let subject = List.filter candidate fields
+        |> unique input.at "expected a typed list field" "ambiguous list fields" in
+      {layout = Some (sequence_frame subject [input] input.at); list_type = subject.note}
+  | _ -> unsupported input.at "expected a list or a configuration constructor"
+
+(* Closure under concatenation permits flattening nested contexts.
+   The fields outside the sequence must pass through independently. *)
+let infer_context metadata count (source : relation) rule =
+  let RuleD (id, quants, op, head, premises) = rule.it in
+  let fail reason =
+    unsupported rule.at ("RuleD " ^ source.id.it ^ "/" ^ id.it ^ ": unfold_context " ^ reason)
+  in
+  let ends op head =
+    match relation_inputs count source op head rule.at with
+    | [x], [y] when source.params = [] && Il.Eq.eq_typ x.note y.note -> x, y
+    | _ -> fail "requires an unparameterized transition on one type"
+  in
+  let lhs, rhs = ends op head in
+  let input, output, guard =
+    match premises with
+    | [{it = RulePr (target, [], op, e); _}; {it = IfPr guard; _}]
+      when target.it = source.id.it ->
+        let x, y = ends op e in x, y, guard
+    | _ -> fail "requires a recursive RulePr and the nonempty IfPr"
+  in
+  let shape = sequence_input metadata lhs in
+  if not (Il.Eq.eq_typ lhs.note input.note) then fail "premise has another type";
+  let variable e =
+    let rec name e =
+      match e.it with
+      | VarE x -> x.it
+      | IterE (body, (List, [(y, src)])) when name body = y.it -> name src
+      | SubE (src, a, b) when representation_inclusion metadata a b -> name src
+      | _ -> fail ("expected a variable: " ^ Il.Print.string_of_exp e)
+    in
+    quant_type quants (name e) e.at
+  in
+  let fields e =
+    match shape.layout, e.it with
+    | None, _ -> [], e
+    | Some f, CaseE (op, {it = TupE es; _}, _) when Il.Eq.eq_mixop op f.mixop ->
+        List.filteri (fun i _ -> i <> f.sequence_position) es,
+        List.nth es f.sequence_position
+    | _ -> fail "configuration shape changes"
+  in
+  let names xs = List.map (fun (x, _) -> x.it) xs in
+  let side outer inner =
+    let others, seq = fields outer and args, hole = fields inner in
+    let simple e = match e.it with
+      | VarE _ -> variable e
+      | _ -> fail "expected plain variables outside the sequence"
+    in
+    let state = List.map simple others in
+    if names state <> names (List.map simple args) then fail "changed fields";
+    let x, t = variable hole in
+    if not (Il.Eq.eq_typ t shape.list_type) then fail "narrowed premise sequence";
+    let rec parts e =
+      match e.it with
+      | CatE (l, r) -> parts l @ parts r
+      | _ -> [variable e]
+    in
+    let rec split left = function
+      | [] -> fail "missing premise sequence"
+      | (v, _) :: rest when v.it = x.it -> List.rev left, rest
+      | a :: rest -> split (a :: left) rest
+    in
+    let l, r = split [] (parts seq) in
+    state, (x, t), l, r
+  in
+  let a, focus, l, r = side lhs input and b, result, l', r' = side rhs output in
+  if names l <> names l' || names r <> names r' then fail "changed context";
+  let all = names (focus :: result :: a @ b @ l @ r) in
+  if List.length all <> List.length (List.sort_uniq String.compare all)
+    then fail "requires distinct variables";
+  let check = function
+    | [] -> ()
+    | (_, t) :: rest ->
+        (match t.it with IterT (_, List) -> () | _ -> fail "expected unrestricted lists");
+        if not (List.for_all (fun (_, u) -> Il.Eq.eq_typ t u) rest)
+        then fail "adjacent context lists must have the same type"
+  in
+  check l; check r;
+  let rec nonempty e =
+    match e.it with
+    | BinE (`OrOp, `BoolT, x, y) -> nonempty x @ nonempty y
+    | CmpE (`NeOp, _, x, {it = ListE []; _})
+    | CmpE (`NeOp, _, {it = ListE []; _}, x) -> names [variable x]
+    | _ -> fail "expected a disjunction of nonempty tests"
+  in
+  let sorted = List.sort String.compare in
+  if sorted (nonempty guard) <> sorted (names (l @ r))
+  then fail "guard must test exactly the context lists";
+  {input = shape; prefix = l; focus; suffix = r}
+
 let scan_heatcool (metadata : t) execution_input_count =
   check_substitution_partition metadata;
   metadata.context_hints
@@ -1505,14 +1638,9 @@ let scan_heatcool (metadata : t) execution_input_count =
            if List.length (execution_hints hints) > 1 then
              unsupported hintdef.at
                ("RuleD " ^ relation_id.it ^ "/" ^ rule_id.it ^
-                ": choose only one of k_heatcool, k_heatcool_proper, unfold_bridge");
+                ": choose only one of k_heatcool, k_heatcool_proper, unfold_bridge, unfold_context");
            let unfold_bridge = hint.hintid.it = "unfold_bridge" in
-           let group =
-             if not unfold_bridge then heatcool_group hint else
-             match hint.hintexp.it with
-             | El.Ast.SeqE [] -> None
-             | _ -> unsupported hint.hintexp.at "hint(unfold_bridge) takes no arguments"
-           in
+           let unfold_context = hint.hintid.it = "unfold_context" in
            let source = find_relation metadata.relations relation_id hintdef.at in
            let ordinal, rule = find_rule source rule_id hintdef.at in
            let fail reason =
@@ -1529,8 +1657,21 @@ let scan_heatcool (metadata : t) execution_input_count =
            if execution_premises execution_input_count premises = [] then
              fail "hint requires a direct execution RulePr";
            let partitioned = hint_values "substitution_partition" hints <> [] in
-           let proper = hint.hintid.it = "k_heatcool_proper" in
-           if proper && Option.is_none group then
+           if unfold_context || unfold_bridge then require_flags hint.hintid.it [hint];
+           let unfolding =
+             if unfold_context then Some (infer_context metadata execution_input_count source rule)
+             else None
+           in
+           let group, proper = match unfolding with
+             | Some u ->
+                 let group = Option.map (fun _ -> List.map fst (u.prefix @ [u.focus] @ u.suffix))
+                               u.input.layout in
+                 let owner = typed_list_owner metadata u.input.list_type in
+                 group, Option.is_some (Option.bind owner (proper_value metadata))
+             | None when unfold_bridge -> None, false
+             | None -> heatcool_group hint, hint.hintid.it = "k_heatcool_proper"
+           in
+           if proper && not unfold_context && Option.is_none group then
              fail "k_heatcool_proper requires a group of variables";
            if unfold_bridge then begin
              match group, premises with
@@ -1539,7 +1680,7 @@ let scan_heatcool (metadata : t) execution_input_count =
              | _ -> fail "unfold_bridge needs one RulePr \
                           to a different execution relation without parameters"
            end;
-           Some ({source; ordinal; rule; group; partitioned; proper; unfold_bridge} : heatcool))
+           Some ({source; ordinal; rule; group; partitioned; proper; unfolding; unfold_bridge} : heatcool))
 
 (* Like identifyFocus, count source premises before lowering and scheduling. *)
 let partial_eval metadata (heated : heatcool) =

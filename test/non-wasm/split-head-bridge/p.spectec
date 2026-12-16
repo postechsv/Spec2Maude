@@ -1,0 +1,30 @@
+syntax val hint(maude_sort) hint(maude_subsort "instr") = V | W
+syntax instr hint(maude_sort) hint(k_proper "val") = V | W | PICK | LOOK
+syntax config = nat; instr*
+
+relation Step: config ~> config hint(split_head)
+relation Choose: instr* ~> instr*
+relation Inspect: config ~> instr*
+
+rule Choose/one: PICK ~> V
+rule Choose/two: PICK ~> W
+
+rule Inspect/zero:
+  z; LOOK ~> W
+  -- if z = 0
+
+rule Step/choose:
+  z; instr* ~> z; instr'*
+  -- Choose: instr* ~> instr'*
+  hint(k_heatcool)
+
+rule Step/inspect:
+  z; instr* ~> z; instr'*
+  -- Inspect: z; instr* ~> instr'*
+  hint(k_heatcool)
+
+rule Step/ctxt:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(unfold_context)

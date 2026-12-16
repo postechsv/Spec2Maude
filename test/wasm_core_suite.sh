@@ -74,7 +74,7 @@ cp "$root/spectec/REVISION" "$results/spectec-revision.txt"
 cp "$suite/../../REVISION" "$results/suite-revision.txt"
 # The files a run loads: generated output, backend, builtins, WAST runtimes.
 semantics_files=("$root/translator/$generated"/*.maude "$root"/translator/backend/*.maude
-  "$root"/translator/builtins/*.maude "$root"/wasm2maude/wast-runtime*.maude)
+  "$root"/translator/builtins/*.maude "$root"/wasm2maude/wast-*.maude)
 if command -v sha256sum >/dev/null 2>&1; then
   sha256sum "${semantics_files[@]}" >"$results/semantics.sha256"
 else

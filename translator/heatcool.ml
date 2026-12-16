@@ -284,7 +284,10 @@ let value_tests (metadata : Hintd.t) value =
 (* A sequence split at its first element that is not a value, by sort: the
    values before it (each of sort <= v, or a list of such), the element
    (sort <= <E>NonValue), and the rest. *)
-let split_at_nonvalue index (value, element) at parts =
+let split_at_nonvalue ?(owner = "k_heatcool_proper") index (value, element) at parts =
+  let fail reason =
+    Util.Error.error at "translation" ("Unsupported: " ^ owner ^ ": " ^ reason)
+  in
   let below, is_value = value_tests (Prescan.sort_metadata index) value in
   let is_nonvalue = below (Hintd.nonvalue_sort element) in
   let rec go before = function
@@ -292,14 +295,10 @@ let split_at_nonvalue index (value, element) at parts =
         begin match part_sort index part with
         | Some sort when is_value sort -> go (part :: before) rest
         | Some sort when is_nonvalue sort -> List.rev before, part, rest
-        | Some sort -> unsupported at
-            ("k_heatcool_proper: a part of sort " ^ sort
-             ^ " before the first element that is not a value")
-        | None -> unsupported at
-            "k_heatcool_proper: a sequence part has no known sort"
+        | Some sort -> fail ("cannot identify the first non-value before a part of sort " ^ sort)
+        | None -> fail "a sequence part has no known sort"
         end
-    | [] -> unsupported at
-        "k_heatcool_proper: the sequence has no element that is not a value"
+    | [] -> fail "the sequence has no non-value"
   in
   go [] (List.filter (fun part -> part <> Const "nil") parts)
 
@@ -553,7 +552,7 @@ let has_det index element =
   List.mem (Hintd.det_sort element, Hintd.nonvalue_sort element)
     (Hintd.proper_edges (Prescan.sort_metadata index))
 
-let declarations index (context : Hintd.context) =
+let declarations ~unfold index (context : Hintd.context) =
   let name = helper index context in
   let sorts = List.map (fun (_, typ) -> Term.translate_sort index typ) in
   let config_sort = Term.translate_sort index context.frame.config_typ in
@@ -574,24 +573,26 @@ let declarations index (context : Hintd.context) =
   in
   let arguments = arguments_with Hintd.nonvalue_sort in
   let frozen = Frozen (List.init (List.length arguments) (fun i -> i + 1)) in
-  [ SortDecl (name "FocusSearch")
-  ; SortDecl (name "FocusTarget")
-  ; SubsortDecl (name "FocusTarget", name "FocusSearch")
-  ; op ~attrs:[frozen] (name "identifyFocus") arguments (name "FocusSearch")
-  ]
-  (* hint(k_focus_det): the overload on <E>Det, the elements whose
-     identifyFocus is an equation. *)
-  @ (match proper_types index context with
-     | Some (_, element) when has_det index element ->
-         [op ~attrs:[frozen] (name "identifyFocus")
-            (arguments_with Hintd.det_sort) (name "FocusSearch")]
-     | _ -> [])
-  @
-  [ op (name "identifyFocusContext") arguments "Bool"
-  ; op ~attrs:[Ctor] (name (target_operator context))
-      (sorts context.left @ [config_sort] @ sorts context.right)
-      (name "FocusTarget")
-  ]
+  let search =
+    if unfold then [] else
+    [ SortDecl (name "FocusSearch")
+    ; SortDecl (name "FocusTarget")
+    ; SubsortDecl (name "FocusTarget", name "FocusSearch")
+    ; op ~attrs:[frozen] (name "identifyFocus") arguments (name "FocusSearch")
+    ]
+    (* hint(k_focus_det): the overload on <E>Det, the elements whose
+       identifyFocus is an equation. *)
+    @ (match proper_types index context with
+       | Some (_, element) when has_det index element ->
+           [op ~attrs:[frozen] (name "identifyFocus")
+              (arguments_with Hintd.det_sort) (name "FocusSearch")]
+       | _ -> [])
+  in
+  search @ [op (name "identifyFocusContext") arguments "Bool"]
+  @ (if unfold then [] else
+       [op ~attrs:[Ctor] (name (target_operator context))
+          (sorts context.left @ [config_sort] @ sorts context.right)
+          (name "FocusTarget")])
   @ open_declarations index context
 
 (* One identifyFocus rule per focus pattern: the pattern's input sequence
@@ -611,7 +612,7 @@ let focus_det index (context : Hintd.context) arguments =
         metadata.owners
   | _ -> false
 
-let translate_pattern cache index (context : Hintd.context) (before, after)
+let translate_pattern ~unfold cache index (context : Hintd.context) (before, after)
     (pattern : Hintd.focus_pattern) =
   let name = helper index context in
   let call, conditions = outer_call cache index pattern in
@@ -675,8 +676,8 @@ let translate_pattern cache index (context : Hintd.context) (before, after)
       equation ~attrs:[Label label] left right equation_conditions
     else rule ~label left right conditions
   in
-  [ focus
-  ; equation ~attrs:[Label ("context-" ^ label)]
+  (if unfold then [] else [focus]) @
+  [ equation ~attrs:[Label ("context-" ^ label)]
       (App (name "identifyFocusContext",
             focus_args index context pattern.rule.at (rebuild whole)))
       (Const "true")
@@ -961,7 +962,7 @@ let open_hole ~stacks ~opens ~cool index (context : Hintd.context) hole_sort hol
        if identifyFocus(C[GROUP]) => {l | C[x] | r} /\ ... .
      eq c' ~> hole-R-r(a, l, r, b) = C'[a l x' r b] .
    The premises stay in the rule. *)
-let context_transitions index (context : Hintd.context) =
+let context_transitions ~unfold index (context : Hintd.context) =
   let lowered, rebuild, slots, before, after = outside_group index context in
   let (inner_call, inner_result), remaining =
     delegated_condition context.rule.at
@@ -1016,8 +1017,8 @@ let context_transitions index (context : Hintd.context) =
        ~opens:(holds (opens_block ~proper:context.proper))
        ~cool:(inner_result, lowered.right)
        index context hole_sort hole inner_result lowered.right)
-  @ heat_rules index context label (before, parts, after) slots
-      left (App ("_~>_", [inner_call; hole])) conditions
+  @ (if unfold then [] else heat_rules index context label (before, parts, after) slots
+      left (App ("_~>_", [inner_call; hole])) conditions)
   @ [ Eq (App ("_~>_", [inner_result; hole]), lowered.right, [Label (label "cool")]) ]
 
 let unlabeled attrs =
@@ -1420,17 +1421,20 @@ let translate_relation index id =
     match sequence_context index id with
     | None -> []
     | Some context ->
-        declarations index context
+        let unfold = List.exists (fun (h : Hintd.heatcool) ->
+          h.rule == context.rule && Option.is_some h.unfolding) (Prescan.heatcool index) in
+        declarations ~unfold index context
         @ (context.patterns
            |> List.concat_map
-                (translate_pattern cache index context (outside context))
+                (translate_pattern ~unfold cache index context (outside context))
            |> unique_candidates)
-        @ context_transitions index context
+        @ context_transitions ~unfold index context
   in
   let heated =
     Prescan.heatcool index
     |> List.filter (fun (heated : Hintd.heatcool) ->
          heated.source.id.it = id.it
+         && Option.is_none heated.unfolding
          && not (Prescan.is_context_rule index heated.source.id heated.rule))
     |> List.concat_map (fun heated ->
          if heated.Hintd.unfold_bridge then unfold_bridge cache index heated

@@ -173,6 +173,7 @@ let rec translate index def =
   | RelD (id, params, _, typ, rules) ->
       Reld.translate index id params typ rules
       @ Heatcool.translate_relation index id
+      |> Sequence.unfold_relation index id
   | GramD _ | HintD _ -> []
   | RecD defs -> List.concat_map (translate index) defs
 
@@ -527,6 +528,10 @@ let check_hints higher_order script =
   let only_definitions kind owner hints =
     List.iter
       (fun hint ->
+        if hint.hintid.it = "split_head" && kind <> "RelH" then
+          unsupported hint.hintid.at kind owner "split_head belongs on a relation";
+        if hint.hintid.it = "unfold_context" && kind <> "RuleH" then
+          unsupported hint.hintid.at kind owner "unfold_context belongs on a rule";
         if hint.hintid.it = "maude_disjoint" then
           unsupported hint.hintid.at kind owner
             "maude_disjoint is a hint on a definition (DecD)")
@@ -1431,6 +1436,7 @@ let translate_script ?(builtin_names = []) script =
   let generated_statements =
     generated_statements
     @ iterations @ premise_iterations
+    |> Sequence.split_heads index
     |> share_helpers index
     |> normalize_module (Prescan.variable_declarations index)
   in

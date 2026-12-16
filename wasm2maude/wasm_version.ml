@@ -26,7 +26,4 @@ let spectec_source = function
   | V2 -> "spectec/wasm-2.0"
   | V3 -> "spectec/wasm-3.0"
 
-let wast_runtime = function
-  | V1 -> "wasm2maude/wast-runtime-1.0.maude"
-  | V2 -> "wasm2maude/wast-runtime-2.0.maude"
-  | V3 -> "wasm2maude/wast-runtime-3.0.maude"
+let number = function V1 -> "1.0" | V2 -> "2.0" | V3 -> "3.0"

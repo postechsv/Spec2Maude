@@ -436,6 +436,8 @@ A hint makes explicit a boundary that is hard to translate directly; it is not p
 | `maude_array` (record field) | Stores this sequence field of a monomorphic record type as a size + prelude `ARRAY` (default value 0). Field access is limited to length, element and range reads, and range and whole writes; construction is limited to `0^n`, `s 0^n`, and lists. Other uses are rejected. 0s in the elements are not stored, so the element type must contain the number 0. A range write must keep the length (`x*[i : n] = y*` with `|y*| = n`): the formal IL (`UPD-SLICE-inb`) and `eval.ml` also allow another length, which a fixed-size array cannot represent, so such a write has no result. These conditions are not checked (they hold for Wasm: `byte`, and every `$with_mem` caller writes `n/8` bytes into a range of `n/8`). |
 | `maude_map` (record field, function) | Field: stores this sequence field of a monomorphic record type as a size + prelude `MAP` (an entry at every index). Field access is limited to length and element reads and element, range (`map-write-range`), and whole writes and extension `=++` (`map-append`); construction is limited to lists, `e.F s`, and record `++`. Function: the result is a maude_map field, and calls are used only for length and element reads. Other uses are rejected. |
 | `k_heatcool`, `k_heatcool "v_1 ... v_k"` (rule) | Translates the rule by heating (a rule) and cooling (equations), split/plug of K book §5.4.5. With `"v_1 ... v_k"`, the rule is a sequence context: the named consecutive variables of the conclusion input sequence (the group) are matched as one variable, the hole is the group variable that the execution premise steps, and its relation gets `identifyFocus` rules. The applicability conditions are in [scope](#k_heatcool-scope) below. |
+| `unfold_context` (rule flag) | Compose a recursive sequence context with execution rules. See [sequence contexts](#sequence-contexts-and-split-requests). |
+| `split_head` (relation flag) | Expose the first non-value in the request signature and its calls. See [split requests](#sequence-contexts-and-split-requests). |
 | `unfold_bridge` (rule flag) | Specialize a single execution premise by its child rules. Each bridge opts in independently. See [bridge unfolding](#bridge-unfolding). |
 | `k_heatcool_proper "v_1 ... v_k"` (rule) | As `k_heatcool "v_1 ... v_k"`, and the group is split by sort at its first element that is not a value (`k_proper` on the element type). A group that is only the input sequence `x*` of an execution premise is no sequence context: the rule splits `x*` so that the start condition takes the parts (`heatcool.ml:split_premise_sequence`). A rule whose premise relation has such a context needs it. |
 | `k_proper "v"` (`syntax e`) | `v` (a `maude_sort` subsort of `e`) is the value type of `e`. Lists of `e` get the sorts `Proper<E>List` (first element that is not a value is not `maude_result`) and `NonProper<E>List` (values only, or the first such element is `maude_result`), and `<E>NonValue` for one element that is not a value (`hintd.ml:proper_of`, `typd.ml:proper_list`). |
@@ -586,13 +588,13 @@ preservation proof for arbitrary LTL properties; the current limits are recorded
 
 ### Bridge unfolding
 
-Choose at most one of `k_heatcool`, `k_heatcool_proper`, and `unfold_bridge`
+Choose at most one of `k_heatcool`, `k_heatcool_proper`, `unfold_bridge` and `unfold_context`
 per rule. Repeated or combined choices are unsupported. With none of them,
 execution premises become rewrite conditions.
 
 For Technique B ③-a, replace `hint(k_heatcool)` with `hint(unfold_bridge)`
 on the bridge rule. Switch back to `hint(k_heatcool)` to restore heating and
-cooling. The Wasm sources default to heating and cooling. For example, the two independent choices in
+cooling. The two independent choices in
 `wasm-3.0/4.3-execution.instructions.spectec` are
 
 ```spectec
@@ -638,7 +640,90 @@ Compare completed source steps after plugging holes. The intermediate bridge
 requests and holes disappear on this path. Direct calls to the child relations,
 sequence contexts, block handling, and the driver keep their original translations.
 
+### Sequence contexts and split requests
+
+The checked-in Wasm 3.0 source uses three independent optimizations.
+It selects `unfold_bridge` on `Step/pure` and `Step/read`, `unfold_context`
+on `Step/ctxt-instrs`, and `split_head` on the relation. Blocks and
+multi-step rules retain their heating hints. Wasm 1.0 and 2.0 retain
+their original unary requests.
+
+```spectec
+relation Step: config ~> config hint(split_head)
+
+rule Step/ctxt-instrs:
+  z; val* instr* instr_1* ~> z'; val* instr'* instr_1*
+  -- Step: z; instr* ~> z'; instr'*
+  -- if val* =/= eps \/ instr_1* =/= eps
+  hint(unfold_context)
+```
+
+**Context unfolding.** For a single recursive premise that steps `X` to
+`Y`, the conclusion must replace `L X U` by `L Y U`. The other fields pass
+the premise inputs and outputs through as independent variables. The only
+other premise must test that at least one outer list is nonempty. Each
+side consists of unrestricted list variables of the same type on that side.
+The lists may be empty and are closed under concatenation. Consequently
+nested left contexts concatenate from outside in and right contexts from
+inside out. One layer represents any finite nesting. The empty context
+represents the original execution rule. This is why the combined rule can
+omit the context test. All execution premises and result checks stay in place.
+
+```maude
+crl R(S ; P) => T ; Q if C .
+--- With unfold_context
+crl R(S ; L P U) => T ; L Q U if C .
+--- With split_head as well, for P = A H B
+crl R(S, L A, H, B U) => T ; L Q U if C .
+```
+
+The outer list variables keep their source names. Rename them apart from
+the inner rule, including its conditions, before constructing the combined rule.
+For a computed configuration, the IL type must reduce to one explicit
+constructor with the same mixop and field types as the context. Match the
+result after its original conditions and plug it into the same surrounding
+lists, including two empty lists. Otherwise report `Unsupported` because
+matching a different result such as `DONE` would lose a base transition.
+See `test/non-wasm/unfold-context-computed` and `unfold-context-result`.
+
+Suspended blocks still need their own continuations. Keep an empty-context
+case and guard the outer sequence hole by the nonempty test. The block
+focus predicate, open holes, and `close` retain the heating contract.
+Compare complete source steps after closing holes. Several ways to consume
+operands or tails can still yield different successors.
+
+**Splitting.** The input must be a typed list or a constructor with one
+unambiguous typed list field. The relation has one input and no parameters.
+The element type must declare `k_proper`. Replace the list in place by the
+value prefix, the first non-value and the remaining list. Other fields retain
+their order. A bare list gives three arguments. A configuration with one
+other field gives four. Output types stay unchanged. Each base pattern must
+expose a non-value. A value-only transition, ambiguous field, or unsupported
+split is diagnosed. The translator splits bound sequence variables in callers
+and checks delegated patterns on retained bridges. A direct recursive rule
+can test a bound nonempty guard before attempting the identical self call.
+
+The request signature changes for external clients too. The Wasm encoder
+reads `split_head` from the SpecTec source. See the
+[driver selection contract](ARTIFACT.md#reusable-wasm-calls-in-a-composed-model).
+For instance, Wasm 3.0 uses the following rule and driver condition.
+
+```maude
+rl Step(Z, VAL*, NOP, INSTR_1*) => Z ; (VAL* INSTR_1*) .
+crl [step] : exec(< Z ; (VS (H RS)) | HS >) => exec(< K | HS >)
+  if Step(Z, VS, H, RS) => K .
+```
+
+See `test/non-wasm/split-head-list` for a stateless relation and
+`test/non-wasm/split-head-middle` for state on both sides of the sequence.
+
 ### k_heatcool scope
+
+The unary examples below describe the heating configuration. To restore
+it for Wasm 3.0, remove `split_head`, replace the two `unfold_bridge`
+annotations with `k_heatcool`, and replace `unfold_context` with
+`hint(k_heatcool_proper "val* instr* instr_1*") hint(substitution_partition) hint(partial_eval "2")`.
+Regenerate the semantics from the modified source.
 
 **Without an execution hint.** A rule with execution premises is translated directly: a conditional rule whose rewrite
 conditions are the execution premises and whose other conditions are the remaining premises. For

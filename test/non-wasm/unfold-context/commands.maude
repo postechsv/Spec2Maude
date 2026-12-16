@@ -1,0 +1,2 @@
+search in SPEC2MAUDE-GENERATED : Run(V PICK W) =>1 X:CmdList .
+search in SPEC2MAUDE-GENERATED : Run(V V W SWAP PICK) =>1 X:CmdList .

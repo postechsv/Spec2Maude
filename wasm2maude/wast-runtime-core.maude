@@ -86,7 +86,7 @@ mod WASM-WAST-CORE is
   --- run(< C | HS >) holds the configuration C of a running command that the
   --- next step executes, and the sequence-context holes HS that stay open
   --- around it (KState). One rewrite of run is one source step: the
-  --- condition Step(C) => K runs one step of C, with the heating, the inner
+  --- Step condition runs one step of C, with the heating, the inner
   --- rule, and the cooling of hint(k_heatcool) rules, and takes the
   --- first successor in Maude's search order, the rule declared first. Where
   --- memory.grow or table.grow can both succeed and fail, that is the success
@@ -127,9 +127,6 @@ mod WASM-WAST-CORE is
   var WSHINSTRS : InstrList .
   var WSHCMDS : Commands .
   var WSHK : KState .
-  var WSHK2 : KCont .
-  var WSHC0 : SpectecTerminal .
-  var WSHHS : HoleStack .
   vars WSHIMPORTS WSHIMPORTS2 : ImportRefs .
   var WSHREQUIREMENT : ImportRequirement .
   var WSHLINK : LinkResult .
@@ -230,9 +227,6 @@ mod WASM-WAST-CORE is
     alternatives.cons(WSHPATTERN, WSHALTSUFFIX))) = match.yes
     if match.value(WSHVALUE, WSHPATTERN) = match.yes .
   eq match.any(WSHVALUE, WSHALTERNATIVES) = match.no [owise] .
-
-  crl [step] : run(< WSHC0 | WSHHS >) => run(< WSHK2 | WSHHS >)
-    if Step(WSHC0) => WSHK2 .
 
   crl [module-start] :
     script.ready(WSHS, WSHENV,

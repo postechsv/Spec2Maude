@@ -3,7 +3,7 @@
 let render ~semantics ~runtime ~commands ~host_store ~host_instances =
   Printf.sprintf
     {|load %s
-load %s
+%s
 
 mod WASM2MAUDE-WAST is
   including WASM-WAST-DRIVER .
@@ -13,5 +13,5 @@ endm
 
 rew in WASM2MAUDE-WAST : script.ready(emptyStore, %s, %s) .
 |}
-    semantics runtime host_store host_instances
+    semantics (Driver.wast ~runtime) host_store host_instances
     (Maude_term.to_string commands)

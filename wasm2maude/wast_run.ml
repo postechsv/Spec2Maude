@@ -5,12 +5,8 @@ type report = {
   runtime_assertions : int;
 }
 
-let emit ~runtime ~semantics ~call_depth source =
+let emit ?runtime ~semantics ~call_depth source =
   if call_depth < 0 then invalid_arg "Wast_run.emit: negative call depth";
-  let runtime =
-    if Filename.is_relative runtime then Filename.concat (Sys.getcwd ()) runtime
-    else runtime
-  in
   let plan = Wast_plan.load source in
   let commands =
     Wast_plan.commands plan

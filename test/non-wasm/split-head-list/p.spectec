@@ -1,0 +1,11 @@
+syntax lit hint(maude_sort) hint(maude_subsort "cmd") = V | W
+syntax cmd hint(maude_sort) hint(k_proper "lit") = V | W | PICK | SWAP
+relation Run: cmd* ~> cmd* hint(split_head)
+rule Run/a: PICK ~> V
+rule Run/b: PICK ~> W
+rule Run/c: lit_1 lit_2 SWAP ~> lit_2 lit_1
+rule Run/context:
+  lit* cmd* cmd_1* ~> lit* cmd'* cmd_1*
+  -- Run: cmd* ~> cmd'*
+  -- if lit* =/= eps \/ cmd_1* =/= eps
+  hint(unfold_context)

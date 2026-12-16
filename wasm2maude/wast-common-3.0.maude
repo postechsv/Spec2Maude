@@ -1,0 +1,115 @@
+--- WAST runtime for the Wasm 3.0 semantics (on wast-runtime-vector.maude):
+--- memory and table shapes with an address type, exception handlers and
+--- assert_exception, the 3.0 reference results, and the spectest host
+--- functions.
+
+load wast-runtime-vector.maude
+
+mod WASM-WAST-BASE is
+  including WASM-WAST-VECTOR .
+
+  op command.exception : Nat ScriptAction -> Command [ctor] .
+  op script.exception : Nat InstanceEnv Commands Run -> ScriptState [ctor] .
+  op activeFrameDepth : InstrList -> Nat .
+
+  vars WSHC WSHS WSHF WSHCURRENT WSHVALUE WSHAT WSHRT WSHNT : SpectecTerminal .
+  vars WSHLOCALS WSHNAME WSHMAX WSHCATCHES : SpectecTerminals .
+  vars WSHARGS WSHACTUAL : ValList .
+  vars WSHBODY WSHINSTRS WSHREST : InstrList .
+  var WSHCMDS : Commands .
+  var WSHK : KState .
+  var WSHENV : InstanceEnv .
+  vars WSHID WSHTARGET WSHA WSHADDR WSHN WSHMIN WSHREQUIRED WSHBITS : Nat .
+
+  eq memoryMin(__PAGE(WSHAT, [WSHMIN .. WSHMAX])) = WSHMIN .
+  eq tableMin(tuple(WSHAT [WSHMIN .. WSHMAX] WSHRT)) = WSHMIN .
+
+  --- The frames around the running instruction: leading values are skipped
+  --- one by one, then the first other instruction decides.
+  var WSHV : val .
+  ceq activeFrameDepth(WSHV WSHREST) = activeFrameDepth(WSHREST)
+    if runtimeResults(WSHV) .
+  eq activeFrameDepth((FRAME- WSHN { WSHC } WSHBODY) WSHREST) =
+    1 + activeFrameDepth(WSHBODY) .
+  eq activeFrameDepth((LABEL- WSHN { WSHINSTRS } WSHBODY) WSHREST) =
+    activeFrameDepth(WSHBODY) .
+  eq activeFrameDepth((HANDLER- WSHN { WSHCATCHES } WSHBODY) WSHREST) =
+    activeFrameDepth(WSHBODY) .
+  eq activeFrameDepth(WSHINSTRS) = 0 [owise] .
+
+  eq match.value(REF.NULL-ADDR, result.null-ref(WSHNT)) = match.yes .
+  eq match.value(REF.NULL-ADDR, result.ref-type(ANY)) = match.yes .
+  eq match.value(REF.I31-NUM(WSHBITS), result.ref-type(ANY)) = match.yes .
+  eq match.value(REF.STRUCT-ADDR(WSHADDR), result.ref-type(ANY)) = match.yes .
+  eq match.value(REF.ARRAY-ADDR(WSHADDR), result.ref-type(ANY)) = match.yes .
+  eq match.value(REF.EXN-ADDR(WSHADDR), result.ref-type(ANY)) = match.yes .
+  eq match.value(REF.HOST-ADDR(WSHADDR), result.ref-type(ANY)) = match.yes .
+  eq match.value(REF.EXTERN(WSHVALUE), result.ref-type(ANY)) = match.yes .
+  eq match.value(REF.I31-NUM(WSHBITS), result.ref-type(EQ)) = match.yes .
+  eq match.value(REF.STRUCT-ADDR(WSHADDR), result.ref-type(EQ)) = match.yes .
+  eq match.value(REF.ARRAY-ADDR(WSHADDR), result.ref-type(EQ)) = match.yes .
+  eq match.value(REF.I31-NUM(WSHBITS), result.ref-type(I31)) = match.yes .
+  eq match.value(REF.STRUCT-ADDR(WSHADDR), result.ref-type(STRUCT)) = match.yes .
+  eq match.value(REF.ARRAY-ADDR(WSHADDR), result.ref-type(ARRAY)) = match.yes .
+  eq match.value(REF.FUNC-ADDR(WSHADDR), result.ref-type(spectec-FUNC)) = match.yes .
+  eq match.value(REF.EXN-ADDR(WSHADDR), result.ref-type(EXN)) = match.yes .
+  eq match.value(REF.NULL-ADDR, result.ref-type(EXTERN)) = match.yes .
+  eq match.value(REF.I31-NUM(WSHBITS), result.ref-type(EXTERN)) = match.yes .
+  eq match.value(REF.STRUCT-ADDR(WSHADDR), result.ref-type(EXTERN)) = match.yes .
+  eq match.value(REF.ARRAY-ADDR(WSHADDR), result.ref-type(EXTERN)) = match.yes .
+  eq match.value(REF.FUNC-ADDR(WSHADDR), result.ref-type(EXTERN)) = match.yes .
+  eq match.value(REF.EXN-ADDR(WSHADDR), result.ref-type(EXTERN)) = match.yes .
+  eq match.value(REF.HOST-ADDR(WSHADDR), result.ref-type(EXTERN)) = match.yes .
+  eq match.value(REF.EXTERN(WSHVALUE), result.ref-type(EXTERN)) = match.yes .
+
+  --- Environment model, not SpecTec: the source leaves $hostcall to the host.
+  --- The spectest functions are the print functions, which return no values
+  --- and leave the store unchanged.
+  eq hostcall(-HOSTFUNC(# "print"), WSHS, WSHARGS) = RES(WSHS, -VALS(nil)) .
+  eq hostcall(-HOSTFUNC(# "print_i32"), WSHS, WSHARGS) = RES(WSHS, -VALS(nil)) .
+  eq hostcall(-HOSTFUNC(# "print_i64"), WSHS, WSHARGS) = RES(WSHS, -VALS(nil)) .
+  eq hostcall(-HOSTFUNC(# "print_f32"), WSHS, WSHARGS) = RES(WSHS, -VALS(nil)) .
+  eq hostcall(-HOSTFUNC(# "print_f64"), WSHS, WSHARGS) = RES(WSHS, -VALS(nil)) .
+  eq hostcall(-HOSTFUNC(# "print_i32_f32"), WSHS, WSHARGS) = RES(WSHS, -VALS(nil)) .
+  eq hostcall(-HOSTFUNC(# "print_f64_f64"), WSHS, WSHARGS) = RES(WSHS, -VALS(nil)) .
+
+  rl [assert-uninstantiable-exception] :
+    script.uninstantiable(WSHID, WSHENV, WSHCMDS,
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
+        (REF.EXN-ADDR(WSHA) THROW-REF) | nil >))
+    => script.ready(WSHS, WSHENV, WSHCMDS) .
+
+  rl [call-exception] :
+    script.ready(WSHS, WSHENV, commands.cons(command.exception(WSHID,
+      action.invoke(WSHTARGET, WSHNAME, WSHARGS)), WSHCMDS))
+    => script.exception(WSHID, WSHENV, WSHCMDS,
+      run(< invoke(WSHS, findFunc((findInstance(WSHENV, WSHTARGET) . 'EXPORTS), WSHNAME), WSHARGS) | nil >)) .
+  rl [exception-done] :
+    script.exception(WSHID, WSHENV, WSHCMDS,
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
+        (REF.EXN-ADDR(WSHA) THROW-REF) | nil >))
+    => script.ready(WSHS, WSHENV, WSHCMDS) .
+  rl [exception-trap] :
+    script.exception(WSHID, WSHENV, WSHCMDS,
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; TRAP | nil >))
+    => script.wrong-assertion(WSHID) .
+  crl [exception-normal] :
+    script.exception(WSHID, WSHENV, WSHCMDS,
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ; WSHACTUAL | nil >))
+    => script.wrong-assertion(WSHID)
+    if runtimeResults(WSHACTUAL) = true .
+
+  rl [exhaustion-exception] :
+    script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS,
+      run(< (WSHS ; { (field('LOCALS, WSHLOCALS) ; field('MODULE, WSHCURRENT)) }) ;
+        (REF.EXN-ADDR(WSHA) THROW-REF) | nil >))
+    => script.wrong-assertion(WSHID) .
+  --- SpecTec has no call-stack limit: assert_exhaustion passes once the frame
+  --- depth of the configuration exceeds the bound (--call-depth), so a PASS is
+  --- relative to that bound.
+  crl [exhaustion-done] :
+    script.exhaustion(WSHID, WSHREQUIRED, WSHENV, WSHCMDS, run(WSHK))
+    => script.ready(WSHS, WSHENV, WSHCMDS)
+    if (WSHS ; WSHF) ; WSHINSTRS := close(WSHK)
+       /\ activeFrameDepth(WSHINSTRS) > WSHREQUIRED = true .
+endm
