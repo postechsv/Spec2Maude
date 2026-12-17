@@ -609,8 +609,8 @@ For a hinted rule `C ~> C'  -- R_1: c_1 ~> c_1' ... -- R_k: c_k ~> c_k'` (other 
 
 ```maude
 rl  [r-heat] : C => R_1(c_1) ~> hole_1 .                             --- heating, a rule
-                                                                      --- (crl ... if identifyFocus<Rule>(c_1) without a sequence context,
-                                                                      ---  crl ... if identifyFocusContext(c_1) with one)
+                                                                      --- (crl ... if enabled<Rule>(c_1) without a sequence context,
+                                                                      ---  crl ... if hasFocus(c_1) with one)
 eq  [r-next] : c_1' ~> hole_1 = R_2(c_2) ~> hole_2 .                  --- next execution premise
 eq  [r-cool] : c_k' ~> hole_k = C' .                                  --- cooling, an equation
 ```
@@ -622,8 +622,8 @@ eq  [r-cool] : c_k' ~> hole_k = C' .                                  --- coolin
 - The heating has a start condition: the premise input has a focus, a part that some rule of the premise's relation
   can step. It is necessary for the premise, so it prunes heating without losing a successor: the inner rules still
   check all their premises when the request executes. For a relation without a sequence context it is an
-  `identifyFocus<Rule>` equation (below); for a relation with one it is
-  `identifyFocusContext(⟦ins'⟧) = true`, which holds exactly where `identifyFocus` finds a focus, so a context
+  `enabled<Rule>` equation (below); for a relation with one it is
+  `hasFocus(⟦ins'⟧) = true`, which holds exactly where `identifyFocus` finds a focus, so a context
   rule does not heat a body that has nothing to step (`LABEL_ n {instr*} val*`). The heating does not use the split,
   so the condition is an equation instead of a search.
 - Request sorts and return sorts are distinguished, and the hole argument of `_~>_` is `[frozen (2)]`.
@@ -646,7 +646,7 @@ context of a relation with parameters is Unsupported (`heatcool.ml:open_declarat
 **k_heatcool_proper.** With `k_heatcool_proper` the group is matched as `VALS PINSTR INSTRS` (names from the source
 types `val`, `instr`): the values before its first element that is not a value, that element (`<E>NonValue`), and
 the rest. Every sequence with such an element has exactly one such split; a sequence of values only is not heated.
-`identifyFocus` and `identifyFocusContext` then take the configuration components except the sequence, followed by
+`identifyFocus` and `hasFocus` then take the configuration components except the sequence, followed by
 the three parts (`heatcool.ml:focus_args`, `heatcool.ml:split_at_nonvalue`); a focus pattern whose sequence has no
 element that is not a value, or with a part before it whose sort is neither a value sort nor below `<E>NonValue`,
 is Unsupported. With `substitution_partition` the heating
@@ -681,14 +681,14 @@ With `k_heatcool_proper` the domain is the configuration components except the s
   would repeat the search of every nested context at every level.
 - `identifyFocus` is defined by rules: one sequence may have several foci with different successors
   (trap-instrs: `c1 TRAP NOP` has the successors `TRAP`, `TRAP NOP`, `c1 TRAP`). An equation would keep one of them.
-- Each focus rule also gives `eq identifyFocusContext(C[l p r]) = true` with the same pattern and conditions
-  (`op identifyFocusContext : Config -> Bool`). Every equation has the result `true`, so overlapping patterns are
+- Each focus rule also gives `eq hasFocus(C[l p r]) = true` with the same pattern and conditions
+  (`op hasFocus : Config -> Bool`). Every equation has the result `true`, so overlapping patterns are
   confluent; on a sequence with no focus the term stays unreduced and a condition `= true` fails. A focus rule with a
   rewrite condition has no such equation and is reported as Unsupported.
 
-The first execution premise on relation R has the start condition `identifyFocusContext(c)` when R has a sequence
-context (with `k_heatcool_proper`, on the parts of `c`). Otherwise its start condition is `identifyFocus<Rule>(c)`,
-named after the relation and rule of the hinted rule (`identifyFocusStep-pure`; rule names repeat across relations),
+The first execution premise on relation R has the start condition `hasFocus(c)` when R has a sequence
+context (with `k_heatcool_proper`, on the parts of `c`). Otherwise its start condition is `enabled<Rule>(c)`,
+named after the hinted rule (`Step/pure` gives `enabledPure`; an unnamed rule takes its relation's name, `enabledEval-expr`; a name shared with another such rule keeps its relation, `enabledRunA-w`, since rule names repeat across relations),
 a Bool equation per rule of R with the same
 conditions as a focus pattern: the conditions of the rule's input patterns and the premises that its
 `hint(identifyFocus "i ...")` selects (`Step_read/block` checks `val^m` with `m` from its block type). Without them
@@ -785,13 +785,13 @@ rule Step/pure:
 
 ```maude
 crl [step-pure-heat] : Step(Z ; INSTR*) => Step-pure(INSTR*) ~> hole-Step-pure(Z)
-  if identifyFocusStep-pure(INSTR*) .
+  if enabledPure(INSTR*) .
 eq [step-pure-cool] : INSTR'* ~> hole-Step-pure(Z) = Z ; INSTR'* .
 
-eq [focus-pure-nop] : identifyFocusStep-pure(NOP) = true .
+eq [focus-pure-nop] : enabledPure(NOP) = true .
 ```
 
-`Step_pure` has no sequence context, so the start condition is `identifyFocusStep-pure` (relation `Step`, rule `pure`), one equation per `Step_pure` rule.
+`Step_pure` has no sequence context, so the start condition is `enabledPure` (rule `Step/pure`), one equation per `Step_pure` rule.
 
 ### 2. Step/read
 
@@ -804,10 +804,10 @@ rule Step/read:
 
 ```maude
 crl [step-read-heat] : Step(Z ; INSTR*) => Step-read(Z ; INSTR*) ~> hole-Step-read(Z)
-  if identifyFocusStep-read(Z ; INSTR*) .
+  if enabledRead(Z ; INSTR*) .
 eq [step-read-cool] : INSTR'* ~> hole-Step-read(Z) = Z ; INSTR'* .
 
-eq [focus-read-local-get] : identifyFocusStep-read(Z ; LOCAL.GET(X-4)) = true .
+eq [focus-read-local-get] : enabledRead(Z ; LOCAL.GET(X-4)) = true .
 ```
 
 ### 3. Step/ctxt-instrs (sequence context)
@@ -867,7 +867,7 @@ rule Step/ctxt-label:
 ```maude
 crl [step-ctxt-label-heat] : Step(Z ; (LABEL- N-3 { INSTR_0* } (VALS (PINSTR INSTRS))))
     => Step(Z ; (VALS (PINSTR INSTRS))) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
-  if identifyFocusContext(Z, VALS, PINSTR, INSTRS) .
+  if hasFocus(Z, VALS, PINSTR, INSTRS) .
 eq [step-ctxt-label-cool] : (Z' ; NPINSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } NPINSTR'*) .
 
 op _~>_ : KOpen Hole-Step-ctxt-label -> KOpen [frozen (2)] .
@@ -899,7 +899,7 @@ rule Step/ctxt-frame:
 ```maude
 crl [step-ctxt-frame-heat] : Step((S-2 ; F) ; (FRAME- N-3 { F' } (VALS (PINSTR INSTRS))))
     => Step((S-2 ; F') ; (VALS (PINSTR INSTRS))) ~> hole-Step-ctxt-frame(N-3, F)
-  if identifyFocusContext(S-2 ; F', VALS, PINSTR, INSTRS) .
+  if hasFocus(S-2 ; F', VALS, PINSTR, INSTRS) .
 eq [step-ctxt-frame-cool] : ((S' ; F'') ; NPINSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } NPINSTR'*) .
 ```
 
@@ -918,7 +918,7 @@ rule Steps/trans:
 
 ```maude
 crl [steps-trans-heat] : Steps(Z ; (VALS (PINSTR INSTRS))) => Step(Z ; (VALS (PINSTR INSTRS))) ~> hole-Steps-trans-Step
-  if identifyFocusContext(Z, VALS, PINSTR, INSTRS) .
+  if hasFocus(Z, VALS, PINSTR, INSTRS) .
 ceq [steps-trans-next] : K-CONT ~> hole-Steps-trans-Step = Steps(Z' ; INSTR'*) ~> hole-Steps-trans-Steps
   if Z' ; INSTR'* := close(K-CONT) .
 eq [steps-trans-cool] : (Z'' ; INSTR''*) ~> hole-Steps-trans-Steps = Z'' ; INSTR''* .
@@ -941,10 +941,10 @@ rule Eval_expr:
 
 ```maude
 crl [eval-expr-heat] : Eval-expr(Z, INSTR*) => Steps(Z ; INSTR*) ~> hole-Eval-expr
-  if identifyFocusEval-expr(Z ; INSTR*) .
+  if enabledEval-expr(Z ; INSTR*) .
 eq [eval-expr-cool] : (Z' ; VAL*) ~> hole-Eval-expr = tuple(Z' seq(VAL*)) .
 
-eq [focus-eval-expr-refl] : identifyFocusEval-expr(Z ; INSTR*) = true .
+eq [focus-eval-expr-refl] : enabledEval-expr(Z ; INSTR*) = true .
 ```
 
 The rule has no name, so its helper is named after the relation. The sort of `VAL*` is `ValList`, so only a value
