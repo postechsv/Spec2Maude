@@ -57,6 +57,7 @@ type relation_policy =
   | Compute of
       { input_count : int
       ; subsume : subsume option
+      ; memo : bool
       }
   | Check of {trans : trans option}
 
@@ -427,9 +428,9 @@ let has_dec_hint_in hints target_name name =
                (fun found hint ->
                  begin match hint.hintid.it, hint.hintexp.it with
                  | ("builtin" | "maude_kind" | "maude_rule" | "maude_map"
-                   | "maude_disjoint"), El.Ast.SeqE [] -> ()
+                   | "maude_disjoint" | "maude_memo"), El.Ast.SeqE [] -> ()
                  | ("builtin" | "maude_kind" | "maude_rule" | "maude_map"
-                   | "maude_disjoint" as flag), _ ->
+                   | "maude_disjoint" | "maude_memo" as flag), _ ->
                      Util.Error.error hint.hintid.at "translation"
                        ("Unsupported DecD $" ^ target_name ^ ": "
                         ^ flag ^ " must be a flag hint")
@@ -461,6 +462,15 @@ let relation_hint_names hints target_name =
          | Ok names, _ -> Ok names)
        (Ok [])
   |> Result.map (List.sort_uniq String.compare)
+
+let relation_memo_hints hints target_name =
+  List.concat_map
+    (fun hintdef ->
+      match hintdef.it with
+      | RelH (target, values) when target.it = target_name ->
+          List.filter (fun hint -> hint.hintid.it = "maude_memo") values
+      | TypH _ | RelH _ | DecH _ | GramH _ | RuleH _ -> [])
+    hints
 
 let rule_hints hints relation name =
   List.concat_map
@@ -501,7 +511,18 @@ let trans_hint hints source derived =
       else Ok (Some {trans_rule = rule; step = derived "step"; witnesses})
   | _ -> Error "relation has more than one maude_trans rule"
 
-let classify_relation hints source mixop request_sort derived =
+(* hint(maude_memo) on a maude_compute relation: Maude memoizes its
+   operator. Its statements are equations, so a remembered result is the
+   one equational reduction would give again. *)
+let memo_hint hints source =
+  match rule_hints hints source "maude_memo", relation_memo_hints hints source with
+  | [], [] -> Ok None
+  | [], [{hintexp = {it = El.Ast.SeqE []; _}; _} as hint] -> Ok (Some hint)
+  | [], [_] -> Error "maude_memo must be a flag hint"
+  | [], _ -> Error "relation has more than one maude_memo hint"
+  | _ :: _, _ -> Error "maude_memo belongs on a relation, not on a rule"
+
+let classify_relation_shape hints source mixop request_sort derived =
   let markers = Mixop.marker_positions in
   let arity = Xl.Mixop.arity mixop in
   let plain = markers Xl.Atom.[SqArrow; SqArrowStar] mixop in
@@ -524,7 +545,7 @@ let classify_relation hints source mixop request_sort derived =
       Ok (Execution {request_sort = request_sort (); input_count})
   | [], [], [input_count], [plain_count], Ok ["maude_compute"], Ok subsume, Ok None
     when input_count = plain_count && input_count > 0 && input_count < arity ->
-      Ok (Compute {input_count; subsume})
+      Ok (Compute {input_count; subsume; memo = false})
   | [], [], _, _, Ok ["maude_compute"], _, Ok None ->
       Error "maude_compute requires exactly one plain ~~ or : marker"
   | [], [], _, _, Ok ["maude_check"], Ok None, Ok trans -> Ok (Check {trans})
@@ -535,6 +556,18 @@ let classify_relation hints source mixop request_sort derived =
   | [], [], _, _, Ok [], _, _ ->
       Error "non-execution relation requires hint(maude_compute) or hint(maude_check)"
   | _ -> Error "relation has unsupported or conflicting markers or hints"
+
+let classify_relation hints source mixop request_sort derived =
+  match classify_relation_shape hints source mixop request_sort derived,
+        memo_hint hints source with
+  | _, Error reason -> Error reason
+  | Ok (Compute compute), Ok memo -> Ok (Compute {compute with memo = memo <> None})
+  | _, Ok (Some hint) ->
+      Util.Error.error hint.hintid.at "translation"
+        ("Unsupported RelH in RelD " ^ source
+         ^ ": maude_memo requires a maude_compute relation")
+  | Error reason, Ok None -> Error reason
+  | Ok policy, Ok None -> Ok policy
 
 let inverse_hint hints source =
   let targets =

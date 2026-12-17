@@ -13,7 +13,7 @@ let translate_decl index id params result_typ =
     ; domain = Param.translate_sorts index params
     ; codomain = Term.translate_sort index result_typ
     ; arrow = if Prescan.is_partial_def index id then Partial else Total
-    ; attrs = []
+    ; attrs = if has_hint index id "maude_memo" then [Memo] else []
     }
 
 let translate_request_header index id params result_typ =
@@ -514,6 +514,10 @@ let translate index id params result_typ clauses =
      operator, with its arrow, and give its equations. *)
   if builtin && has_hint index id "maude_kind" then
     raise (Unsupported "hint(maude_kind) on a hint(builtin) definition; its builtin file declares the arrow");
+  (* Maude memoizes equational reduction only; a rewritten definition
+     has no single remembered result. *)
+  if has_hint index id "maude_memo" && (builtin || rule) then
+    raise (Unsupported "hint(maude_memo) needs a definition translated by equations, not builtin or maude_rule");
   if builtin then []
   else
   let header =

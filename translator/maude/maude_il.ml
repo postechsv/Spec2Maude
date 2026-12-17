@@ -59,6 +59,7 @@ type op_attr =
   | Ditto
   | Id of term
   | Frozen of int list
+  | Memo
 
 type op_decl =
   { name : name
@@ -196,7 +197,7 @@ let map_statement_terms f = function
         List.map
           (function
             | Id term -> Id (f term)
-            | (Ctor | Assoc | Ditto | Frozen _) as attr -> attr)
+            | (Ctor | Assoc | Ditto | Frozen _ | Memo) as attr -> attr)
           declaration.attrs
       in
       OpDecl {declaration with attrs}
