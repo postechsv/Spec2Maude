@@ -1042,7 +1042,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op Step : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> Step-Request [frozen (1 2 3 4)] .
 
-  op identifyFocusContext : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> Bool .
+  op hasFocus : SpectecTerminal ValList AdmininstrNonValue AdmininstrList -> Bool .
 
   op close : KCont -> SpectecTerminal .
 
@@ -1094,7 +1094,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op _~>_ : Steps-Request Hole-Eval-expr -> Eval-expr-Request [frozen (2)] .
 
-  op identifyFocusEval-expr : SpectecTerminal -> Bool .
+  op enabledEval-expr : SpectecTerminal -> Bool .
 
   op funcs : SpectecTerminals -> SpectecTerminals .
 
@@ -4523,205 +4523,205 @@ mod SPEC2MAUDE-GENERATED is
 
   eq close(< K-CONT | nil >) = close(K-CONT) .
 
-  eq [context-focus-unreachable] : identifyFocusContext(Z, VAL*, UNREACHABLE, ADMININSTR_1*) = true .
+  eq [context-focus-unreachable] : hasFocus(Z, VAL*, UNREACHABLE, ADMININSTR_1*) = true .
 
-  eq [context-focus-nop] : identifyFocusContext(Z, VAL*, NOP, ADMININSTR_1*) = true .
+  eq [context-focus-nop] : hasFocus(Z, VAL*, NOP, ADMININSTR_1*) = true .
 
-  ceq [context-focus-drop] : identifyFocusContext(Z, VAL* VAL, DROP, ADMININSTR_1*) = true
+  ceq [context-focus-drop] : hasFocus(Z, VAL* VAL, DROP, ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  ceq [context-focus-select-true] : identifyFocusContext(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-2))), SELECT(T*?), ADMININSTR_1*) = true
+  ceq [context-focus-select-true] : hasFocus(Z, VAL* (VAL_1 (VAL_2 CONST(I32, # C-2))), SELECT(T*?), ADMININSTR_1*) = true
     if typecheck(VAL_1, val)
       /\ typecheck(VAL_2, val)
       /\ size(T*?) <= 1 .
 
-  eq [context-focus-if-true] : identifyFocusContext(Z, VAL* CONST(I32, # C-2), IF__ELSE_(BT, INSTR_1*, INSTR_2*), ADMININSTR_1*) = true .
+  eq [context-focus-if-true] : hasFocus(Z, VAL* CONST(I32, # C-2), IF__ELSE_(BT, INSTR_1*, INSTR_2*), ADMININSTR_1*) = true .
 
-  eq [context-focus-label-vals] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) = true .
+  eq [context-focus-label-vals] : hasFocus(Z, VAL*-1, LABEL- N-3 { INSTR* } VAL*, ADMININSTR_1*) = true .
 
-  ceq [context-focus-br-zero] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) = true
+  ceq [context-focus-br-zero] : hasFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } (((VAL'* VAL*) BR(0)) ADMININSTR*), ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
 
-  ceq [context-focus-br-succ] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*), ADMININSTR_1*) = true
+  ceq [context-focus-br-succ] : hasFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* BR(INPUT-FIELD)) ADMININSTR*), ADMININSTR_1*) = true
     if L := sd(INPUT-FIELD, 1)
       /\ L + 1 = INPUT-FIELD .
 
-  eq [context-focus-br-if-true] : identifyFocusContext(Z, VAL* CONST(I32, # C-2), BR-IF(L), ADMININSTR_1*) = true .
+  eq [context-focus-br-if-true] : hasFocus(Z, VAL* CONST(I32, # C-2), BR-IF(L), ADMININSTR_1*) = true .
 
-  eq [context-focus-br-table-lt] : identifyFocusContext(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) = true .
+  eq [context-focus-br-table-lt] : hasFocus(Z, VAL* CONST(I32, # I), BR-TABLE(L*, L'), ADMININSTR_1*) = true .
 
-  ceq [context-focus-frame-vals] : identifyFocusContext(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) = true
+  ceq [context-focus-frame-vals] : hasFocus(Z, VAL*-1, FRAME- N-3 { F } VAL*, ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
 
-  ceq [context-focus-return-frame] : identifyFocusContext(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) = true
+  ceq [context-focus-return-frame] : hasFocus(Z, VAL*-1, FRAME- N-3 { F } (((VAL'* VAL*) RETURN) ADMININSTR*), ADMININSTR_1*) = true
     if size(VAL*) = N-3 .
 
-  eq [context-focus-return-label] : identifyFocusContext(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) = true .
+  eq [context-focus-return-label] : hasFocus(Z, VAL*-1, LABEL- N-3 { INSTR'* } ((VAL* RETURN) ADMININSTR*), ADMININSTR_1*) = true .
 
-  ceq [context-focus-trap-vals] : identifyFocusContext(Z, VAL*-1 VAL*, TRAP, ADMININSTR* ADMININSTR_1*) = true
+  ceq [context-focus-trap-vals] : hasFocus(Z, VAL*-1 VAL*, TRAP, ADMININSTR* ADMININSTR_1*) = true
     if _or_(VAL* =/= nil, ADMININSTR* =/= nil) .
 
-  eq [context-focus-trap-label] : identifyFocusContext(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) = true .
+  eq [context-focus-trap-label] : hasFocus(Z, VAL*, LABEL- N-3 { INSTR'* } TRAP, ADMININSTR_1*) = true .
 
-  eq [context-focus-trap-frame] : identifyFocusContext(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) = true .
+  eq [context-focus-trap-frame] : hasFocus(Z, VAL*, FRAME- N-3 { F } TRAP, ADMININSTR_1*) = true .
 
-  eq [context-focus-unop-val] : identifyFocusContext(Z, VAL* CONST(NT, C_1-2), UNOP(NT, UNOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-unop-val] : hasFocus(Z, VAL* CONST(NT, C_1-2), UNOP(NT, UNOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-binop-val] : identifyFocusContext(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), BINOP(NT, BINOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-binop-val] : hasFocus(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), BINOP(NT, BINOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-testop] : identifyFocusContext(Z, VAL* CONST(NT, C_1-2), TESTOP(NT, TESTOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-testop] : hasFocus(Z, VAL* CONST(NT, C_1-2), TESTOP(NT, TESTOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-relop] : identifyFocusContext(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), RELOP(NT, RELOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-relop] : hasFocus(Z, VAL* (CONST(NT, C_1-2) CONST(NT, C_2-2)), RELOP(NT, RELOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-cvtop-val] : identifyFocusContext(Z, VAL* CONST(NT_1, C_1-2), CVTOP(NT_2, NT_1, CVTOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-cvtop-val] : hasFocus(Z, VAL* CONST(NT_1, C_1-2), CVTOP(NT_2, NT_1, CVTOP-2), ADMININSTR_1*) = true .
 
-  ceq [context-focus-ref-is-null-true] : identifyFocusContext(Z, VAL* REF, REF.IS-NULL, ADMININSTR_1*) = true
+  ceq [context-focus-ref-is-null-true] : hasFocus(Z, VAL* REF, REF.IS-NULL, ADMININSTR_1*) = true
     if typecheck(REF, ref) .
 
-  eq [context-focus-vvunop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VVUNOP(V128, VVUNOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vvunop] : hasFocus(Z, VAL* VCONST(V128, C_1-3), VVUNOP(V128, VVUNOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-vvbinop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VVBINOP(V128, VVBINOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vvbinop] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VVBINOP(V128, VVBINOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-vvternop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) VCONST(V128, C_3))), VVTERNOP(V128, VVTERNOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vvternop] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) (VCONST(V128, C_2) VCONST(V128, C_3))), VVTERNOP(V128, VVTERNOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-vvtestop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VVTESTOP(V128, ANY-TRUE), ADMININSTR_1*) = true .
+  eq [context-focus-vvtestop] : hasFocus(Z, VAL* VCONST(V128, C_1-3), VVTESTOP(V128, ANY-TRUE), ADMININSTR_1*) = true .
 
-  eq [context-focus-vunop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VUNOP(SH, VUNOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vunop] : hasFocus(Z, VAL* VCONST(V128, C_1-3), VUNOP(SH, VUNOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-vbinop-val] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VBINOP(SH, VBINOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vbinop-val] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VBINOP(SH, VBINOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-vtestop-true] : identifyFocusContext(Z, VAL* VCONST(V128, C-2), VTESTOP(_X_(JNN, N-2), ALL-TRUE), ADMININSTR_1*) = true .
+  eq [context-focus-vtestop-true] : hasFocus(Z, VAL* VCONST(V128, C-2), VTESTOP(_X_(JNN, N-2), ALL-TRUE), ADMININSTR_1*) = true .
 
-  eq [context-focus-vrelop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VRELOP(SH, VRELOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vrelop] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VRELOP(SH, VRELOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-vshiftop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) CONST(I32, # N-3)), VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vshiftop] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) CONST(I32, # N-3)), VSHIFTOP(_X_(JNN, N-2), VSHIFTOP-2), ADMININSTR_1*) = true .
 
-  ceq [context-focus-vbitmask] : identifyFocusContext(Z, VAL* VCONST(V128, C-2), VBITMASK(_X_(JNN, N-2)), ADMININSTR_1*) = true
+  ceq [context-focus-vbitmask] : hasFocus(Z, VAL* VCONST(V128, C-2), VBITMASK(_X_(JNN, N-2)), ADMININSTR_1*) = true
     if typecheck(JNN, Jnn) .
 
-  ceq [context-focus-vswizzle] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSWIZZLE(_X_(PNN, M-2)), ADMININSTR_1*) = true
+  ceq [context-focus-vswizzle] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSWIZZLE(_X_(PNN, M-2)), ADMININSTR_1*) = true
     if typecheck(PNN, Pnn) .
 
-  ceq [context-focus-vshuffle] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSHUFFLE(_X_(PNN, N-2), I*), ADMININSTR_1*) = true
+  ceq [context-focus-vshuffle] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VSHUFFLE(_X_(PNN, N-2), I*), ADMININSTR_1*) = true
     if typecheck(PNN, Pnn) .
 
-  ceq [context-focus-vsplat] : identifyFocusContext(Z, VAL* CONST(INPUT-FIELD-2, C_1-2), VSPLAT(_X_(LNN, N-2)), ADMININSTR_1*) = true
+  ceq [context-focus-vsplat] : hasFocus(Z, VAL* CONST(INPUT-FIELD-2, C_1-2), VSPLAT(_X_(LNN, N-2)), ADMININSTR_1*) = true
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  ceq [context-focus-vextract-lane-num] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(NT, N-2), nil, I), ADMININSTR_1*) = true
+  ceq [context-focus-vextract-lane-num] : hasFocus(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(NT, N-2), nil, I), ADMININSTR_1*) = true
     if typecheck(NT, numtype) .
 
-  ceq [context-focus-vextract-lane-pack] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(PT, N-2), SX ?, I), ADMININSTR_1*) = true
+  ceq [context-focus-vextract-lane-pack] : hasFocus(Z, VAL* VCONST(V128, C_1-3), VEXTRACT-LANE(_X_(PT, N-2), SX ?, I), ADMININSTR_1*) = true
     if typecheck(PT, packtype) .
 
-  ceq [context-focus-vreplace-lane] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) CONST(INPUT-FIELD-2, C_2-2)), VREPLACE-LANE(_X_(LNN, N-2), I), ADMININSTR_1*) = true
+  ceq [context-focus-vreplace-lane] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) CONST(INPUT-FIELD-2, C_2-2)), VREPLACE-LANE(_X_(LNN, N-2), I), ADMININSTR_1*) = true
     if unpack(LNN) = INPUT-FIELD-2 .
 
-  eq [context-focus-vextunop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VEXTUNOP(SH_2, SH_1, VEXTUNOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vextunop] : hasFocus(Z, VAL* VCONST(V128, C_1-3), VEXTUNOP(SH_2, SH_1, VEXTUNOP-2), ADMININSTR_1*) = true .
 
-  eq [context-focus-vextbinop] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VEXTBINOP(SH_2, SH_1, VEXTBINOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vextbinop] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VEXTBINOP(SH_2, SH_1, VEXTBINOP-2), ADMININSTR_1*) = true .
 
-  ceq [context-focus-vnarrow] : identifyFocusContext(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX), ADMININSTR_1*) = true
+  ceq [context-focus-vnarrow] : hasFocus(Z, VAL* (VCONST(V128, C_1-3) VCONST(V128, C_2)), VNARROW(_X_(JNN_2, N_2), _X_(JNN_1, N_1), SX), ADMININSTR_1*) = true
     if typecheck(JNN_2, Jnn)
       /\ typecheck(JNN_1, Jnn) .
 
-  eq [context-focus-vcvtop] : identifyFocusContext(Z, VAL* VCONST(V128, C_1-3), VCVTOP(SH_2, SH_1, VCVTOP-2), ADMININSTR_1*) = true .
+  eq [context-focus-vcvtop] : hasFocus(Z, VAL* VCONST(V128, C_1-3), VCVTOP(SH_2, SH_1, VCVTOP-2), ADMININSTR_1*) = true .
 
-  ceq [context-focus-local-tee] : identifyFocusContext(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) = true
+  ceq [context-focus-local-tee] : hasFocus(Z, VAL* VAL, LOCAL.TEE(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  ceq [context-focus-block] : identifyFocusContext(Z, VAL*-1 VAL*, BLOCK(BT, INSTR*), ADMININSTR_1*) = true
+  ceq [context-focus-block] : hasFocus(Z, VAL*-1 VAL*, BLOCK(BT, INSTR*), ADMININSTR_1*) = true
     if K := size(VAL*)
       /\ T_1* -> T_2* := spectec-blocktype(Z, BT)
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  ceq [context-focus-loop] : identifyFocusContext(Z, VAL*-1 VAL*, LOOP(BT, INSTR*), ADMININSTR_1*) = true
+  ceq [context-focus-loop] : hasFocus(Z, VAL*-1 VAL*, LOOP(BT, INSTR*), ADMININSTR_1*) = true
     if K := size(VAL*)
       /\ T_1* -> T_2* := spectec-blocktype(Z, BT)
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  eq [context-focus-call] : identifyFocusContext(Z, VAL*, CALL(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-call] : hasFocus(Z, VAL*, CALL(X-4), ADMININSTR_1*) = true .
 
-  eq [context-focus-call-indirect-call] : identifyFocusContext(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4, Y), ADMININSTR_1*) = true .
+  eq [context-focus-call-indirect-call] : hasFocus(Z, VAL* CONST(I32, # I), CALL-INDIRECT(X-4, Y), ADMININSTR_1*) = true .
 
-  ceq [context-focus-call-addr] : identifyFocusContext(Z, VAL*-1 VAL*, CALL-ADDR(A), ADMININSTR_1*) = true
+  ceq [context-focus-call-addr] : hasFocus(Z, VAL*-1 VAL*, CALL-ADDR(A), ADMININSTR_1*) = true
     if K := size(VAL*)
       /\ { (field('TYPE, T_1* -> T_2*) ; (field('MODULE, MM) ; field('CODE, FUNC-2))) } := map-read(spectec-funcinst(Z), A)
       /\ K = size(T_1*)
       /\ N-3 := size(T_2*) .
 
-  eq [context-focus-ref-func] : identifyFocusContext(Z, VAL*, REF.FUNC(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-ref-func] : hasFocus(Z, VAL*, REF.FUNC(X-4), ADMININSTR_1*) = true .
 
-  eq [context-focus-local-get] : identifyFocusContext(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-local-get] : hasFocus(Z, VAL*, LOCAL.GET(X-4), ADMININSTR_1*) = true .
 
-  eq [context-focus-global-get] : identifyFocusContext(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-global-get] : hasFocus(Z, VAL*, GLOBAL.GET(X-4), ADMININSTR_1*) = true .
 
-  eq [context-focus-table-get-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), TABLE.GET(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-table-get-trap] : hasFocus(Z, VAL* CONST(I32, # I), TABLE.GET(X-4), ADMININSTR_1*) = true .
 
-  eq [context-focus-table-size] : identifyFocusContext(Z, VAL*, TABLE.SIZE(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-table-size] : hasFocus(Z, VAL*, TABLE.SIZE(X-4), ADMININSTR_1*) = true .
 
-  ceq [context-focus-table-fill-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), TABLE.FILL(X-4), ADMININSTR_1*) = true
+  ceq [context-focus-table-fill-trap] : hasFocus(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), TABLE.FILL(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  eq [context-focus-table-copy-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) = true .
+  eq [context-focus-table-copy-trap] : hasFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.COPY(X-4, Y), ADMININSTR_1*) = true .
 
-  eq [context-focus-table-init-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.INIT(X-4, Y), ADMININSTR_1*) = true .
+  eq [context-focus-table-init-trap] : hasFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), TABLE.INIT(X-4, Y), ADMININSTR_1*) = true .
 
-  eq [context-focus-load-num-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), LOAD(NT, nil, AO), ADMININSTR_1*) = true .
+  eq [context-focus-load-num-trap] : hasFocus(Z, VAL* CONST(I32, # I), LOAD(NT, nil, AO), ADMININSTR_1*) = true .
 
-  eq [context-focus-load-pack-trap] : identifyFocusContext(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) = true .
+  eq [context-focus-load-pack-trap] : hasFocus(Z, VAL* CONST(I32, # I), LOAD(INN, spectec-_-_(N-3, SX) ?, AO), ADMININSTR_1*) = true .
 
-  eq [context-focus-vload-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, nil, AO), ADMININSTR_1*) = true .
+  eq [context-focus-vload-oob] : hasFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, nil, AO), ADMININSTR_1*) = true .
 
-  ceq [context-focus-vload-shape-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO), ADMININSTR_1*) = true
+  ceq [context-focus-vload-shape-oob] : hasFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, SHAPE_X_-_(INPUT-FIELD, N-2, SX) ?, AO), ADMININSTR_1*) = true
     if M-2 := INPUT-FIELD .
 
-  eq [context-focus-vload-splat-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, SPLAT(N-2) ?, AO), ADMININSTR_1*) = true .
+  eq [context-focus-vload-splat-oob] : hasFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, SPLAT(N-2) ?, AO), ADMININSTR_1*) = true .
 
-  eq [context-focus-vload-zero-oob] : identifyFocusContext(Z, VAL* CONST(I32, # I), VLOAD(V128, spectec-ZERO(N-2) ?, AO), ADMININSTR_1*) = true .
+  eq [context-focus-vload-zero-oob] : hasFocus(Z, VAL* CONST(I32, # I), VLOAD(V128, spectec-ZERO(N-2) ?, AO), ADMININSTR_1*) = true .
 
-  eq [context-focus-vload-lane-oob] : identifyFocusContext(Z, VAL* (CONST(I32, # I) VCONST(V128, C_1-3)), VLOAD-LANE(V128, N-2, AO, J), ADMININSTR_1*) = true .
+  eq [context-focus-vload-lane-oob] : hasFocus(Z, VAL* (CONST(I32, # I) VCONST(V128, C_1-3)), VLOAD-LANE(V128, N-2, AO, J), ADMININSTR_1*) = true .
 
-  eq [context-focus-memory-size] : identifyFocusContext(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) = true .
+  eq [context-focus-memory-size] : hasFocus(Z, VAL*, MEMORY.SIZE, ADMININSTR_1*) = true .
 
-  ceq [context-focus-memory-fill-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), MEMORY.FILL, ADMININSTR_1*) = true
+  ceq [context-focus-memory-fill-trap] : hasFocus(Z, VAL* (CONST(I32, # I) (VAL CONST(I32, # N-3))), MEMORY.FILL, ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  eq [context-focus-memory-copy-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) = true .
+  eq [context-focus-memory-copy-trap] : hasFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.COPY, ADMININSTR_1*) = true .
 
-  eq [context-focus-memory-init-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.INIT(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-memory-init-trap] : hasFocus(Z, VAL* (CONST(I32, # J) (CONST(I32, # I) CONST(I32, # N-3))), MEMORY.INIT(X-4), ADMININSTR_1*) = true .
 
-  eq [context-focus-ctxt-label] : identifyFocusContext(Z, VAL*, LABEL- N-3 { INSTR_0* } ADMININSTR*, ADMININSTR_1*) = true .
+  eq [context-focus-ctxt-label] : hasFocus(Z, VAL*, LABEL- N-3 { INSTR_0* } ADMININSTR*, ADMININSTR_1*) = true .
 
-  eq [context-focus-ctxt-frame] : identifyFocusContext(S-2 ; F, VAL*, FRAME- N-3 { F' } ADMININSTR*, ADMININSTR_1*) = true .
+  eq [context-focus-ctxt-frame] : hasFocus(S-2 ; F, VAL*, FRAME- N-3 { F' } ADMININSTR*, ADMININSTR_1*) = true .
 
-  ceq [context-focus-local-set] : identifyFocusContext(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) = true
+  ceq [context-focus-local-set] : hasFocus(Z, VAL* VAL, LOCAL.SET(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  ceq [context-focus-global-set] : identifyFocusContext(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) = true
+  ceq [context-focus-global-set] : hasFocus(Z, VAL* VAL, GLOBAL.SET(X-4), ADMININSTR_1*) = true
     if typecheck(VAL, val) .
 
-  ceq [context-focus-table-set-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) REF), TABLE.SET(X-4), ADMININSTR_1*) = true
+  ceq [context-focus-table-set-trap] : hasFocus(Z, VAL* (CONST(I32, # I) REF), TABLE.SET(X-4), ADMININSTR_1*) = true
     if typecheck(REF, ref) .
 
-  ceq [context-focus-table-grow-succeed] : identifyFocusContext(Z, VAL* (REF CONST(I32, # N-3)), TABLE.GROW(X-4), ADMININSTR_1*) = true
+  ceq [context-focus-table-grow-succeed] : hasFocus(Z, VAL* (REF CONST(I32, # N-3)), TABLE.GROW(X-4), ADMININSTR_1*) = true
     if typecheck(REF, ref) .
 
-  eq [context-focus-elem-drop] : identifyFocusContext(Z, VAL*, ELEM.DROP(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-elem-drop] : hasFocus(Z, VAL*, ELEM.DROP(X-4), ADMININSTR_1*) = true .
 
-  eq [context-focus-store-num-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) CONST(NT, C-3)), STORE(NT, nil, AO), ADMININSTR_1*) = true .
+  eq [context-focus-store-num-trap] : hasFocus(Z, VAL* (CONST(I32, # I) CONST(NT, C-3)), STORE(NT, nil, AO), ADMININSTR_1*) = true .
 
-  eq [context-focus-store-pack-trap] : identifyFocusContext(Z, VAL* (CONST(I32, # I) CONST(INN, # C-2)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) = true .
+  eq [context-focus-store-pack-trap] : hasFocus(Z, VAL* (CONST(I32, # I) CONST(INN, # C-2)), STORE(INN, (# N-3) ?, AO), ADMININSTR_1*) = true .
 
-  eq [context-focus-vstore-oob] : identifyFocusContext(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE(V128, AO), ADMININSTR_1*) = true .
+  eq [context-focus-vstore-oob] : hasFocus(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE(V128, AO), ADMININSTR_1*) = true .
 
-  eq [context-focus-vstore-lane-oob] : identifyFocusContext(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE-LANE(V128, N-2, AO, J), ADMININSTR_1*) = true .
+  eq [context-focus-vstore-lane-oob] : hasFocus(Z, VAL* (CONST(I32, # I) VCONST(V128, C-2)), VSTORE-LANE(V128, N-2, AO, J), ADMININSTR_1*) = true .
 
-  eq [context-focus-memory-grow-succeed] : identifyFocusContext(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) = true .
+  eq [context-focus-memory-grow-succeed] : hasFocus(Z, VAL* CONST(I32, # N-3), MEMORY.GROW, ADMININSTR_1*) = true .
 
-  eq [context-focus-data-drop] : identifyFocusContext(Z, VAL*, DATA.DROP(X-4), ADMININSTR_1*) = true .
+  eq [context-focus-data-drop] : hasFocus(Z, VAL*, DATA.DROP(X-4), ADMININSTR_1*) = true .
 
   ceq close(K-OPEN ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)) = close(Z' ; (VAL* (ADMININSTR'* ADMININSTR_1*)))
     if Z' ; ADMININSTR'* := close(K-OPEN) .
@@ -5214,11 +5214,11 @@ mod SPEC2MAUDE-GENERATED is
   eq < (K-PROPER ~> K-HOLE-2) | K-STACK > = < K-PROPER | (K-HOLE-2 K-STACK) > .
 
   crl [step-ctxt-label-heat] : Step(Z, nil, LABEL- N-3 { INSTR_0* } (VALS (PADMININSTR ADMININSTRS)), nil) => Step(Z, VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-label(INSTR_0*, N-3)
-    if identifyFocusContext(Z, VALS, PADMININSTR, ADMININSTRS) .
+    if hasFocus(Z, VALS, PADMININSTR, ADMININSTRS) .
 
   crl [step-ctxt-label-heat-context] : Step(Z, VAL*, LABEL- N-3 { INSTR_0* } (VALS (PADMININSTR ADMININSTRS)), ADMININSTR_1*) => (Step(Z, VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-label(INSTR_0*, N-3)) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
     if _or_(VAL* =/= nil, ADMININSTR_1* =/= nil)
-      /\ identifyFocusContext(Z, VALS, PADMININSTR, ADMININSTRS) .
+      /\ hasFocus(Z, VALS, PADMININSTR, ADMININSTRS) .
 
   eq [step-ctxt-label-cool] : (Z' ; NPADMININSTR'*) ~> hole-Step-ctxt-label(INSTR_0*, N-3) = Z' ; (LABEL- N-3 { INSTR_0* } NPADMININSTR'*) .
 
@@ -5238,28 +5238,28 @@ mod SPEC2MAUDE-GENERATED is
   eq < (K-PROPER ~> K-HOLE-3) | K-STACK > = < K-PROPER | (K-HOLE-3 K-STACK) > .
 
   crl [step-ctxt-frame-heat] : Step(S-2 ; F, nil, FRAME- N-3 { F' } (VALS (PADMININSTR ADMININSTRS)), nil) => Step(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-frame(N-3, F)
-    if identifyFocusContext(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) .
+    if hasFocus(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) .
 
   crl [step-ctxt-frame-heat-context] : Step(S-2 ; F, VAL*, FRAME- N-3 { F' } (VALS (PADMININSTR ADMININSTRS)), ADMININSTR_1*) => (Step(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) ~> hole-Step-ctxt-frame(N-3, F)) ~> hole-Step-ctxt-instrs(VAL*, ADMININSTR_1*)
     if _or_(VAL* =/= nil, ADMININSTR_1* =/= nil)
-      /\ identifyFocusContext(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) .
+      /\ hasFocus(S-2 ; F', VALS, PADMININSTR, ADMININSTRS) .
 
   eq [step-ctxt-frame-cool] : ((S' ; F'') ; NPADMININSTR'*) ~> hole-Step-ctxt-frame(N-3, F) = (S' ; F) ; (FRAME- N-3 { F'' } NPADMININSTR'*) .
 
   rl Steps(Z ; ADMININSTR*) => Z ; ADMININSTR* .
 
   crl [steps-trans-heat] : Steps(Z ; (VALS (PADMININSTR ADMININSTRS))) => Step(Z, VALS, PADMININSTR, ADMININSTRS) ~> hole-Steps-trans-Step
-    if identifyFocusContext(Z, VALS, PADMININSTR, ADMININSTRS) .
+    if hasFocus(Z, VALS, PADMININSTR, ADMININSTRS) .
 
   ceq [steps-trans-next] : K-CONT ~> hole-Steps-trans-Step = Steps(Z' ; ADMININSTR'*) ~> hole-Steps-trans-Steps
     if Z' ; ADMININSTR'* := close(K-CONT) .
 
   eq [steps-trans-cool] : (Z'' ; ADMININSTR''*) ~> hole-Steps-trans-Steps = Z'' ; ADMININSTR''* .
 
-  eq [focus-eval-expr-refl] : identifyFocusEval-expr(Z ; ADMININSTR*) = true .
+  eq [focus-eval-expr-refl] : enabledEval-expr(Z ; ADMININSTR*) = true .
 
   crl [eval-expr-heat] : Eval-expr(Z, INSTR*) => Steps(Z ; INSTR*) ~> hole-Eval-expr
-    if identifyFocusEval-expr(Z ; INSTR*) .
+    if enabledEval-expr(Z ; INSTR*) .
 
   eq [eval-expr-cool] : (Z' ; VAL*) ~> hole-Eval-expr = tuple(Z' seq(VAL*)) .
 
