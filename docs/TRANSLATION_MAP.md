@@ -478,6 +478,7 @@ sort `val` for any `c`). In every context, including syntax membership equations
 | Hint | Where | Section |
 | --- | --- | --- |
 | `builtin`, `maude_kind`, `maude_rule`, `inverse` | `DecD` | 1, 3 |
+| `maude_memo` | `DecD`, and `RelD` with `maude_compute` | 1, 2 |
 | `maude_map` | `DecD` | 4 |
 | `maude_compute`, `maude_check` | `RelD` | 2 |
 | `maude_subsume`, `maude_trans`, `k_heatcool` | `RuleD` | 2 |

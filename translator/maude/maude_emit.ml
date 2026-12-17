@@ -121,6 +121,9 @@ let emit_op_attr = function
       in
       "frozen (" ^ positions ^ ")"
 
+  | Memo ->
+      "memo"
+
 let emit_op_attrs attrs =
   match attrs with
   | [] ->

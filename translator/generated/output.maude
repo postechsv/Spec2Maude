@@ -1360,7 +1360,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op spectec-OK : Nat -> SpectecTerminal [ctor] .
 
-  op Expand : SpectecTerminal ~> SpectecTerminal .
+  op Expand : SpectecTerminal ~> SpectecTerminal [memo] .
 
   op before : SpectecTerminal Nat -> SpectecTerminal .
 
@@ -1790,7 +1790,7 @@ mod SPEC2MAUDE-GENERATED is
 
   op inst-valtype : SpectecTerminal SpectecTerminal ~> SpectecTerminal .
 
-  op inst-reftype : SpectecTerminal SpectecTerminal ~> SpectecTerminal .
+  op inst-reftype : SpectecTerminal SpectecTerminal ~> SpectecTerminal [memo] .
 
   op inst-globaltype : SpectecTerminal SpectecTerminal ~> SpectecTerminal .
 
