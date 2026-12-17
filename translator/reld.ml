@@ -1024,14 +1024,14 @@ let translate_decl index id params typ policy =
           ; attrs = frozen_all (List.length params + List.length inputs)
           }
       ]
-  | Prescan.Compute {input_count; subsume} ->
+  | Prescan.Compute {input_count; subsume; memo} ->
       let inputs, outputs = Prem.split input_count types in
       OpDecl
         { name = Prescan.rel_name index id
         ; domain = parameter_sorts @ List.map (Term.translate_sort index) inputs
         ; codomain = output_sort index outputs
         ; arrow = Partial
-        ; attrs = []
+        ; attrs = if memo then [Memo] else []
         }
       :: (match subsume with
           | Some {check; _} -> [check_decl index check parameter_sorts types]

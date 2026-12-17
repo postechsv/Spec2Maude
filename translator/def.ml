@@ -532,6 +532,9 @@ let check_hints higher_order script =
           unsupported hint.hintid.at kind owner "split_head belongs on a relation";
         if hint.hintid.it = "unfold_context" && kind <> "RuleH" then
           unsupported hint.hintid.at kind owner "unfold_context belongs on a rule";
+        if hint.hintid.it = "maude_memo" && kind <> "RelH" then
+          unsupported hint.hintid.at kind owner
+            "maude_memo is a hint on a definition (DecD) or a maude_compute relation";
         if hint.hintid.it = "maude_disjoint" then
           unsupported hint.hintid.at kind owner
             "maude_disjoint is a hint on a definition (DecD)")
@@ -564,7 +567,7 @@ let check_hints higher_order script =
           List.iter
             (fun hint ->
               match hint.hintid.it with
-              | "builtin" | "maude_kind" | "maude_rule" | "inverse" ->
+              | "builtin" | "maude_kind" | "maude_rule" | "inverse" | "maude_memo" ->
                   unsupported hint.hintid.at "DecH" ("DecD $" ^ id.it)
                     (hint.hintid.it ^ " hint on a definition with def parameters")
               | _ -> ())

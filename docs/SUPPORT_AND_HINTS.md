@@ -68,6 +68,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 | `maude_kind` | 결과가 없을 수 있는 함수로 선언한다 (부분 함수). | [코드] |
 | `maude_rule` | rewrite premise가 있거나 마지막 `x <- xs`에서 반환할 `x`를 선택하는 함수에 붙인다. 후자는 선택을 rule로, clause를 등식으로 번역한다. 뒤 clause는 앞 clause가 안 맞을 때만 적용된다. | [실행] |
 | `maude_disjoint` | clause에 "앞 clause가 안 맞을 때"라는 조건을 붙이지 않는다. 3절의 가정이 필요하다. `otherwise` clause가 있으면 거부한다. 그 조건을 만들 수 없는 함수(`$vcvtop__`)에는 필요하고, 만들 수 있는 함수(`$signed_`)에는 중복 조건을 없앤다. | [실행] |
+| `maude_memo` | 연산자에 Maude `[memo]`를 붙여, 같은 입력의 결과를 다시 계산하지 않는다. 등식으로 번역되는 함수에만 붙일 수 있고, `builtin`, `maude_rule`, def 매개변수가 있는 함수에는 번역 오류다. | [코드] |
 | `inverse $g` | `$f(x) = y` 꼴의 premise에서 `y`를 알고 `x`를 모를 때 `$g`를 호출해 `x`를 구한다. | [코드] |
 | `maude_assume "R" ...` | 이름 붙인 relation의 premise를 생략한다. 규칙에도 붙일 수 있다. | [코드] |
 
@@ -77,6 +78,7 @@ dune exec bin/spec2maude.exe -- -o OUT/output.maude --builtins BUILTIN.maude... 
 |---|---|---|---|
 | `maude_compute` | relation | 입력에서 출력을 계산하는 등식으로 번역한다. 입력과 출력은 `:` 또는 `~~` 표기 하나로 나뉜다. | [코드] |
 | `maude_check` | relation | 성립 여부를 검사하는 등식으로 번역한다. | [코드] |
+| `maude_memo` | `maude_compute` relation | 그 연산자에 Maude `[memo]`를 붙여, 같은 입력의 결과를 다시 계산하지 않는다. 등식만으로 계산하므로 결과는 같다. 다른 relation이나 규칙에 붙이면 번역 오류다. | [실행] |
 | `maude_subsume` | `maude_compute` relation의 규칙 | 그 규칙의 결론을 계산과 별도의 검사 연산자로 번역한다. | [코드] |
 | `maude_trans "C" ...` | `maude_check` relation의 이행 규칙 | 가운데 항을 나열한 생성자들에서만 찾는다. | [코드] |
 | `k_heatcool` | 실행 premise(`~>`, `~>*`)가 있는 규칙 | 선택이다. 없으면 실행 premise를 rewrite condition으로 쓰는 `crl` 하나로 번역한다. 붙이면 heating(rule)과 cooling(등식)으로 번역한다. | [실행] |
