@@ -148,7 +148,7 @@ Wasm 스펙 확인(2026-12-11, `spectec/wasm-{1.0,2.0,3.0}`를 grep하고 생성
 - 번역기:
   - 고른 premise 읽기: `hintd.ml:995-1021` (`selected_premises`). 범위 밖 번호는 거부합니다(기존 `identify-focus-premise-range`).
   - focus pattern: `heatcool.ml:297-310`. 입력 pattern에 고른 premise를 더합니다.
-  - focus rule: `heatcool.ml:416-455`. `rl identifyFocus(C[l p r]) => ...`와 `eq identifyFocusContext(...) = true`를 같은 조건으로 만듭니다. rewrite 조건은 거부합니다.
+  - focus rule: `heatcool.ml:416-455`. `rl identifyFocus(C[l p r]) => ...`와 `eq hasFocus(...) = true`를 같은 조건으로 만듭니다. rewrite 조건은 거부합니다.
   - heating 조건: `heatcool.ml:263-266`.
 - 분석기: `focus.ml` (`deciding` 142, 중복 focus 수리 `repair` 406).
 - 실험 (기존 `identify-focus-premise` 기반):

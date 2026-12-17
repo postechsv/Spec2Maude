@@ -1,4 +1,4 @@
-;; RunA/w and RunB/w share the rule name w: their identifyFocus helpers are named after relation and rule, so RunA(C) has no step.
+;; RunA/w and RunB/w share the rule name w: their enabled helpers keep their relation names, so RunA(C) has no step.
 
 syntax c = A | B | C | D
 
