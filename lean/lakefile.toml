@@ -40,3 +40,7 @@ root = "Tools.MaudeFragment"
 [[lean_exe]]
 name = "tv-check"
 root = "Tools.TvCheck"
+
+[[lean_exe]]
+name = "driver-check"
+root = "Tools.DriverCheck"

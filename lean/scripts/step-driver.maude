@@ -1,0 +1,9 @@
+--- The driver of exec_bisim (Spec2MaudeLean/Exec.lean) for the output without
+--- optimization hints: one transition of exec is one source Step.
+mod STEP-DRIVER is
+  including WASM-BUILTINS .
+  sort RunState .
+  op exec : SpectecTerminal -> RunState [ctor frozen (1)] .
+  vars C C2 : SpectecTerminal .
+  crl [step] : exec(C) => exec(C2) if Step(C) => C2 .
+endm

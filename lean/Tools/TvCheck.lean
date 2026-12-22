@@ -1,4 +1,5 @@
 import Spec2MaudeLean.Check
+import Spec2MaudeLean.RelClosed
 import Spec2MaudeLean.IL.Json
 import Spec2MaudeLean.Maude.Import
 
@@ -7,6 +8,7 @@ import Spec2MaudeLean.Maude.Import
 `Check.check_sound`) on an IL script and the flattened Maude module `WASM-BUILTINS`, and list
 which IL types have a value encoding (step 8) and which IL definitions are accepted (with
 their Maude operator), with the reasons for the others. The reasons are for the report only.
+For the step relations it also counts the rules that pass `Goal.closedB` (`closedB_correct`).
 -/
 
 open Maude Formal Check Encode
@@ -16,8 +18,7 @@ def caseReason (M : Module) (tys : List Id) : TypCase → Option String
   | .mk m (.mk t' _) =>
     if isHoleOnly m then
       match t' with
-      | .tup [_] => none
-      | _ => some "a `%` case whose payload is not one component"
+      | _ => none
     else
       match findCtor M tys m (caseArgs t').1.length with
       | some _ => none
@@ -35,7 +36,8 @@ partial def badLeaf (C : List Id) (t : Typ) : Typ :=
 /-- Why a type is not covered (for the report). -/
 def typeReason (S : IL.Script) (st : Store) (M : Module) (R : Rep) (C : List Id) (x : Id) : String :=
   match lookupTyp st x with
-  | some ⟨[], [.mk [] [] dt]⟩ =>
+  | some ⟨ps, [.mk _ _ dt]⟩ =>
+    if !ps.all Goal.isExpParam then "a type with a type parameter" else
     match mkShape M (typeIds st) dt with
     | none =>
       match dt with
@@ -50,7 +52,7 @@ def typeReason (S : IL.Script) (st : Store) (M : Module) (R : Rep) (C : List Id)
           | some (.ctor _ op _ _ _) =>
             s!"constructor `{op}` shares its name with an operator with axioms (obs is by name)"
           | _ =>
-            if cs.any isTranspB then "a `%` case is not the only case"
+            if cs.any isSoloB then "a `%` case is not the only case"
             else "two cases share a mixop or an operator"
         | .syn _ => "?"
       else
@@ -59,27 +61,55 @@ def typeReason (S : IL.Script) (st : Store) (M : Module) (R : Rep) (C : List Id)
           | .variant cs => cs.flatMap fun (c : Case) => match c with
             | .ctor _ _ _ args _ => args
             | .transp _ t => [t]
+            | .whole _ t => [t]
+            | .natw _ => []
           | .struct fs => fs.map (·.2) : List Typ).filter (!typOkB C ·)
         let leaves := bad.map (badLeaf C)
         let pick := (leaves.find? fun | .var _ [] => false | _ => true).orElse fun _ =>
           leaves.find? fun | .var y [] => y != x | _ => true
         match pick.orElse (fun _ => leaves.head?) with
         | some (.var y []) => s!"uses the type `{y}`, not covered"
-        | some (.var y _) => s!"uses the parametric type `{y}(...)`"
-        | some (.op (.num .int)) => "uses `int` (step 8 covers nat, bool)"
+        | some (.var y _) => s!"uses the type `{y}(...)`, not covered"
+        | some (.op (.num .int)) => "uses `int`"
         | some (.op (.num .rat)) => "uses `rat` (step 8 covers nat, bool)"
         | some (.op (.num .real)) => "uses `real`"
         | some (.op .text) => "uses `text` (step 8 covers nat, bool)"
         | some (.iter _ (.sup _ _)) => "uses an iteration `^n`"
         | some _ => "uses a type outside nat, bool, *, +, ?, tuples"
         | none => "?"
-  | some ⟨_ :: _, _⟩ => "parametric type"
-  | some _ => "a type family (several instances)"
+  | some _ => match entryOf st M x with
+    | none => "a type family with an instance that cannot be merged"
+    | some sh =>
+      if !localOkB M (storedTypes S) (x, sh) then "a type family whose merged cases share a mixop or an operator"
+      else "a type family that uses a type not covered"
   | none => "no declaration"
 
 def flatBuiltins : Entry → Option Module
-  | .module true m => if m.name == "WASM-BUILTINS" then some m else none
+  | .module true m => if m.name == "WASM-BUILTINS" || m.name == "STEP-DRIVER" then some m else none
   | _ => none
+
+/-- The sort of the results of `g`: the sort in the rewrite conditions `g(...) => X`. -/
+def resSort (M : Module) (g : Name) : Name :=
+  (M.rls.findSome? fun r => r.cond.findSome? fun
+    | .rw t (.var _ s) => if topOp t == some g then some s else none
+    | _ => none).getD "?"
+
+/-- The rules of the relation `x`, translated to the operator `g`, that pass `closedB`. -/
+def ruleReport (st : Store) (M : Module) (R : Rep) (x : Id) (g : Name) : Option String := do
+  let ⟨[], t, ruls⟩ ← lookupRel st x | none
+  let [τ, τ'] := Goal.relComps t | none
+  let ms := M.rls.filter fun q => topOp q.lhs == some g
+  let ok := ruls.filter fun r => ms.any (Goal.closedB st R τ τ' g r)
+  let okM := ms.filter fun q => ruls.any (Goal.closedB st R τ τ' g · q)
+  let reqLine := match M.ops.find? (·.name == g) with
+    | none => "no operator"
+    | some d => match concatOf M d.range with
+      | none => "no concatenation"
+      | some (h, e) =>
+        let bad : List (String × Bool) := (reqTests M g d.range h e (resSort M g)).filter fun p => !p.2
+        if bad.isEmpty then "request operator OK" else s!"request operator fails: {bad.map Prod.fst}"
+  some s!"  RULES {x}: IL {ruls.length}, proved {ok.length}; Maude {ms.length}, proved {okM.length}; \
+    size bound {Goal.sizeB 100000 ruls}, {reqLine}"
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -115,5 +145,8 @@ def main (args : List String) : IO UInt32 := do
           for r in (reasons.map (·.2)).eraseDups do
             let xs := (reasons.filter (·.2 == r)).map (·.1)
             IO.println s!"  NOT COVERED ({xs.length}): {r}: {" ".intercalate (xs.take 8)}{if xs.length > 8 then " ..." else ""}"
+        if let some R := Check.table s st m then
+          for (x, g) in [("Step_pure", "Step-pure"), ("Step_read", "Step-read"), ("Step", "Step")] do
+            if let some l := ruleReport st m R x g then IO.println l
         pure 0
   | _ => IO.eprintln "usage: tv-check FILE.il.json FILE.maude.txt"; pure 2

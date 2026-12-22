@@ -295,8 +295,11 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   | stepExp_ITER_PLUS (hl : eps.length = ls.length) (hp : All2 (fun ep l => ep.e = .list l) eps ls)
       (h₀ : ls[0]? = some l₀) (hn : l₀.length ≥ 1) :
       Holds Fresh Bi (.stepExp S (.iter e .plus eps) (some (.iter e .star eps)))
+  /- GAP G8: upstream only asks that the index `y` is fresh; nothing keeps it apart from the
+     iterated variables, and `x*` over `[7]` could evaluate to `[0]`. `y` is not one of them
+     (`hyp`), as fresh names are meant to be; also for premises and patterns. -/
   | stepExp_ITER_STAR (hl : eps.length = ls.length) (hp : All2 (fun ep l => ep.e = .list l) eps ls)
-      (h₀ : ls[0]? = some l₀) (hn : l₀.length = n) (hy : Fresh y) :
+      (h₀ : ls[0]? = some l₀) (hn : l₀.length = n) (hy : Fresh y) (hyp : y ∉ eps.map (·.x)) :
       Holds Fresh Bi (.stepExp S (.iter e .star eps) (some (.iter e (.sup y (.num (.nat n))) eps)))
   | stepExp_ITER_SUP_good (hl : eps.length = ls.length) (hp : All2 (fun ep l => ep.e = .list l) eps ls)
       (ht : transposeN n ls = some cols) (hr : res.length = n)
@@ -667,7 +670,7 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepExpmatchPlain S [(.list es, .iter e' .plus eps)] (some [(.list es, .iter e' .star eps)]))
   | stepExpmatchPlain_ITER_PLUS_bad :
       Holds Fresh Bi (.stepExpmatchPlain S [(.list [], .iter e' .plus eps)] none)
-  | stepExpmatchPlain_ITER_STAR (hn : es.length = n) (hy : Fresh y) :
+  | stepExpmatchPlain_ITER_STAR (hn : es.length = n) (hy : Fresh y) (hyp : y ∉ eps.map (·.x)) :
       Holds Fresh Bi (.stepExpmatchPlain S [(.list es, .iter e' .star eps)]
         (some [(.list es, .iter e' (.sup y (.num (.nat n))) eps)]))
   | stepExpmatchPlain_SUB_SUB (h : Holds Fresh Bi (.subTyp (storeenv S) t₁ t₁')) :
@@ -728,11 +731,21 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   /- DEV D13: upstream guesses `s` for the rule's quantifiers but substitutes it only into the
      conclusion `e'`, leaving the premises `pr'*` with free quantified variables;
      `$subst_prem(s, pr')*` is used. -/
+  /- GAP G9: as for `MATCH-guess` (GAP G6), `Ok_subst` allows a guess that binds one
+     quantified variable twice, so that the rule `x ~> x` gives `0 ~> 1`, binds variables
+     and functions that are not quantified, or binds a variable to an unevaluated
+     expression. The guess binds only the quantified variables (`hq`), each at most once
+     (`hn`), and expression variables to values (`hv`). -/
   | stepPrems_REL (hd : lookupRel S x = some ⟨ps, t, ruls⟩)
       (ha : SubstR Fresh (.argsForParams as ps s₀))
       (hl : ruls.length = ruls'.length) (hrs : All2 (fun a b => SubstR Fresh (.rule s₀ a b)) ruls ruls')
       (hm : Rul.mk qs (.mk e' prs) ∈ ruls')
       (hok : Holds Fresh Bi (.okSubst (storeenv S) s qs))
+      (hv : ∀ x e, (x, e) ∈ s.exp → IsVal e ∧ ∃ t, Param.exp x t ∈ qs)
+      (hn : (s.exp.map Prod.fst).Nodup)
+      (hq : (∀ x t, (x, t) ∈ s.typ → Param.typ x ∈ qs) ∧
+        (∀ x y, (x, y) ∈ s.fun_ → ∃ ps t, Param.fun_ x ps t ∈ qs) ∧
+        (∀ x g, (x, g) ∈ s.gram → ∃ ps t, Param.gram x ps t ∈ qs))
       (hr : SubstR Fresh (.refreshPrems prs prs' s'))
       (hl' : prs'.length = prs''.length) (hp : All2 (fun a b => SubstR Fresh (.prem s a b)) prs' prs'')
       (he : SubstR Fresh (.exp (s ++ s') e' e'')) :
@@ -768,7 +781,7 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       (h₀ : ls[0]? = some l₀) (hn : l₀.length ≥ 1) :
       Holds Fresh Bi (.stepPrems S [.iter pr .plus eps eqs] {} (some [.iter pr .star eps eqs]))
   | stepPrems_ITER_STAR (hl : eps.length = ls.length) (hp : All2 (fun ep l => ep.e = .list l) eps ls)
-      (h₀ : ls[0]? = some l₀) (hy : Fresh y) :
+      (h₀ : ls[0]? = some l₀) (hy : Fresh y) (hyp : y ∉ eps.map (·.x)) :
       Holds Fresh Bi (.stepPrems S [.iter pr .star eps eqs] {}
         (some [.iter pr (.sup y (.num (.nat l₀.length))) eps eqs]))
   /- DEV D14: upstream's pushes are `(e_2 -> x_2 : t_1)*`, reusing the pulls' `t_1*`; the

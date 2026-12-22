@@ -8,7 +8,7 @@ import Spec2MaudeLean.Maude.Assumptions
 What `check` must guarantee when it accepts an IL script `S` and a Maude module `M`.
 The checker and the proof are later steps; here only the statement is fixed:
 
-* `Correct S M E O c`: the IL meaning of `S` (formal IL, `Formal/Semantics.lean`, read through
+* `Correct S M E O c V`: the IL meaning of `S` (formal IL, `Formal/Semantics.lean`, read through
   `toFormal`) and the Maude meaning of `M` (`Maude/Semantics.lean`) agree, through the
   certificate `c` that `check` returns (value encoding and the operator of each
   definition and relation).
@@ -20,9 +20,8 @@ The checker and the proof are later steps; here only the statement is fixed:
   the declaration-directed values of a type (`ValOf`).
 * `CheckSound check`: whenever `check` accepts, `Correct` holds, under the stated
   assumptions only (`Maude/Assumptions.lean` and `ILOracle`).
-* `exec_bisim`: for the model-checking driver
-  `crl [step] : exec(C) => exec(C2) if Step(C) => C2` (`wasm2maude/modelcheck-runtime.maude`),
-  `Correct` makes the encoding a bisimulation between IL `Step` transitions and Maude
+* `Exec.lean` (`exec_bisim`): for the driver `crl [step] : exec(C) => exec(C2) if Step(C) => C2`,
+  `Correct` makes the encoding a strong bisimulation between IL `Step` transitions and Maude
   transitions between `exec` states.
 
 "Agree" is set equality of results (`DefCorrect`, `RelCorrect`): every Maude result is an IL
@@ -31,6 +30,9 @@ nondeterminism (several results) are preserved.
 -/
 
 namespace Goal
+
+set_option linter.unusedSectionVars false
+variable [Maude.Mbs]
 
 open Formal
 
@@ -51,8 +53,13 @@ structure ILOracle (S : IL.Script) where
   bi : Builtins
   /-- There is always a fresh name. -/
   fresh_inf : ∀ xs : List Id, ∃ x, fresh x ∧ x ∉ xs
-  /-- The oracle only answers for built-in definitions. -/
-  bi_only : ∀ x as v, bi x as v → x ∈ builtinDefs S
+  /-- The oracle only answers for built-in definitions and `otherwise` conditions. -/
+  bi_only : ∀ x as v, bi x as v → x ∈ builtinDefs S ∨ ∃ y k, x = FromIL.otherwiseId y k
+  /-- `otherwise` (`FromIL.expandElse`): the condition of rule `k` of relation `y` is `true`
+      exactly on the inputs to which no earlier rule of `y` applies. -/
+  otherwise : ∀ F, FromIL.script S = .ok F → ∀ y k, let x := FromIL.otherwiseId y k
+    lookupRel (FromIL.storeOf F) x ≠ none → ∀ v r, IsVal v →
+      (bi x [.exp v] r ↔ r = .bool true ∧ ¬ RelHolds fresh bi (FromIL.storeOf F) x [] v)
 
 /-! ## The certificate -/
 
@@ -64,6 +71,13 @@ inductive RelMode where
   | func (op : Maude.Name) (nIn : Nat) (resultSort : Maude.Name)
   /-- `Check`: a Boolean operator on all components, `op(args) ⟶* true`. -/
   | check (op : Maude.Name)
+
+/-- The inputs on which a relation has to agree: `V x ins`. Intended: the inputs that arise
+from valid configurations. On others the translation makes no promise: a call without a
+result inside a comparison is a failing premise in IL, but a stuck term, hence different from
+every value, in Maude (`docs/TRANSLATION.md`, "a specification does not use a missing result
+as a branch condition"). -/
+abbrev Scope := Id → List Exp → Prop
 
 /-- What `check` returns when it accepts. -/
 structure Cert where
@@ -103,8 +117,12 @@ def outVal : List Exp → Exp
 
 /-! ## Values of a type -/
 
-/-- The values of a type, read off the declarations of the store `S` (non-parametric types
-with one instance `INST [] [] deftyp`, built-in types, tuples, iterations). Like `Ok_exp`,
+def isExpParam : Param → Bool | .exp .. => true | _ => false
+
+/-- The values of a type, read off the declarations of the store `S` (types without type
+parameters, built-in types, tuples, iterations). Expression arguments are
+ignored: a type family has the values of all its instances, and `uN(32)` and `uN(64)` have the same `ValOf`-values, a superset of the real ones, so
+totality (`EncOk.total`) says more than needed. Like `Ok_exp`,
 case premises are not checked (`Ok_exp/INJ` checks only the value's own `quantprems`).
 `Ok_exp` itself is not used: relating it to the declared cases goes through `Ok_exp/conv`
 (`Eq_typ`, a common reduct), which would need confluence of formal type reduction. -/
@@ -124,21 +142,24 @@ inductive ValOf (S : Store) : Typ → Exp → Prop where
   | tup {tbs : List TypBind} {vs : List Exp} (hl : vs.length = tbs.length)
       (h : ∀ i (h₁ : i < vs.length) (h₂ : i < tbs.length), ValOf S tbs[i].t vs[i]) :
       ValOf S (.tup tbs) (.tup vs)
-  | syn {x : Id} {t : Typ} {v : Exp} (hx : lookupTyp S x = some ⟨[], [.mk [] [] (.alias_ t)]⟩)
-      (h : ValOf S t v) : ValOf S (.var x []) v
-  | inj {x : Id} {tcs : List TypCase} {m : Mixop} {t' : Typ} {qp : QuantPrems} {e : Exp} (t : Typ)
-      (hx : lookupTyp S x = some ⟨[], [.mk [] [] (.variant tcs)]⟩) (hm : .mk m (.mk t' qp) ∈ tcs)
-      (h : ValOf S t' e) : ValOf S (.var x []) (.inj t m e (some trueqpr))
-  | str {x : Id} {tfs : List TypField} {efs : List ExpField} (t : Typ)
-      (hx : lookupTyp S x = some ⟨[], [.mk [] [] (.struct tfs)]⟩) (hl : efs.length = tfs.length)
+  | syn {x : Id} {as : List Arg} {ps : List Param} {insts : List Inst} {qs : List Param} {ias : List Arg} {t : Typ} {v : Exp}
+      (hx : lookupTyp S x = some ⟨ps, insts⟩) (hp : ps.all isExpParam = true) (hi : .mk qs ias (.alias_ t) ∈ insts)
+      (h : ValOf S t v) : ValOf S (.var x as) v
+  | inj {x : Id} {as : List Arg} {ps : List Param} {insts : List Inst} {qs : List Param} {ias : List Arg} {tcs : List TypCase} {m : Mixop} {t' : Typ} {qp : QuantPrems} {e : Exp} (t : Typ)
+      (hx : lookupTyp S x = some ⟨ps, insts⟩)
+      (hp : ps.all isExpParam = true) (hi : .mk qs ias (.variant tcs) ∈ insts) (hm : .mk m (.mk t' qp) ∈ tcs)
+      (h : ValOf S t' e) : ValOf S (.var x as) (.inj t m e (some trueqpr))
+  | str {x : Id} {as : List Arg} {ps : List Param} {insts : List Inst} {qs : List Param} {ias : List Arg} {tfs : List TypField} {efs : List ExpField} (t : Typ)
+      (hx : lookupTyp S x = some ⟨ps, insts⟩)
+      (hp : ps.all isExpParam = true) (hi : .mk qs ias (.struct tfs) ∈ insts) (hl : efs.length = tfs.length)
       (ha : ∀ i (h₁ : i < efs.length) (h₂ : i < tfs.length),
         efs[i].a = tfs[i].a ∧ efs[i].qp = some trueqpr)
       (h : ∀ i (h₁ : i < efs.length) (h₂ : i < tfs.length), ValOf S tfs[i].tp.t efs[i].e) :
-      ValOf S (.var x []) (.str t efs)
+      ValOf S (.var x as) (.str t efs)
 
 section
 variable (S : Store) (M : Maude.Module) (E : Maude.Engine) (fr : Id → Prop) (bi : Builtins)
-  (c : Cert)
+  (c : Cert) (V : Scope)
 
 /-- The encoding is a faithful representation of IL values. -/
 structure EncOk : Prop where
@@ -183,32 +204,35 @@ def RelInputsCovered (r : RelDef) : RelMode → Prop
   | .func _ nIn _ => ∀ t ∈ (relComps r.t).take nIn, t ∈ c.inputTypes
   | .check _ => ∀ t ∈ relComps r.t, t ∈ c.inputTypes
 
-/-- A relation `x` (declared as `r`) with mode `m`. For `func`, the Maude results of `op(ins)`
-are exactly the IL outputs, and every result-sort term Maude reaches is a represented value (no
-junk results for a rewrite condition `op(C) => C2` to pick up). -/
+/-- A relation `x` (declared as `r`) with mode `m`, on the inputs in the scope `V`. For `func`, the Maude results of `op(ins)`
+are exactly the IL outputs that are values (the relation also holds for unevaluated outputs), and every result-sort term Maude reaches is a represented value (no
+junk results for a rewrite condition `op(C) => C2` to pick up); every represented output has
+the result sort (so that `C2` can match it). -/
 def RelCorrect (x : Id) (r : RelDef) : RelMode → Prop
   | .func op nIn rs =>
-    (∀ ins ts outs, EncAll c ((relComps r.t).take nIn) ins ts → ins.length = nIn →
+    (∀ ins ts outs, EncAll c ((relComps r.t).take nIn) ins ts → ins.length = nIn → V x ins →
+      outs.length = ((relComps r.t).drop nIn).length → (∀ v ∈ outs, IsVal v) →
       (MaudeResults M E c (outTyp r nIn) (.app op ts) (outVal outs) ↔
         RelHolds fr bi S x [] (.tup (ins ++ outs)))) ∧
-    (∀ ins ts t₀ w, EncAll c ((relComps r.t).take nIn) ins ts → ins.length = nIn →
+    (∀ ins ts t₀ w, EncAll c ((relComps r.t).take nIn) ins ts → ins.length = nIn → V x ins →
       E.red (.app op ts) = some t₀ → Maude.RJ M E (.star t₀ w) → Maude.HasSort M w rs →
-      ∃ v tv, c.enc (outTyp r nIn) v tv ∧ Maude.AxEq M w tv)
+      ∃ v tv, c.enc (outTyp r nIn) v tv ∧ Maude.AxEq M w tv) ∧
+    (∀ v t, c.enc (outTyp r nIn) v t → Maude.HasSort M t rs)
   | .check op =>
-    ∀ args ts, EncAll c (relComps r.t) args ts →
+    ∀ args ts, EncAll c (relComps r.t) args ts → V x args →
       (MaudeResults M E c boolT (.app op ts) (.bool true) ↔ RelHolds fr bi S x [] (.tup args))
 
 end
 
 /-- Everything `check` promises for the IL script `S` and the Maude module `M`. -/
-structure Correct (S : IL.Script) (M : Maude.Module) (E : Maude.Engine) (O : ILOracle S) (c : Cert) :
-    Prop where
+structure Correct (S : IL.Script) (M : Maude.Module) (E : Maude.Engine) (O : ILOracle S) (c : Cert)
+    (V : Scope) : Prop where
   formal : ∃ F, FromIL.script S = .ok F ∧
     let st := FromIL.storeOf F
     EncOk st M E c ∧
     (∀ x f, c.defOp x = some f → x ∉ builtinDefs S → DefCorrect st M E O.fresh O.bi c x f) ∧
     (∀ x m, c.relMode x = some m → ∃ r, lookupRel st x = some r ∧ RelInputsCovered c r m ∧
-      RelCorrect st M E O.fresh O.bi c x r m)
+      RelCorrect st M E O.fresh O.bi c V x r m)
 
 /-- Assumptions on the `hint(builtin)` definitions: Maude's implementation
 (`translator/builtins/*.maude`) gives the oracle's results. These are tested with the
@@ -220,55 +244,16 @@ def BuiltinsAgree (S : IL.Script) (M : Maude.Module) (E : Maude.Engine) (O : ILO
 
 /-- **The goal.** `check` is sound if, whenever it accepts, the IL script and the Maude
 module behave the same, for every Maude engine and IL oracle that satisfy the assumptions.
-Proved for the actual `check` in steps 7–14. -/
+Proved for the actual `check` in steps 7–14. `check` covers no relation yet; when it does, `V`
+will have to be closed under the relation premises of the rules. -/
 def CheckSound (check : IL.Script → Maude.Module → Except String Cert) : Prop :=
   ∀ S M c, check S M = .ok c →
-    ∀ (E : Maude.Engine) (O : ILOracle S),
+    ∀ (E : Maude.Engine) (O : ILOracle S) (V : Scope),
       E.Sound M → Maude.Hooks M E → BuiltinsAgree S M E O c →
-      Correct S M E O c
+      Correct S M E O c V
 
-/-! ## Consequence for model checking -/
+/-! ## Consequence for model checking
 
-open Maude in
-/-- The driver (checked syntactically): `exec` is a constructor with a frozen argument, no
-equation rewrites an `exec` term, the rule `crl [step] : exec(C) => exec(C2) if Step(C) => C2`
-is present, and every other rule for `exec` leaves the `exec` states (e.g. `[finished]`). -/
-structure DriverShape (M : Module) (exec stepOp rs : Name) : Prop where
-  frozen : Frozen M exec 0
-  no_eq : ∀ e ∈ M.eqs, topOp e.lhs ≠ some exec
-  step_rule : ∃ r ∈ M.rls, ∃ C C2, r.lhs = .app exec [.var C rs] ∧ r.rhs = .app exec [.var C2 rs] ∧
-    r.cond = [.rw (.app stepOp [.var C rs]) (.var C2 rs)] ∧ C ≠ C2
-  others : ∀ r ∈ M.rls, topOp r.lhs = some exec →
-    (∃ C C2, r.lhs = .app exec [.var C rs] ∧ r.rhs = .app exec [.var C2 rs] ∧
-      r.cond = [.rw (.app stepOp [.var C rs]) (.var C2 rs)]) ∨ topOp r.rhs ≠ some exec
-  /-- No rule applies at the top of an arbitrary term (every left-hand side has an operator). -/
-  rules_rooted : ∀ r ∈ M.rls, topOp r.lhs ≠ none
-  /-- `exec` is a plain constructor: no built-in, no axioms. -/
-  plain : ∀ d ∈ M.ops, d.name = exec → ∀ a ∈ d.attrs, a = .ctor ∨ ∃ ns, a = .frozen ns
-
-open Maude in
-/-- With `Correct`, the IL transition system of the relation `step` (states: values of the
-configuration type `τ`, `c ⟶ c'` iff `step: c ~> c'` holds) and the Maude transition system on `exec` states are
-bisimilar through the encoding: every IL step is matched by one Maude transition and vice
-versa. A strong bisimulation preserves every LTL and CTL* property whose atomic
-propositions are evaluated on the IL value of a state. Stated here; proved in step 14. -/
-def ExecBisim (S : IL.Script) (M : Module) (E : Engine) (O : ILOracle S) (c : Cert)
-    (step : Id) (τ : Typ) (exec rs : Name) : Prop :=
-  ∀ F, FromIL.script S = .ok F →
-    ∀ v t, c.enc τ v t → HasSort M t rs →
-      ∀ u, (Step M E (.app exec [t]) (.app exec [u]) ↔
-        ∃ v' t', RelHolds O.fresh O.bi (FromIL.storeOf F) step [] (.tup [v, v']) ∧ c.enc τ v' t' ∧
-          AxEq M u t')
-
-open Maude in
-/-- The model-checking consequence of `Correct` (proof: step 14). -/
-theorem exec_bisim (S : IL.Script) (M : Module) (E : Engine) (O : ILOracle S) (c : Cert)
-    (step : Id) (τ : Typ) (exec stepOp rs : Name)
-    (hc : Correct S M E O c) (hE : E.Sound M)
-    (hτ : ∀ F, FromIL.script S = .ok F → ∃ r, lookupRel (FromIL.storeOf F) step = some r ∧
-      relComps r.t = [τ, τ])
-    (hm : c.relMode step = some (.func stepOp 1 rs)) (hd : DriverShape M exec stepOp rs) :
-    ExecBisim S M E O c step τ exec rs := by
-  sorry
+Proved in `Exec.lean` (`exec_bisim`): `Correct` makes the encoding a strong bisimulation. -/
 
 end Goal

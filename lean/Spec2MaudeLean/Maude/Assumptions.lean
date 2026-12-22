@@ -18,7 +18,23 @@ holds for every engine that satisfies them.
 
 namespace Maude
 
+variable [Mbs]
+
+/-- Maude's natural number literals: `0`, `s_(0)`, `s_^n(0)` (`NAT`, `iter` attribute). -/
+def natLit : Nat → Term
+  | 0 => .const "0" "Zero"
+  | 1 => .app "s_" [.const "0" "Zero"]
+  | n + 2 => .app (iterName "s_" (n + 2)) [.const "0" "Zero"]
+
+/-- Maude's integer literals: a natural number, or `-_` of a nonzero one (`INT`). -/
+def intLit : Int → Term
+  | .ofNat n => natLit n
+  | .negSucc n => .app "-_" [natLit (n + 1)]
+
 structure Engine.Sound (M : Module) (E : Engine) : Prop where
+  /-- A membership axiom applies when its condition holds (evaluated by `reduce`). -/
+  mbs : ∀ {q σ}, q ∈ M.mbs →
+    (Mbs.holds M q σ ↔ (SubstOk M σ ∧ Binds σ q.term) ∧ ∃ σ', CondE M E σ q.cond σ')
   /-- `reduce` only takes equational steps. -/
   red_sound : ∀ {t u}, E.red t = some u → EqStar M E t u
   /-- `reduce` returns canonical forms. -/
@@ -29,12 +45,9 @@ structure Engine.Sound (M : Module) (E : Engine) : Prop where
       constructors (built-in constructors such as `s_` and `0` build values). -/
   builtin_special : ∀ {t u}, E.builtin t u →
     ∃ f as d, t = .app f as ∧ d ∈ M.ops ∧ d.name = f ∧ IsSpecial d ∧ Attr.ctor ∉ d.attrs
-
-/-- Maude's natural number literals: `0`, `s_(0)`, `s_^n(0)` (`NAT`, `iter` attribute). -/
-def natLit : Nat → Term
-  | 0 => .const "0" "Zero"
-  | 1 => .app "s_" [.const "0" "Zero"]
-  | n + 2 => .app (iterName "s_" (n + 2)) [.const "0" "Zero"]
+  /-- `-_` on a nonzero natural number is the constructor of negative integers
+      (`op -_ : NzNat -> NzInt [ctor special]`): it does not reduce. -/
+  neg_literal : ∀ {a u} (n : Nat), AxEq M a (natLit (n + 1)) → ¬ E.builtin (.app "-_" [a]) u
 
 def trueT : Term := .const "true" "Bool"
 def falseT : Term := .const "false" "Bool"

@@ -118,7 +118,7 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   `Maude/Examples.lean`(`sorry` 0): 리스트 결합/항등, 한 패턴의 서로 다른 두 매칭,
   보통 방정식, `owise` 방정식, 규칙 뒤 `reduce`까지의 전이.
   `lake exe maude-fragment`: 1.0/2.0/3.0의 평탄화 모듈이 모델링한 범위 안에 있음
-  (membership 0, idem 0, owise 21/29/41, 재작성 조건 8/10/12). 처음에는 공리를 이름으로만
+  (membership 0 — 2026-12-10의 builtins 변경 뒤로는 62/78/100, 아래 2026-12-22 절 —, idem 0, owise 21/29/41, 재작성 조건 8/10/12). 처음에는 공리를 이름으로만
   찾았는데, 이 검사가 `_+_`, `_*_`, `_;_`, `max`, `min`이 kind마다 다른 공리를 가진다는
   것을 잡아 kind별 선언으로 고쳤다.
 - 2026-12-09: 6단계 (사용자 검토 대기). `Spec2MaudeLean/Goal.lean`에 목표 정리 문장.
@@ -231,3 +231,61 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   처럼 변수 매칭 → 인코딩의 sort 보조정리, 공리 아래 plain 연산자 인자 분해(매칭 σ가 인자와
   `=_A`), 호출된 def의 `closed_correct`와 합성(`red(M(t)) = red(signif(t))`, 안 맞으면
   `signif(t)`에서 멈춤 → 결과 없음), 인자의 STR 없음, 그다음 `Check.lean` 통합·tv-check·음성 검사.
+
+## 2026-12-22 이후: hint를 끈 출력의 bisimulation
+
+교수님 요청으로 재개. 목표는 두 개다.
+
+1. SpecTec IL ↔ 최적화 hint를 끈 Maude (strong bisimulation).
+2. hint를 끈 Maude ↔ `k_heatcool_proper`를 켠 Maude (아직 시작 안 함).
+
+끄는 hint: `scripts/strip-hints.py`의 `HINTS`. `scripts/check-hintfree.sh`가 번역, 내보내기,
+드라이버 검사를 한다. hint를 끈 `Step/ctxt-instrs`는 원본 premise 순서대로 `Step`을 가드보다
+먼저 불러서 Maude 실행은 stack overflow가 난다. 관계의 뜻은 조건 순서와 무관하므로 1번
+증명에는 영향이 없다.
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| H1 | `RelCorrect` ⇒ IL `Step`과 `exec` 전이가 strong bisimulation (`exec_bisim`) | 증명됨 |
+| H2 | H1의 드라이버 가정을 실제 모듈에서 검사 (`driverB_sound`, `driver-check`) | 증명됨, 1.0/2.0/3.0 통과 |
+| H3 | IL relation = 규칙 instance + 각 premise 성립 (`RelIL.lean`) | 증명됨 (아래 제한) |
+| H4 | rule의 `otherwise`를 "앞 규칙이 안 맞을 때"로 (MAP.md 결정 e) | 됨 (oracle 존재는 미증명) |
+| H4' | 목표를 올바른 상태로 좁히기 (`Goal.Scope`) | 됨 |
+| H5 | `config`, `instr`, `store`의 값 인코딩 | 타입 1.0 87/88, 2.0 126/142, 3.0 134/186 (`tv-check`) |
+| H6a | `RelCorrect` ⇐ 규칙 하나씩의 정확성 (`relCorrect_of_rules`, `rulesComplete_of`) | 증명됨 |
+| H6b | 변수도 전제도 없는 규칙 (`closedB_correct`) | 증명됨, `Step_pure`에서 1.0 2/29, 2.0 2/54, 3.0 3/78 |
+| H6c | 변수 있는 규칙 (`Step_pure`/`Step_read`/`Step`의 나머지 전부) | 안 함 (보조정리만: `RelEv`, `View`) |
+| H7 | 보조 함수 (처음에는 가정, 하나씩 증명) | 닫힌 def만 (9단계) |
+
+- **아직 bisimulation이 증명된 것은 아니다.** H1은 "`Step`이 올바르게 번역됐다면"이라는
+  조건부 정리이고, 그 조건 `RelCorrect`는 H5–H7이 끝나야 나온다.
+- H4': 관계는 범위 `V` 안의 입력에서만 같으면 된다. `V`는 "올바른 상태"를 뜻하는 매개변수다.
+  세 버전의 `.spectec`에 `Config_ok` 같은 관계가 없어서 구체적 정의는 아직 없다. `exec_bisim`은
+  "`V`인 상태에서 한 걸음 가면 다시 `V`"(type preservation)를 가정으로 받는다.
+  실제 초기 상태가 `V`에 들어가야 의미가 있다 (`V`가 비면 정리가 공허하다).
+- H5에서 한 것: 인스턴스가 하나이고 타입 매개변수가 없는 타입(`uN(N)`, `iN(N)`, `loadop_`)은
+  매개변수를 무시하고 표현한다 (Maude 항에 매개변수가 없다).
+- H5에서 남은 것: 1.0은 타입 매개변수가 있는 `list(X)`뿐이고 `config`까지 인코딩된다.
+  2.0의 16개, 3.0의 52개는 `tv-check`가 이유와 함께 출력한다.
+- H6에서 한 것 (2026-12-22):
+  - `SubstEx.lean` `subst_ex`: `NOT` 전제가 없는 모든 구문에 치환 결과가 있다. formal IL은 관계의
+    모든 규칙을 한꺼번에 치환하므로, 규칙 하나를 적용할 때도 이것이 필요하다.
+  - `RelClosed.lean`: 규칙 하나의 instance `InstOf`, 변수 없는 규칙의 양방향 정확성.
+  - `RelEv.lean`: IL 식의 계산 결과의 모양 (list, tuple, inj, `++`, 비교, 반복 등).
+  - `View.lean`: `__` 수열을 원소들로 나누고, 공리 아래 같으면 원소도 같다는 것.
+- Maude 모델 수정 (2026-12-22): 2026-12-10에 `translator/builtins`에 들어온 membership axiom(`mb`)이
+  모델에 없었고 `check`도 거부하지 않았다. `HasSort.mb`와 매개변수 `Mbs`(조건이 성립하는지, 뜻은
+  `Assumptions.lean`의 `Engine.Sound.mbs`)로 넣고, 모든 모듈 조건을 `mb`까지 검사하게 했다.
+  반례 모듈 (1.0에 `mb` 하나 추가): `Step-pure`, `exec`, record 필드에 대한 것은 거부, `inv-bytes-`는 통과.
+- H6c에 필요한 것: (1) IL 패턴 ↔ Maude 패턴 대응과 양방향 증명, (2) 매칭으로 얻은 값이 IL의 타입
+  조건 `Ok_subst`를 만족함 (`ValOf`에서 `Ok_exp`로), (3) 인코딩된 값의 sort, (4) `typecheck` 조건,
+  (5) `Step`/`Step_read`의 `Z ; instrs`(`_;_` overload), (6) 규칙이 부르는 보조 함수(H7).
+  변수 없는 규칙만으로는 `RelCorrect`가 나오지 않으므로 `check`의 `relMode`는 아직 `none`이다.
+- H3의 제한: 건전성은 묶인 변수의 이름 바꾸기를 허용한 `PremOk`로 끝나고, 완전성은 이름을
+  바꾸지 않은 `PremOk₀`에서 시작한다. 반복 premise가 있는 규칙에서는 이 둘을 이어야 한다.
+- 고친 정의: (1) `Match`가 패턴의 변수만, 모두 묶게 함 (전에는 패턴에 없는 변수를 묶거나 빼먹어도
+  됐음). (2) `exec_bisim`의 문장: `reduce`는 같은 항의 표현 중 하나만 주므로 "모든 표현으로
+  한 걸음"은 거짓이었고, 이를 표현을 공리 아래 같음으로 보는 bisimulation으로 바꿈.
+  (3) `RelCorrect`에 "출력의 표현은 결과 sort를 가진다"를 추가.
+- 음성 검사 (1.0): frozen 제거, `exec` 식 추가, `exec => exec` 규칙 추가, `exec` kind에 항등원
+  연산자 추가, 조건을 `Steps`로 바꿈 → 모두 거부. `[finished]` 규칙 추가 → 통과.

@@ -61,7 +61,6 @@ def frozenAttrs (d : OpDecl) : List Attr :=
 
 def check (m : Module) : List String := Id.run do
   let mut bad : List String := []
-  if !m.mbs.isEmpty then bad := bad ++ [s!"{m.mbs.length} membership axioms"]
   for d in m.ops do
     if d.attrs.any (· == .idem) then bad := bad ++ [s!"idem: {d.name}"]
     if hasFrozen d && d.attrs.any (· == .assoc) then bad := bad ++ [s!"frozen assoc: {d.name}"]
@@ -85,7 +84,7 @@ def check (m : Module) : List String := Id.run do
   return bad.eraseDups
 
 def flatBuiltins : Entry → Option Module
-  | .module true m => if m.name == "WASM-BUILTINS" then some m else none
+  | .module true m => if m.name == "WASM-BUILTINS" || m.name == "STEP-DRIVER" then some m else none
   | _ => none
 
 def main (args : List String) : IO UInt32 := do

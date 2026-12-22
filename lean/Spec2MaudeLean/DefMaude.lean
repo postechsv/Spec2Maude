@@ -53,11 +53,15 @@ end
 
 instance : DecidableEq Term := fun a b => decidable_of_iff _ (tEq_iff a b)
 
+set_option linter.unusedSectionVars false
+variable [Maude.Mbs]
+
 /-! ## The representation ignores annotations -/
 
 theorem enc_sameVal {R : Rep} {mo τ v t} (h : Enc R mo τ v t) : ∀ {v'}, SameVal v v' → Enc R mo τ v' t := by
   induction h with
   | nat n => intro v' hs; cases hs; exact .nat n
+  | int n => intro v' hs; cases hs; exact .int n
   | bool b => intro v' hs; cases hs; exact .bool b
   | list hl _ ih =>
     intro v' hs
@@ -98,6 +102,23 @@ theorem enc_sameVal {R : Rep} {mo τ v t} (h : Enc R mo τ v t) : ∀ {v'}, Same
         rename_i ws
         match ws, hl, hs with
         | [w], _, hs => exact .transp t' hx hc (ih (by simpa using hs 0 (by simp) (by simp)))
+  | whole t hx hc _ ih =>
+    intro v' hs
+    cases hs with
+    | inj _ t' _ _ hs => exact .whole t' hx hc (ih hs)
+  | natw t n hx hc =>
+    intro v' hs
+    cases hs with
+    | inj _ t' _ _ hs =>
+      cases hs with
+      | tup hl hs =>
+        rename_i ws
+        match ws, hl, hs with
+        | [w], _, hs =>
+          have := hs 0 (by simp) (by simp)
+          simp only [List.getElem_cons_zero] at this
+          cases this
+          exact .natw t' n hx hc
   | str t hx hl₁ hl₂ ha _ ih =>
     intro v' hs
     cases hs with
@@ -133,6 +154,7 @@ def encOwn (R : Rep) : Nat → Typ → Exp → Option Term
   | k + 1, τ, v =>
     match τ, v with
     | .op (.num .nat), .num (.nat n) => some (natLit n)
+    | .op (.num .int), .num (.int i) => some (intLit i)
     | .op .bool, .bool b => some (boolTerm b)
     | .iter t .star, .list vs => (vs.mapM fun v => elemW R t (encOwn R k t v)).map (seqT R)
     | .iter t .plus, .list (v :: vs) => ((v :: vs).mapM fun v => elemW R t (encOwn R k t v)).map (seqT R)
@@ -159,6 +181,11 @@ def encOwn (R : Rep) : Nat → Typ → Exp → Option Term
           | some (.transp _ t') =>
             match e with
             | .tup [w] => encOwn R k t' w
+            | _ => none
+          | some (.whole _ t') => encOwn R k t' e
+          | some (.natw _) =>
+            match e with
+            | .tup [.num (.nat n)] => some (.app "#_" [natLit n])
             | _ => none
           | none => none
         | _ => none
@@ -211,6 +238,7 @@ theorem encOwn_sound {R : Rep} : ∀ (k : Nat) {τ : Typ} {v : Exp} {t : Term},
     unfold encOwn at h
     split at h
     · cases h; exact .nat _
+    · cases h; exact .int _
     · cases h; exact .bool _
     · obtain ⟨ts, hts, rfl⟩ := Option.map_eq_some_iff.mp h
       obtain ⟨hl, hi⟩ := elems hts
@@ -271,6 +299,16 @@ theorem encOwn_sound {R : Rep} : ∀ (k : Nat) {τ : Typ} {v : Exp} {t : Term},
             split at h
             · exact .transp ann hx hc (encOwn_sound k h)
             · cases h
+          · rename_i m' t' hf
+            obtain ⟨hc, hm⟩ := find_mixop hf
+            simp only [Case.m] at hm; subst hm
+            exact .whole ann hx hc (encOwn_sound k h)
+          · rename_i m' hf
+            obtain ⟨hc, hm⟩ := find_mixop hf
+            simp only [Case.m] at hm; subst hm
+            split at h
+            · cases h; exact .natw ann _ hx hc
+            · cases h
           · cases h
         · cases h
       · cases h
@@ -326,8 +364,8 @@ def OnlyArgsL : List Term → Prop
   | a :: as => OnlyArgs a ∧ OnlyArgsL as
 end
 
-/-- No equation head other than `f` occurs. -/
-def NoOther (t : Term) : Prop := ∀ g, EqHead M g → g ≠ f → cnt (ind g) t = 0
+/-- No equation head other than `f` occurs, except `-_` as the sign of a literal. -/
+def NoOther (t : Term) : Prop := (∀ g, EqHead M g → g ≠ f → g ≠ "-_" → cnt (ind g) t = 0) ∧ NegOk M t
 
 end
 
@@ -435,11 +473,11 @@ theorem axEq_onlyArgs {M : Module} {f : Name} {os : List Obs} (hO : ObsOk M) (hf
     subst hn
     simp [onlyArgs_app_ne h₁, onlyArgs_app_ne (h₂ _)]
 
-theorem axEq_noOther {M : Module} {f : Name} (hp : ∀ g, EqHead M g → PosOk M g) {t u : Term}
+theorem axEq_noOther {M : Module} {f : Name} (hN : NegMod M) (hp : ∀ g, EqHead M g → PosOk M g) {t u : Term}
     (h : AxEq M t u) (ht : NoOther M f t) : NoOther M f u := by
-  intro g hg hne
+  refine ⟨fun g hg hne hn => ?_, (axEq_negOk hN h).mp ht.2⟩
   have := axEq_pos (hp g hg) h
-  have := ht g hg hne
+  have := ht.1 g hg hne hn
   omega
 
 theorem eqTop_cases {M : Module} {E : Engine} {t u : Term} (h : EqTop M E t u) :
@@ -454,7 +492,7 @@ are ordinary, their left-hand sides `f(Ps)` have no variables and other argument
 modulo `A`, and `f` is not a built-in operator. -/
 theorem no_step {M : Module} {E : Engine} {f : Name} {os : List Obs} (hE : E.Sound M)
     (hp : ∀ g, EqHead M g → PosOk M g) (hr : ∀ st ∈ M.eqs, topOp st.lhs ≠ none) (hO : ObsOk M)
-    (hf : Plain M f) (hpf : PosOk M f)
+    (hN : NegMod M) (hfn : f ≠ "-_") (hf : Plain M f) (hpf : PosOk M f)
     (heq : ∀ st ∈ M.eqs, topOp st.lhs = some f → ¬ IsOwise st ∧
       ∃ Ps, st.lhs = .app f Ps ∧ noVarsL Ps = true ∧ Ps.map (obs M) ≠ os)
     (hs : ∀ d ∈ M.ops, d.name = f → ¬ IsSpecial d) {t u : Term} (h : EqStep M E t u) :
@@ -473,28 +511,47 @@ theorem no_step {M : Module} {E : Engine} {f : Name} {os : List Obs} (hE : E.Sou
         have := (axEq_onlyArgs (os := os) hO hf hpf hm.2).mpr ho
         rw [hl, subst_noVars σ (.app g Ps) (by simpa [noVars] using hv)] at this
         exact hne ((onlyArgs_app.mp this).1 rfl)
-      · have := hn g hEq hgf; omega
+      · by_cases hneg : g = "-_"
+        · subst hneg
+          obtain ⟨_, g', as, hl, ⟨d, hd, hdn, hsp, hct⟩, hne⟩ := hN.eqBelow _ he hg
+          have hEq' : EqHead M g' := .inr ⟨d, hd, hdn, hsp, hct⟩
+          have hgf' : g' ≠ f := fun h => hs d hd (hdn.trans h) hsp
+          have h1 := hn.1 g' hEq' hgf' hne
+          have h2 := (axEq_pos (hp g' hEq') hm.2).mp (by
+            rw [hl]; simp [Term.subst, Term.substs, cnt, cntL, ind])
+          omega
+        · have := hn.1 g hEq hgf hneg; omega
     · have hEq : EqHead M g := .inl ⟨st, he, htop⟩
       by_cases hgf : g = f
       · subst hgf; exact (heq st he htop).1 hor
-      · have := hn g hEq hgf; have := pos_app_self g as; omega
+      · by_cases hneg : g = "-_"
+        · subst hneg; exact (hN.eqBelow _ he htop).1 hor
+        · have := hn.1 g hEq hgf hneg; have := pos_app_self g as; omega
   | builtin h =>
     intro _ hn
     obtain ⟨g, as, d, rfl, hd, hdn, hsp, hc⟩ := hE.builtin_special h
     have hEq : EqHead M g := .inr ⟨d, hd, hdn, hsp, hc⟩
     by_cases hgf : g = f
     · subst hgf; exact hs d hd hdn hsp
-    · have := hn g hEq hgf; have := pos_app_self g as; omega
+    · by_cases hneg : g = "-_"
+      · subst hneg
+        have h2 := hn.2
+        simp only [NegOk, forall_const] at h2
+        obtain ⟨⟨a, n, rfl, ha⟩, _⟩ := h2
+        exact hE.neg_literal n ha h
+      · have := hn.1 g hEq hgf hneg; have := pos_app_self g as; omega
   | cong _ ih =>
     rename_i a _ g xs ys _
     intro ho hn
-    refine ih ((onlyArgs_app.mp ho).2 a (by simp)) fun g' hg' hne => ?_
-    have := hn g' hg' hne
+    have hna := hn.2
+    simp only [NegOk, negOkL_append, NegOkL] at hna
+    refine ih ((onlyArgs_app.mp ho).2 a (by simp)) ⟨fun g' hg' hne hneg => ?_, hna.2.2.1⟩
+    have := hn.1 g' hg' hne hneg
     have := cnt_le_cong (ind g') g xs ys a
     omega
   | ax hax _ ih =>
     intro ho hn
-    exact ih ((axEq_onlyArgs hO hf hpf hax).mp ho) (axEq_noOther hp hax hn)
+    exact ih ((axEq_onlyArgs hO hf hpf hax).mp ho) (axEq_noOther hN hp hax hn)
 
 /-! ## Rules do not apply to representations -/
 
@@ -564,6 +621,25 @@ structure Ent where
 
 def Ent.clause (e : Ent) : Clause := .mk [] (e.ps.map .exp) (.mk e.r [])
 
+mutual
+theorem vars_nil : ∀ t : Term, noVars t = true → t.vars = []
+  | .var .., h => by simp [noVars] at h
+  | .const .., _ => rfl
+  | .app _ as, h => by rw [Term.vars]; exact varsL_nil as (by simpa [noVars] using h)
+theorem varsL_nil : ∀ ts : List Term, noVarsL ts = true → Term.varsL ts = []
+  | [], _ => rfl
+  | t :: ts, h => by
+    simp only [noVarsL, Bool.and_eq_true] at h
+    rw [Term.varsL, vars_nil t h.1, varsL_nil ts h.2]; rfl
+end
+
+theorem callTerm_vars (f : Name × Name) (ts : List Term) (h : noVarsL ts = true) :
+    (callTerm f ts).vars = [] := by
+  obtain ⟨f, s⟩ := f
+  cases ts with
+  | nil => rfl
+  | cons t ts => exact varsL_nil _ h
+
 /-- What `check` establishes for a definition `$x` made of closed clauses, translated to the
 operator `f`. -/
 structure ClosedOk (st : Store) (M : Module) (R : Rep) (inputs : List Typ) (x : Id)
@@ -580,6 +656,7 @@ structure ClosedOk (st : Store) (M : Module) (R : Rep) (inputs : List Typ) (x : 
   hnodup : (ents.map (·.Ps)).Nodup
   hfeq : ∀ q ∈ M.eqs, topOp q.lhs = some f.1 → ¬ IsOwise q ∧ ∃ e ∈ ents, q.lhs = callTerm f e.Ps
   hplain : Plain M f.1
+  hneg : f.1 ≠ "-_"
   hspec : ∀ d ∈ M.ops, d.name = f.1 → ¬ IsSpecial d
   hrl : ¬ RlHead M f.1
   hrlenc : ∀ g, RlHead M g → R.encName g = false
@@ -589,7 +666,7 @@ variable {st : Store} {M : Module} {E : Engine} {R : Rep} {c : Cert} {x : Id} {f
   (hE : E.Sound M) (hp : ∀ g, EqHead M g → PosOk M g) (hr : ∀ st ∈ M.eqs, topOp st.lhs ≠ none)
   (hrp : ∀ g, RlHead M g → PosOk M g) (hrr : ∀ r ∈ M.rls, topOp r.lhs ≠ none) (hR : RepWF R)
   (hMo : ModOk M R)
-  (hh : ∀ g, EqHead M g → R.encName g = false) (hc : c.enc = Enc R .own)
+  (hh : ∀ g, EqHead M g → g ≠ "-_" → R.encName g = false) (hc : c.enc = Enc R .own)
   {ps : List Param} {t : Typ} {ents : List Ent} (h : ClosedOk st M R c.inputTypes x f ps t ents)
 
 theorem nodup_map_inj {α β : Type} {g : α → β} : ∀ {l : List α}, (l.map g).Nodup →
@@ -606,7 +683,7 @@ theorem nodup_map_inj {α β : Type} {g : α → β} : ∀ {l : List α}, (l.map
 include hE hp hr hrp hrr hR hMo hh hc h in
 /-- **Step 9.** A closed definition is translated correctly. -/
 theorem closed_correct (fr : Id → Prop) (bi : Builtins) : DefCorrect st M E fr bi c x f := by
-  obtain ⟨hl, hne, hin, hent, hnodup, hfeq, hplain, hspec, hrl, hrlenc⟩ := h
+  obtain ⟨hl, hne, hin, hent, hnodup, hfeq, hplain, hneg, hspec, hrl, hrlenc⟩ := h
   refine ⟨_, hl, hin, ?_⟩
   intro vs ts hlen ⟨hτ, hvt, hall⟩ v
   simp only at hlen hτ hall
@@ -640,10 +717,10 @@ theorem closed_correct (fr : Id → Prop) (bi : Builtins) : DefCorrect st M E fr
   have L3 : ∀ e ∈ ents, Match' e → ∃ t₀, E.red (callTerm f ts) = some t₀ ∧ AxEq M e.Rt t₀ ∧
       ∀ w, RJ M E (.star t₀ w) → w = t₀ := by
     intro e he hm
-    obtain ⟨_, _, _, _, _, hRt, _, q, hq, hql, hqr, hqc, hqo⟩ := hent e he
+    obtain ⟨_, _, _, _, _, hRt, hnv, q, hq, hql, hqr, hqc, hqo⟩ := hent e he
     have hstep : EqStep M E (callTerm f ts) e.Rt := by
       have := EqStep.top (E := E) (EqTop.ordinary (t := callTerm f ts) (σ := []) (σ' := []) hq hqo
-        ⟨fun _ _ _ h => by simp at h, by rw [subst_nil, hql, L1 e he hm]; exact .refl⟩
+        ⟨⟨fun _ _ _ h => by simp at h, fun x => by simp [hql, callTerm_vars f e.Ps hnv]⟩, by rw [subst_nil, hql, L1 e he hm]; exact .refl⟩
         (by rw [hqc]; exact .nil))
       rwa [subst_nil, hqr] at this
     have hcan := enc_canonical hMo hE hp hr hh hRt
@@ -734,7 +811,7 @@ theorem closed_correct (fr : Id → Prop) (bi : Builtins) : DefCorrect st M E fr
           | ax h' => exact hu.trans h'
           | step hstep _ ih =>
             exfalso
-            refine no_step (os := ts.map (obs M)) hE hp hr hMo.obsOk hplain hfpos
+            refine no_step (os := ts.map (obs M)) hE hp hr hMo.obsOk hMo.neg hneg hplain hfpos
               (fun q hq htop => ?_) hspec hstep ?_ ?_
             · obtain ⟨ho, e, he, hql⟩ := hfeq q hq htop
               have hne' : e.Ps ≠ [] := by
@@ -751,9 +828,13 @@ theorem closed_correct (fr : Id → Prop) (bi : Builtins) : DefCorrect st M E fr
             · refine (axEq_onlyArgs hMo.obsOk hplain hfpos hu).mp ?_
               refine onlyArgs_app.mpr ⟨fun _ => rfl, fun a ha => onlyArgs_of_cnt a ?_⟩
               obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-              exact enc_cnt hMo (henc i (by omega) (by omega) hi) (hh _ hfEq)
-            · refine axEq_noOther hp hu fun g hg hgf => ?_
-              simp only [cnt, ind, ite_eq_right_iff.mpr (fun h => absurd h (Ne.symm hgf)), hts0 g (hh g hg)]
+              exact enc_cnt hMo (henc i (by omega) (by omega) hi) (hh _ hfEq hneg)
+            · refine axEq_noOther hMo.neg hp hu ⟨fun g hg hgf hgn => ?_, ?_⟩
+              · simp only [cnt, ind, ite_eq_right_iff.mpr (fun h => absurd h (Ne.symm hgf)), hts0 g (hh g hg hgn)]
+              · unfold NegOk
+                refine ⟨fun h' => absurd h' hneg, negOkL_iff.mpr fun a ha => ?_⟩
+                obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
+                exact enc_negOk hMo (henc i (by omega) (by omega) hi)
         exact key _ .refl hstar
       have hw' := star_stuck hrp hrr hstar fun g hg => by
         have h1 := axEq_pos (hrp g hg) hax
@@ -763,7 +844,7 @@ theorem closed_correct (fr : Id → Prop) (bi : Builtins) : DefCorrect st M E fr
         omega
       subst hw'
       have h1 := axEq_pos hfpos (hax.trans hw)
-      have h2 := enc_cnt hMo henc' (hh _ hfEq)
+      have h2 := enc_cnt hMo henc' (hh _ hfEq hneg)
       have h3 := pos_app_self f.1 ts
       omega
   · rintro ⟨v', hce, hsv⟩

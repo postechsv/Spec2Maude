@@ -15,8 +15,10 @@ Decisions taken here (`MAP.md` §7):
   bound by a premise itself (`LetPr`, unused).
 * g: `ListN (e, None)` becomes `SUP "" e`; `""` is not an IL identifier.
 * h: `HintD` is dropped (semantic hints are handled separately).
-* e: `ElsePr` becomes formal `ELSE`, whose upstream meaning is `IF true`; the confirmed
-  rule meaning (only when earlier rules do not apply) is not yet expressed (`MAP.md` §9).
+* e: `ElsePr` of rule `k` of a relation `x` becomes `IF $x/otherwise-k(inputs)`
+  (`expandElse`), where `x/otherwise-k` holds of the inputs to which an earlier rule
+  applies. The upstream meaning of `ELSE` is `IF true`, which would let the rule apply
+  always. In a definition `ElsePr` stays `ELSE`: clauses are tried in order.
 
 Information the formal IL does not have is dropped: source regions, the `optyp` of
 operators, the mixop of `RulePr`/`RelD`/`RuleD` and rule names, and hints. The mixop of
@@ -230,10 +232,71 @@ def clause : IL.Clause → M Clause
 def prod : IL.Prod → M Prod
   | .prodD qs g e prs _ => do pure (.mk (← params qs) (← sym g) (.mk (← exp e) (← prems prs)))
 
+/-! ### `otherwise` in rules
+
+`Language.md`: `otherwise` is "the negation of all premises previously used for the same
+left-hand side". The formal IL cannot negate a rule (its quantifiers are existential), so
+the negation is a definition without clauses, whose results the oracle fixes
+(`Goal.ILOracle.otherwise`). The translator does the same with its `...-enabled` operators
+where it cannot write the negation directly (`reld.ml`). -/
+
+def otherwiseId (x : Id) (k : ℕ) : Id := x ++ "/otherwise-" ++ toString k
+
+/-- The input positions of a relation `x: in ~> out`: those left of the infix atom. -/
+def inputCount : IL.Mixop → Option ℕ
+  | .infix l _ _ => some ((mixTokens l).count none)
+  | _ => none
+
+mutual
+def hasElse : Prem → Bool
+  | .else_ => true
+  | .iter p _ _ _ => hasElse p
+  | .not p => hasElse p
+  | _ => false
+end
+
+def takeIn (n : ℕ) : Exp → M Exp
+  | .tup es => pure (.tup (es.take n))
+  | _ => throw "relation conclusion is not a tuple"
+
+def takeInTyp (n : ℕ) : Typ → M Typ
+  | .tup tbs => pure (.tup (tbs.take n))
+  | _ => throw "relation type is not a tuple"
+
+/-- Expand `ELSE` in rule `k`. -/
+def expandRule (x : Id) (n k : ℕ) : Rul → M Rul
+  | .mk qs (.mk e prs) => do
+    let i ← takeIn n e
+    let prs := prs.map fun
+      | .else_ => .if_ (.call (otherwiseId x k) [.exp i])
+      | p => p
+    if prs.any hasElse then throw "nested otherwise"
+    pure (.mk qs (.mk e prs))
+
+/-- The rule restricted to its inputs: it holds where the rule applies. -/
+def appliesRule (n : ℕ) : Rul → M Rul
+  | .mk qs (.mk e prs) => do pure (.mk qs (.mk (← takeIn n e) prs))
+
+/-- A relation declaration without `ELSE`: for each rule `k` with `otherwise`, the relation
+`x/otherwise-k` of the earlier rules on the inputs and the definition that negates it. -/
+def expandElse (x : Id) (ps : List Param) (n? : Option ℕ) (t : Typ) (ruls : List Rul) : M Dec := do
+  let elses := ruls.zipIdx.filter fun (.mk _ (.mk _ prs), _) => prs.any hasElse
+  if elses.isEmpty then pure (.rel x ps t ruls) else
+  let some n := n? | throw s!"{x}: otherwise in a relation without inputs"
+  unless ps.isEmpty do throw s!"{x}: otherwise in a relation with parameters"
+  let ruls ← ruls.zipIdx.mapM fun (r, k) => expandRule x n k r
+  let ti ← takeInTyp n t
+  let aux ← elses.mapM fun (_, k) => do
+    let before ← (ruls.take k).mapM (appliesRule n)
+    pure [.rel (otherwiseId x k) [] ti before,
+          .fun_ (otherwiseId x k) [.exp "_" ti] (.op .bool) []]
+  pure (.rec_ (aux.flatten ++ [.rel x ps t ruls]))
+
 /-- A definition; `HintD` gives `none` (decision h). -/
 def dec : IL.Def → M (Option Dec)
   | .typD x ps insts _ => do pure (some (.typ x (← params ps) (← insts.mapM inst)))
-  | .relD x ps _ t rules _ => do pure (some (.rel x (← params ps) (← typ t) (← rules.mapM rule)))
+  | .relD x ps m t rules _ => do
+    pure (some (← expandElse x (← params ps) (inputCount m) (← typ t) (← rules.mapM rule)))
   | .decD x ps t cls _ => do pure (some (.fun_ x (← params ps) (← typ t) (← cls.mapM clause)))
   | .gramD x ps t prods _ => do pure (some (.gram x (← params ps) (← typ t) (← prods.mapM prod)))
   | .recD ds _ => do pure (some (.rec_ (← decs ds)))

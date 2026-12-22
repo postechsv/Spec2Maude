@@ -94,6 +94,11 @@ def RefreshIter : Iter → Iter → Subst → Prop
   | .plus, it', s => it' = .plus ∧ s = {}
   | .sup x e, it', s => ∃ x', RefreshExpid Fresh x x' s ∧ it' = .sup x' e
 
+/-- The variables bound by an iteration. -/
+def iterVars : Iter → List ExpPull → List Id
+  | .sup y _, eps => y :: eps.map (·.x)
+  | _, eps => eps.map (·.x)
+
 /-- `$subst_fun(s, x)`: `y` if `(x, y) <- s.FUN`, otherwise `x`. -/
 def SubstFun (s : Subst) (x y : Id) : Prop :=
   (x, y) ∈ s.fun_ ∨ ((∀ y', (x, y') ∉ s.fun_) ∧ y = x)
@@ -282,7 +287,11 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
   | exp_CALL (h₁ : SubstFun s x y)
       (hl : as.length = as'.length) (h₂ : All2 (fun a b => SubstR Fresh (.arg s a b)) as as') :
       SubstR Fresh (.exp s (.call x as) (.call y as'))
+  /- GAP G8: the refreshed names of one iteration are pairwise different (`hd`; upstream picks
+     each separately, as in GAP G7) and from the names that `s` puts into the body (`hc`: no
+     capture). Also for grammar symbols and premises. -/
   | exp_ITER (h₁ : RefreshIter Fresh it it' s') (h₂ : RefreshExppulls Fresh eps eps' s'')
+      (hd : (iterVars it' eps').Nodup) (hc : ∀ x ∈ iterVars it' eps', ∀ z, (z, Exp.var x) ∉ s.exp)
       (h₃ : SubstR Fresh (.exp (s ++ s' ++ s'') e e')) (h₄ : SubstR Fresh (.iter s it' it''))
       (hl : eps'.length = eps''.length) (h₅ : All2 (fun a b => SubstR Fresh (.exppull s a b)) eps' eps'') :
       SubstR Fresh (.exp s (.iter e it eps) (.iter e' it'' eps''))
@@ -322,6 +331,7 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
   | sym_ATTR (h₁ : SubstR Fresh (.exp s e e')) (h₂ : SubstR Fresh (.sym s g g')) :
       SubstR Fresh (.sym s (.attr e g) (.attr e' g'))
   | sym_ITER (h₁ : RefreshIter Fresh it it' s') (h₂ : RefreshExppulls Fresh eps eps' s'')
+      (hd : (iterVars it' eps').Nodup) (hc : ∀ x ∈ iterVars it' eps', ∀ z, (z, Exp.var x) ∉ s.exp)
       (h₃ : SubstR Fresh (.sym (s ++ s' ++ s'') g g')) (h₄ : SubstR Fresh (.iter s it' it''))
       (hl : eps'.length = eps''.length) (h₅ : All2 (fun a b => SubstR Fresh (.exppull s a b)) eps' eps'') :
       SubstR Fresh (.sym s (.iter g it eps) (.iter g' it'' eps''))
@@ -353,6 +363,7 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
   /- DEV D4: upstream substitutes into `eq'*`, which is unbound; the comment above that
      clause says `eq*` is already fresh, so `eq*` is used. -/
   | prem_ITER (h₁ : RefreshIter Fresh it it' s') (h₂ : RefreshExppulls Fresh eps eps' s'')
+      (hd : (iterVars it' eps').Nodup) (hc : ∀ x ∈ iterVars it' eps', ∀ z, (z, Exp.var x) ∉ s.exp)
       (h₃ : SubstR Fresh (.refreshPrem pr pr' s'''))
       (h₄ : SubstR Fresh (.prem (s ++ s' ++ s'') pr' pr'')) (h₅ : SubstR Fresh (.iter s it' it''))
       (hl : eps'.length = eps''.length) (h₆ : All2 (fun a b => SubstR Fresh (.exppull s a b)) eps' eps'')

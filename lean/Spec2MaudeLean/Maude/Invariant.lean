@@ -21,6 +21,9 @@ runs on the real module.
 
 namespace Maude
 
+set_option linter.unusedSectionVars false
+variable [Maude.Mbs]
+
 /-! ## Names -/
 
 theorem natToString_inj {n m : Nat} (h : toString n = toString m) : n = m := by
@@ -299,5 +302,129 @@ theorem natLit_star {M : Module} {E : Engine} (hp : ∀ g, RlHead M g → PosOk 
   | refl => rfl
   | trans h _ => cases h with
     | step h₁ _ => exact (natLit_noRule hp hr hh hax h₁).elim
+
+/-! ## Integer literals
+
+`-_` is a constructor on nonzero naturals and a built-in function elsewhere, so its occurrence
+alone does not decide whether a term is canonical. `NegOk` says that every `-_` in a term is
+the sign of a literal. -/
+
+mutual
+def NegOk (M : Module) : Term → Prop
+  | .var .. => True
+  | .const .. => True
+  | .app f as => (f = "-_" → ∃ a n, as = [a] ∧ AxEq M a (natLit (n + 1))) ∧ NegOkL M as
+def NegOkL (M : Module) : List Term → Prop
+  | [] => True
+  | t :: ts => NegOk M t ∧ NegOkL M ts
+end
+
+theorem negOkL_append {M : Module} {xs ys : List Term} :
+    NegOkL M (xs ++ ys) ↔ NegOkL M xs ∧ NegOkL M ys := by
+  induction xs with
+  | nil => simp [NegOkL]
+  | cons x xs ih => simp [NegOkL, ih, and_assoc]
+
+theorem negOkL_iff {M : Module} {ts : List Term} : NegOkL M ts ↔ ∀ t ∈ ts, NegOk M t := by
+  induction ts with
+  | nil => simp [NegOkL]
+  | cons t ts ih => simp [NegOkL, ih]
+
+/-- No axiom is about `-_`; identities are constants. -/
+structure NegMod (M : Module) : Prop where
+  ax : ∀ d ∈ M.ops, d.name = "-_" → Attr.assoc ∉ d.attrs ∧ Attr.comm ∉ d.attrs ∧ Attr.iter ∉ d.attrs ∧
+    ∀ e, Attr.id e ∉ d.attrs ∧ Attr.leftId e ∉ d.attrs ∧ Attr.rightId e ∉ d.attrs
+  idConst : ∀ d ∈ M.ops, ∀ e, Attr.id e ∈ d.attrs ∨ Attr.leftId e ∈ d.attrs ∨ Attr.rightId e ∈ d.attrs →
+    ∃ c s, e = .const c s
+  iterS : ∀ d ∈ M.ops, Attr.iter ∈ d.attrs → d.name = "s_"
+  /-- An equation for `-_` needs another defined operator below it (`- (I / N) = ...`). -/
+  eqBelow : ∀ st ∈ M.eqs, topOp st.lhs = some "-_" → Attr.owise ∉ st.attrs ∧
+    ∃ g as, st.lhs = .app "-_" [.app g as] ∧ (∃ d ∈ M.ops, d.name = g ∧ IsSpecial d ∧ Attr.ctor ∉ d.attrs) ∧ g ≠ "-_"
+
+theorem natLit_negOk {M : Module} (n : Nat) : NegOk M (natLit n) := by
+  rcases n with _ | _ | n
+  · simp [natLit, NegOk]
+  · simp [natLit, NegOk, NegOkL]
+  · have : iterName "s_" (n + 2) ≠ "-_" := ne_iterName (by decide) _
+    simp [natLit, NegOk, NegOkL, this]
+
+theorem axEq_negOk {M : Module} (hM : NegMod M) {t u : Term} : AxEq M t u → (NegOk M t ↔ NegOk M u)
+  | .refl => .rfl
+  | .symm h => (axEq_negOk hM h).symm
+  | .trans h₁ h₂ => (axEq_negOk hM h₁).trans (axEq_negOk hM h₂)
+  | .cong (a := a) (b := b) (f := f) (xs := xs) (ys := ys) h => by
+    have ih := axEq_negOk hM h
+    simp only [NegOk, negOkL_append, NegOkL, ih]
+    refine and_congr_left fun _ => imp_congr_right fun _ => ?_
+    have key : ∀ {a b : Term}, AxEq M a b → (∃ c n, xs ++ a :: ys = [c] ∧ AxEq M c (natLit (n + 1))) →
+        ∃ c n, xs ++ b :: ys = [c] ∧ AxEq M c (natLit (n + 1)) := by
+      rintro a b hab ⟨c, n, he, hc⟩
+      have hl := congrArg List.length he
+      simp at hl
+      obtain rfl := List.eq_nil_of_length_eq_zero (l := xs) (by omega)
+      obtain rfl := List.eq_nil_of_length_eq_zero (l := ys) (by omega)
+      simp at he; subst he
+      exact ⟨b, n, rfl, hab.symm.trans hc⟩
+    exact ⟨key h, key h.symm⟩
+  | .assoc (f := f) (xs := xs) (ys := ys) (zs := zs) hd hn ha _ _ _ => by
+    have hf : f ≠ "-_" := fun h => (hM.ax _ hd (hn.trans h)).1 ha
+    simp [NegOk, negOkL_append, NegOkL, hf, and_assoc]
+  | .comm (f := f) hd hn ha _ _ => by
+    have hf : f ≠ "-_" := fun h => (hM.ax _ hd (hn.trans h)).2.1 ha
+    simp [NegOk, NegOkL, hf, and_comm]
+  | .leftId (f := f) (e := e) hd hn he _ => by
+    have hf : f ≠ "-_" := fun h => by
+      obtain ⟨h1, h2, _⟩ := (hM.ax _ hd (hn.trans h)).2.2.2 e
+      exact he.elim h1 h2
+    obtain ⟨c, s, rfl⟩ := hM.idConst _ hd _ (he.elim .inl (.inr ∘ .inl))
+    simp [NegOk, NegOkL, hf]
+  | .rightId (f := f) (e := e) hd hn he _ => by
+    have hf : f ≠ "-_" := fun h => by
+      obtain ⟨h1, _, h2⟩ := (hM.ax _ hd (hn.trans h)).2.2.2 e
+      exact he.elim h1 h2
+    obtain ⟨c, s, rfl⟩ := hM.idConst _ hd _ (he.elim .inl (.inr ∘ .inr))
+    simp [NegOk, NegOkL, hf]
+  | .iter1 hd hn ha _ => by
+    have := hM.iterS _ hd ha
+    subst hn; rw [this]
+    simp [NegOk, NegOkL, ne_iterName (f := "s_") (g := "-_") (by decide)]
+  | .iterSucc hd hn ha _ => by
+    have := hM.iterS _ hd ha
+    subst hn; rw [this]
+    simp [NegOk, NegOkL, ne_iterName (f := "s_") (g := "-_") (by decide)]
+
+/-- A step of a term whose `-_` are all signs needs the head of another left-hand side. -/
+theorem eqStep_head' {M : Module} {E : Engine} (hE : E.Sound M) (hM : NegMod M)
+    (hp : ∀ g, EqHead M g → PosOk M g) (hr : ∀ st ∈ M.eqs, topOp st.lhs ≠ none) {t u : Term} :
+    EqStep M E t u → NegOk M t → ∃ g, EqHead M g ∧ g ≠ "-_" ∧ 0 < cnt (ind g) t
+  | .top (.ordinary (st := st) (σ := σ) he _ hm _), _ => by
+    obtain ⟨g, hg⟩ : ∃ g, topOp st.lhs = some g := Option.ne_none_iff_exists'.mp (hr st he)
+    by_cases hneg : g = "-_"
+    · subst hneg
+      obtain ⟨_, g', as, hl, hd, hne⟩ := hM.eqBelow _ he hg
+      have hH : EqHead M g' := .inr hd
+      refine ⟨g', hH, hne, (axEq_pos (hp g' hH) hm.2).mp ?_⟩
+      rw [hl]
+      simp [Term.subst, Term.substs, cnt, cntL, ind]; omega
+    · have hH : EqHead M g := .inl ⟨st, he, hg⟩
+      refine ⟨g, hH, hneg, (axEq_pos (hp g hH) hm.2).mp ?_⟩
+      have := cnt_subst_head (ind g) σ hg
+      simp [ind] at this; omega
+  | .top (.owise (f := f) he ho htop _ _ _ _ _), _ =>
+    ⟨f, .inl ⟨_, he, htop⟩, fun h => (hM.eqBelow _ he (h ▸ htop)).1 ho, pos_app_self _ _⟩
+  | .builtin h, hn => by
+    obtain ⟨f, as, d, rfl, hd, hn', hs, hc⟩ := hE.builtin_special h
+    refine ⟨f, .inr ⟨d, hd, hn', hs, hc⟩, ?_, pos_app_self _ _⟩
+    rintro rfl
+    simp only [NegOk, forall_const] at hn
+    obtain ⟨⟨a, n, rfl, ha⟩, _⟩ := hn
+    exact hE.neg_literal n ha h
+  | .cong h', hn => by
+    simp only [NegOk, negOkL_append, NegOkL] at hn
+    obtain ⟨g, hg, hne, hc⟩ := eqStep_head' hE hM hp hr h' hn.2.2.1
+    exact ⟨g, hg, hne, Nat.lt_of_lt_of_le hc (cnt_le_cong _ _ _ _ _)⟩
+  | .ax h₁ h₂, hn => by
+    obtain ⟨g, hg, hne, hc⟩ := eqStep_head' hE hM hp hr h₂ ((axEq_negOk hM h₁).mp hn)
+    exact ⟨g, hg, hne, (axEq_pos (hp g hg) h₁).mpr hc⟩
 
 end Maude

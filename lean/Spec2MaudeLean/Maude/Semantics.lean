@@ -12,7 +12,7 @@ implements: equational logic modulo axioms `A` for equations, rewriting logic fo
   and the `iter` notation (`s_^3(t)` is `s_(s_(s_(t)))`). Assoc operators are flattened in
   metaterms (`'__[a, b, c]`), so `assoc` regroups argument lists.
 * `HasSort`: sorts from operator declarations and subsorts, closed under `AxEq`.
-* `Match p t σ`: `σ` is well-sorted and `σ(p) =_A t`. This is the declarative meaning of
+* `Match p t σ`: `σ` is well-sorted, binds exactly the variables of `p`, and `σ(p) =_A t`. This is the declarative meaning of
   matching modulo axioms; there may be several matches (e.g. for list patterns).
 * Equations step by `EqStep` (any position, modulo `A`); conditions `t = t'`, `p := t`,
   `t : s` are evaluated on canonical forms.
@@ -29,7 +29,11 @@ unique modulo `A` (Church–Rosser and termination). Built-in operators (`specia
 e.g. `_+_` on `Nat`, `_==_`) are C++ code in Maude; their steps are the relation
 `Engine.builtin`, also constrained in `Assumptions.lean`.
 
-Not modelled: membership axioms (`mb`), `idem`, `nonexec`, `frozen` on `assoc` operators,
+Membership axioms (`mb t : s if C`) give sorts, and sorts occur in `AxEq` and `Match`, on which
+reduction is built; `C` in turn is evaluated by reduction. So, like `red`, "`C` holds" is a
+parameter (`Mbs`), whose meaning is an assumption in `Assumptions.lean`.
+
+Not modelled: `idem`, `nonexec`, `frozen` on `assoc` operators,
 `owise` equations for operators with a `strat` attribute, overloads of one kind with
 different axioms, overloads with different `frozen`/`strat`; `lake exe maude-fragment` checks
 that the real modules use none of these. `memo` and `format`/`prec`/`gather` do not change
@@ -110,6 +114,12 @@ set_option relaxedAutoImplicit true
 applies only to arguments in the kind of the declaration that has it (Maude's `_+_` is
 `assoc comm` on `Nat` but not on `Float`), and sorts are closed under the axioms.
 -/
+/-- `holds M q σ`: the membership axiom `q` applies with the substitution `σ`. -/
+class Mbs where
+  holds : Module → Mb → Subst → Prop
+
+variable [Mbs]
+
 mutual
 inductive AxEq (M : Module) : Term → Term → Prop
   | refl : AxEq M t t
@@ -147,6 +157,7 @@ inductive HasSort (M : Module) : Term → Name → Prop
       (hr : d.range = "Universal") :
       HasSort M (.app f as) s
   | sub (h : HasSort M t s) (hs : (s, s') ∈ M.subsorts) : HasSort M t s'
+  | mb (hq : q ∈ M.mbs) (h : Mbs.holds M q σ) : HasSort M (q.term.subst σ) q.sort
   | ax (h : AxEq M t u) (h' : HasSort M u s) : HasSort M t s
 /-- A term fits a declared argument or variable sort: a sort, a kind `[...]`, or `Universal`. -/
 inductive Fits (M : Module) : Term → Name → Prop
@@ -159,12 +170,42 @@ inductive InKind (M : Module) : Term → Name → Prop
   | mk (h : HasSort M t s') (hs : SameKind M s' (baseSort s)) : InKind M t s
 end
 
+/-- The membership axiom `q` is about an operator that satisfies `P`. -/
+def Mb.AppOf (P : Name → Prop) (q : Mb) : Prop := ∃ f as, q.term = .app f as ∧ P f
+
+def Mb.appB (p : Name → Bool) (q : Mb) : Bool :=
+  match q.term with | .app f _ => p f | _ => false
+
+omit [Mbs] in
+theorem Mb.appB_sound {p : Name → Bool} {q : Mb} (h : q.appB p = true) : q.AppOf (p · = true) := by
+  unfold Mb.appB at h
+  split at h
+  · rename_i f as ht; exact ⟨f, as, ht, h⟩
+  · cases h
+
 /-! ## Matching -/
 
 def SubstOk (M : Module) (σ : Subst) : Prop := ∀ x s t, ((x, s), t) ∈ σ → Fits M t s
 
+mutual
+/-- The variables of a term. -/
+def Term.vars : Term → List (Name × Name)
+  | .var x s => [(x, s)]
+  | .const .. => []
+  | .app _ as => Term.varsL as
+def Term.varsL : List Term → List (Name × Name)
+  | [] => []
+  | t :: ts => t.vars ++ Term.varsL ts
+end
+
+/-- `σ` binds exactly the variables of the pattern `p`, as Maude's matcher does. Without
+this, a "match" could bind a variable that is not in the pattern (e.g. the `C2` of
+`exec(C) => exec(C2) if Step(C) => C2` while matching `exec(C)`), or leave one unbound. -/
+def Binds (σ : Subst) (p : Term) : Prop := ∀ x, x ∈ σ.map Prod.fst ↔ x ∈ p.vars
+
 /-- `σ` matches the pattern `p` against `t` modulo axioms. -/
-def Match (M : Module) (p t : Term) (σ : Subst) : Prop := SubstOk M σ ∧ AxEq M (p.subst σ) t
+def Match (M : Module) (p t : Term) (σ : Subst) : Prop :=
+  (SubstOk M σ ∧ Binds σ p) ∧ AxEq M (p.subst σ) t
 
 /-! ## Equations -/
 

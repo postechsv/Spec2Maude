@@ -196,8 +196,13 @@ formal 문법은 OCaml AST와 **같지 않다**. 아래 대응을 Lean 함수(`t
 G1/G2가 없으면 `$f(0) = 1; $f(n) = n`의 `$f(2)`도 계산되지 않는다 (`Examples.lean` 3번).
 
 | G5 | 값 `INJ t op v`/`STR t …`의 타입 주석 `t`는 정규형일 필요가 없고 `INJ-ctx1`이 값 안에서도 `t`를 한 걸음 바꾼다. `CMP EQ`는 문법적으로 비교하므로 주석만 다른 두 값(`INJ u32 …`, `INJ uN(32) …`)에 `false`가 나올 수 있고, 축약 순서에 따라 `true`/`false`가 둘 다 나올 수 있음 | **9단계에서 수정** (`Formal/Semantics.lean`): `CMP EQ/NE`, `MEM`, `Step_expmatch_plain` eq/neq가 `SameVal`로 비교 (SpecTec `Eq.eq_exp`도 타입 note를 무시). 인코딩/`DefCorrect`도 `SameVal`로 말함 (`Goal.lean`) |
-| G6 | `MATCH-guess`(`5-reduction:516`)의 `Ok_subst`(`4-subst:345`)는 추측한 인자를 타입으로만 검사(`Ok_arg/EXP`, `6-typing:583`: `Ok_exp e : t`). 값이 아닌 식이 패턴과 본문에 복사되어 따로 계산될 수 있어, 결과가 여러 개인 def가 있으면 `$M(N) = $signif(N)`도 다른 결과를 낼 수 있음. 또 `s`의 정의역 제한이 없어 함수 이름 치환(`signif` → 다른 함수)까지 추측 가능하고, 한 변수를 두 번 묶으면(`x ↦ 1`, `x ↦ 2`) 패턴의 `x`와 본문의 `x`가 다른 값이 될 수 있음 | **9c에서 수정** (사용자 승인 2026-12-09, `Formal/Semantics.lean` `stepExp_MATCH_guess`의 `hv`, `hd`): 추측한 치환은 그 절의 양화 변수만, 변수마다 한 번(`hn`), 식 변수는 값(`IsVal`)으로 묶음. SpecTec 구현도 계산된 인자를 패턴 변수에 묶음(`il/eval.ml` `match_exp'`). 같은 모양의 `Step_prems/REL`, `Step_quantprems` guess는 10단계에서 정함. upstream 문의는 오타 보고와 함께 나중에 |
+| G6 | `MATCH-guess`(`5-reduction:516`)의 `Ok_subst`(`4-subst:345`)는 추측한 인자를 타입으로만 검사(`Ok_arg/EXP`, `6-typing:583`: `Ok_exp e : t`). 값이 아닌 식이 패턴과 본문에 복사되어 따로 계산될 수 있어, 결과가 여러 개인 def가 있으면 `$M(N) = $signif(N)`도 다른 결과를 낼 수 있음. 또 `s`의 정의역 제한이 없어 함수 이름 치환(`signif` → 다른 함수)까지 추측 가능하고, 한 변수를 두 번 묶으면(`x ↦ 1`, `x ↦ 2`) 패턴의 `x`와 본문의 `x`가 다른 값이 될 수 있음 | **9c에서 수정** (사용자 승인 2026-12-09, `Formal/Semantics.lean` `stepExp_MATCH_guess`의 `hv`, `hd`): 추측한 치환은 그 절의 양화 변수만, 변수마다 한 번(`hn`), 식 변수는 값(`IsVal`)으로 묶음. SpecTec 구현도 계산된 인자를 패턴 변수에 묶음(`il/eval.ml` `match_exp'`). 같은 모양의 `Step_prems/REL`은 G9에서 고침 (`Step_quantprems` guess는 그대로). upstream 문의는 오타 보고와 함께 나중에 |
 | G7 | `$refresh_params`(`4-subst`)는 이름마다 따로 `Fresh_id`를 써서, 한 절의 두 양화 변수가 같은 새 이름이 될 수 있음. 그런 절을 다시 refresh하면 패턴과 본문의 같은 이름이 서로 다른 이름으로 갈려 틀린 결과가 가능 (예: 절 3개 이상인 def에서 `$f(x₁, x₂) = $g(x₁)` → `$f(z, z)` → `$f(a, b) = $g(b)`) | **9c에서 수정** (사용자 승인 2026-12-09, `Formal/Subst.lean` `refreshParams_cons`의 `hd`): 한 매개변수 목록의 새 이름은 서로 다름 |
+| G8 | 반복(`x*`)의 새 색인 변수는 `Fresh_id`이기만 하면 되어 반복 변수 `x`와 같은 이름이 될 수 있음. 그러면 `[7]`을 도는 `x*`가 `[0]`으로 계산됨 (Lean으로 확인) | **10단계에서 수정** (사용자 승인 2026-12-22): `ITER-STAR` 세 규칙(식·전제·패턴)의 `hyp`, `exp/sym/prem_ITER`의 `hd`: 한 반복이 새로 만드는 이름은 서로 다르고, `hc`: 치환이 본문에 넣는 변수 이름과도 다름 |
+| G9 | `Step_prems/REL`의 추측 `s`에 G6과 같은 빈틈. 한 변수를 두 번 묶어, 규칙이 `x ~> x`뿐인 관계에서 `0 ~> 1`이 성립 (Lean으로 확인) | **10단계에서 수정** (사용자 승인 2026-12-22): `stepPrems_REL`의 `hv`, `hn`, `hq` (G6과 같은 조건). `Step_quantprems` guess는 그대로 |
+
+G8의 `hc`는 승인받은 두 조건을 구현하면서 추가한 세 번째 조건이다: 치환이 넣는 변수 `y`가
+반복의 새 이름 `y`에 잡히면(variable capture) 뜻이 바뀐다.
 
 ### 그 밖의 upstream 문제 (아직 손대지 않음)
 
@@ -209,12 +214,13 @@ G1/G2가 없으면 `$f(0) = 1; $f(n) = n`의 `$f(2)`도 계산되지 않는다 (
 
 ### 결정 e, f의 상태
 
-- **e (rule의 otherwise)**: 아직 반영 안 됨. `Semantics`의 `stepPrems_ELSE`는 upstream
-  그대로 `ELSE ~> IF true`. "앞 규칙들이 적용되지 않을 때"는 귀납 정의 안에 부정으로
-  넣을 수 없다 (positivity). 선택지: (1) `toFormal`에서 앞 규칙 전제의 부정을 문법으로
-  만들어 `ELSE` 자리에 넣기 (번역기 `reld.ml` `direct_complement`와 같은 방식) + 그
-  부정이 "적용 안 됨"과 같다는 보조정리, (2) 판단을 층으로 나누기(stratification).
-  10단계(전제)에서 정한다. `toFormal` 결과의 ElsePr 개수: 1.0 1, 2.0 17, 3.0 34.
+- **e (rule의 otherwise)**: 반영함 (2026-12-22). `Holds`는 그대로 두고 `FromIL.expandElse`가
+  규칙 `k`의 `ElsePr`를 `IF $x/otherwise-k(입력)`으로 바꾼다. 관계 `x/otherwise-k`는 앞 규칙들의
+  결론을 입력만 남긴 것이고, 같은 이름의 정의(clause 없음)의 값은 `Goal.ILOracle.otherwise`가
+  "그 관계가 성립하지 않을 때만 `true`"로 정한다. 번역기의 `...-enabled` 연산자와 같은 모양이다.
+  앞 규칙이 `x` 자신에 의존하면 정의가 순환하는데, `scripts/check-otherwise.py`로 1.0 1개, 2.0 17개,
+  3.0 34개 모두 순환이 없음을 확인했다. 이 조건에서 oracle이 실제로 존재한다는 것은 Lean으로
+  증명하지 않았다. 함수 clause의 `ElsePr`는 순서대로 시도하므로 `ELSE` 그대로다.
 - **f (IterPr pull/push)**: `toFormal`은 모든 generator를 pull로 둔다. formal
   `Step_prems/REL`이 rule 양화 변수 전부를 먼저 추측하므로, 이미 묶인 변수 = pull이다.
   실제 집계 (`lake exe il-to-formal data/wasm-V.il.json`): relation rule의 IterPr

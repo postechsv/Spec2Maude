@@ -13,6 +13,7 @@ lake build
 lake exe il-to-formal data/wasm-3.0.il.json  # step 4: `toFormal` on Wasm IL (after step 2's dump)
 lake exe maude-fragment data/wasm-3.0.maude.txt  # step 5: the Maude module is inside the modelled fragment
 lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # steps 7-8: run `check`, list encoded types and accepted definitions
+./scripts/check-hintfree.sh      # translate without optimization hints, export, check the driver
 ```
 
 - `Spec2MaudeLean/IL/Ast.lean`: `spectec/lib/il/ast.ml` in Lean.
@@ -34,7 +35,21 @@ lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # steps 7-8: ru
   matching, equations with `owise`, rules, transitions); `Assumptions.lean`: everything
   assumed about Maude (`reduce`, built-ins); `Examples.lean`: small derivations.
 - `Tools/MaudeFragment.lean`: step-5 fragment check and the list of built-ins in use.
-- `Spec2MaudeLean/Goal.lean`: the goal theorem statement (`Correct`, `CheckSound`, `exec_bisim`).
+- `Spec2MaudeLean/Goal.lean`: the goal theorem statement (`Correct`, `CheckSound`).
+- `Spec2MaudeLean/Exec.lean`: `exec_bisim`: `Correct` makes IL `Step` and the driver
+  `exec(C) => exec(C2) if Step(C) => C2` strongly bisimilar. `ExecCheck.lean`,
+  `Tools/DriverCheck.lean`: a proved-sound test of its assumptions on a real module.
+- `Spec2MaudeLean/RelIL.lean`: a formal IL relation instance holds iff a rule instance has
+  premises that all hold (`relHolds_sound`, `relHolds_complete`); when an `otherwise`
+  premise holds (`premOk_otherwise`).
+- `Spec2MaudeLean/RelRules.lean`, `RelRulesCheck.lean`: `RelCorrect` follows from the
+  correctness of each rule (`relCorrect_of_rules`); `reqB` tests its module conditions.
+- `Spec2MaudeLean/SubstEx.lean`: substitution always has a result (`subst_ex`).
+- `Spec2MaudeLean/RelClosed.lean`: rules without variables and premises are translated
+  correctly (`closedB_correct`; `tv-check` counts them). Other rules are not proved yet.
+- `Spec2MaudeLean/RelEv.lean`, `View.lean`: lemmas for rules with variables (values of IL
+  expressions; the elements of a `__` sequence). Not used by a theorem on rules yet.
+- `scripts/check-otherwise.py`: the `otherwise` rules of an IL dump are not circular.
 - `Spec2MaudeLean/Maude/Invariant.lean`: invariants of equality modulo axioms (operator
   counts), canonicity of natural number literals, no rule steps from them.
 - `Spec2MaudeLean/Maude/Obs.lean`: a normal form `obs` of terms modulo `assoc`/`comm`/`id:`/

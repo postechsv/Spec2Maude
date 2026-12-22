@@ -49,7 +49,7 @@ example : RelHolds Fresh Bi storeR "R" [] (nat 0) := by
       (e' := nat 0) (e'' := nat 0)
       rfl .argsForParams_nil rfl (All2.single (substRule Fresh)) (by simp [rRule])
       (.okSubst (as' := []) (ps' := []) (ss := []) rfl rfl rfl All2.nil All2.nil All3.nil)
-      .refreshPrems_nil rfl All2.nil .exp_num
+      (by simp) (by simp) (by simp) .refreshPrems_nil rfl All2.nil .exp_num
   · refine .reducePrems_step (s := {}) (.stepPrems_IF_ctx
       (.stepExp_CMP_EQ_true (.num _) (.num _) (.num _))) ?_
     exact .reducePrems_step .stepPrems_IF_true .reducePrems_refl

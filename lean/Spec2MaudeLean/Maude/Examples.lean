@@ -20,6 +20,9 @@ import Spec2MaudeLean.Maude.Assumptions
 
 namespace Maude.Examples
 
+set_option linter.unusedSectionVars false
+variable [Maude.Mbs]
+
 open Maude
 
 set_option autoImplicit true
@@ -81,7 +84,7 @@ def pat : Term := cat [.var "L1" "List", .var "X" "Elt", .var "L2" "List"]
 
 /-- First match: `L1 := a, X := b, L2 := c`. -/
 example : Match ListMod pat (cat [a, b, c]) [(("L1", "List"), a), (("X", "Elt"), b), (("L2", "List"), c)] := by
-  refine ⟨?_, ?_⟩
+  refine ⟨⟨?_, by intro x; simp [pat, cat, Term.vars, Term.varsL]⟩, ?_⟩
   · intro x s t h
     simp only [List.mem_cons, Prod.mk.injEq, List.mem_nil_iff, or_false] at h
     rcases h with ⟨⟨-, rfl⟩, rfl⟩ | ⟨⟨-, rfl⟩, rfl⟩ | ⟨⟨-, rfl⟩, rfl⟩
@@ -95,7 +98,7 @@ example : Match ListMod pat (cat [a, b, c]) [(("L1", "List"), a), (("X", "Elt"),
 example : Match ListMod pat (cat [a, b, c])
     [(("L1", "List"), nil), (("X", "Elt"), a), (("L2", "List"), cat [b, c])] := by
   have hbc : HasSort ListMod (cat [b, c]) "List" := hasSort_cat2 (elt_list .const) (elt_list .const)
-  refine ⟨?_, ?_⟩
+  refine ⟨⟨?_, by intro x; simp [pat, cat, Term.vars, Term.varsL]⟩, ?_⟩
   · intro x s t h
     simp only [List.mem_cons, Prod.mk.injEq, List.mem_nil_iff, or_false] at h
     rcases h with ⟨⟨-, rfl⟩, rfl⟩ | ⟨⟨-, rfl⟩, rfl⟩ | ⟨⟨-, rfl⟩, rfl⟩
@@ -173,7 +176,7 @@ theorem hasSort_s (h : HasSort NMod t "N") : HasSort NMod (s t) "N" :=
 /-- `f(z) → s(z)` by the ordinary equation. -/
 theorem eqStep_fz (E : Engine) : EqStep NMod E (f z) (s z) :=
   .top (.ordinary (st := eqZ) (σ := []) (by simp [NMod]) (by simp [IsOwise, eqZ])
-    ⟨by simp [SubstOk], by simp [eqZ, f, z, Term.subst, Term.substs]; exact .refl⟩ .nil)
+    ⟨⟨by simp [SubstOk], by intro x; simp [eqZ, f, z, Term.vars, Term.varsL]⟩, by simp [eqZ, f, z, Term.subst, Term.substs]; exact .refl⟩ .nil)
 
 /-- `t` contains an application of `f`; every equational step needs one. -/
 inductive HasF : Term → Prop
@@ -250,7 +253,7 @@ example {E : Engine} (hE : Engine.Sound NMod E) : EqStep NMod E (f (s z)) (s z) 
     | 0 => simp at h₁ h₂; subst h₁ h₂; exact red_sz hE
     | _ + 1 => simp at h₁
   have hm : Match NMod eqOwise.lhs (.app "f" [s z]) (σX (s z)) :=
-    ⟨substOk_X (hasSort_s hasSort_z), by simp [eqOwise, σX, f, X, Term.subst, Term.substs, Subst.lookup]; exact .refl⟩
+    ⟨⟨substOk_X (hasSort_s hasSort_z), by intro x; simp [eqOwise, σX, f, X, Term.vars, Term.varsL]⟩, by simp [eqOwise, σX, f, X, Term.subst, Term.substs, Subst.lookup]; exact .refl⟩
   have h : EqTop NMod E (f (s z)) (eqOwise.rhs.subst (σX (s z))) :=
     .owise (by simp [NMod]) (by simp [IsOwise, eqOwise]) (by simp [eqOwise, f, topOp]) rfl hr hn hm .nil
   simpa [eqOwise, σX, X, Term.subst, Subst.lookup] using EqStep.top h
@@ -258,7 +261,7 @@ example {E : Engine} (hE : Engine.Sound NMod E) : EqStep NMod E (f (s z)) (s z) 
 /-- The transition `c(z) ⟶ c(s(z))`: the rule gives `c(f(z))`, which reduces to `c(s(z))`. -/
 example {E : Engine} (hE : Engine.Sound NMod E) : Step NMod E (cc z) (cc (s z)) := by
   have h₁ : RJ NMod E (.one (cc z) (rlC.rhs.subst (σX z))) :=
-    .top (by simp [NMod]) ⟨substOk_X hasSort_z, by simp [rlC, σX, cc, X, Term.subst, Term.substs, Subst.lookup]; exact .refl⟩
+    .top (by simp [NMod]) ⟨⟨substOk_X hasSort_z, by intro x; simp [rlC, σX, cc, X, Term.vars, Term.varsL]⟩, by simp [rlC, σX, cc, X, Term.subst, Term.substs, Subst.lookup]; exact .refl⟩
       .cond_nil
   have hrhs : rlC.rhs.subst (σX z) = cc (f z) := by
     simp [rlC, σX, cc, f, X, Term.subst, Term.substs, Subst.lookup]

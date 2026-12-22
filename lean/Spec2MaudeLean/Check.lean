@@ -30,6 +30,9 @@ applies to them, and different literals are different modulo `A`
 
 namespace Check
 
+set_option linter.unusedSectionVars false
+variable [Maude.Mbs]
+
 open Formal Maude Goal
 
 /-! ## Decided conditions -/
@@ -183,7 +186,7 @@ theorem moduleOk_sound {M : Module} (h : moduleOk M = true) : ModuleFacts M := b
 /-! ## The representation table (step 8)
 
 `table` reads the representation of IL values off the store and the module: a shape for each
-non-parametric type with one instance (`rawShapes`), the constructor operator of each variant
+type without type parameters (`rawShapes`; the instances of a type family are merged), the constructor operator of each variant
 case (`findCtor`, by the translator's `Mixop.name` with its `spectec-`/`-type` fallbacks), the
 classes `Nat`/sequence/other (`clsFix`), and the identities `nil`, `EMPTY`. Types that the
 encoding cannot represent are dropped (`localOkB`, record fields with `hint(maude_array)` or
@@ -223,7 +226,7 @@ def mkCase (M : Module) (tys : List Id) : TypCase → Option Case
     if isHoleOnly m then
       match t' with
       | .tup [tb] => some (.transp m tb.t)
-      | _ => none
+      | t' => some (.whole m t')
     else
       (findCtor M tys m (caseArgs t').1.length).map fun (op, srt) =>
         .ctor m op srt (caseArgs t').1 (caseArgs t').2
@@ -233,12 +236,62 @@ def mkShape (M : Module) (tys : List Id) : DefTyp → Option Shape
   | .struct tfs => some (.struct (tfs.map fun f => (f.a, f.tp.t)))
   | .variant tcs => (tcs.mapM (mkCase M tys)).map .variant
 
+/-- A case of one instance of a type family: `%(n)` is represented as `# n`. -/
+def famCase (M : Module) (tys : List Id) : TypCase → Option Case
+  | .mk m (.mk t' qp) =>
+    if isHoleOnly m then
+      match t' with
+      | .tup [.mk _ (.op (.num .nat))] => some (.natw m)
+      | _ => none
+    else mkCase M tys (.mk m (.mk t' qp))
+
+/-- The cases of a type, through aliases and through all instances of a type family. -/
+def famCases (M : Module) (tys : List Id) (st : Store) : Nat → Typ → Option (List Case)
+  | 0, _ => none
+  | k + 1, .var x _ =>
+    match lookupTyp st x with
+    | some ⟨ps, insts⟩ =>
+      if ps.all isExpParam && !insts.isEmpty then
+        (insts.mapM fun
+          | Inst.mk _ _ (.alias_ t) => famCases M tys st k t
+          | Inst.mk _ _ (.variant tcs) => tcs.mapM (famCase M tys)
+          | Inst.mk _ _ (.struct _) => none).map List.flatten
+      else none
+    | none => none
+  | _ + 1, _ => none
+
+/-- The same case without arguments, declared by two instances (`ADD` of `binop_`). -/
+def sameNull : Case → Case → Bool
+  | .ctor m op srt [] tp, .ctor m' op' srt' [] tp' => m == m' && op == op' && srt == srt' && tp == tp'
+  | .natw m, .natw m' => m == m'
+  | _, _ => false
+
+theorem sameNull_eq {c d : Case} (h : sameNull c d = true) : c = d := by
+  unfold sameNull at h
+  split at h <;> simp_all
+
+def dedupC : List Case → List Case
+  | [] => []
+  | c :: cs => if (dedupC cs).any (sameNull c) then dedupC cs else c :: dedupC cs
+
+theorem mem_dedupC {c : Case} : ∀ {cs : List Case}, c ∈ dedupC cs ↔ c ∈ cs
+  | [] => by simp [dedupC]
+  | d :: cs => by
+    unfold dedupC
+    split_ifs with h
+    · rw [mem_dedupC, List.mem_cons]
+      refine ⟨.inr, fun h' => h'.elim (fun e => ?_) id⟩
+      obtain ⟨d', hd', hs⟩ := List.any_eq_true.mp h
+      rw [e, sameNull_eq hs]; exact mem_dedupC.mp hd'
+    · simp [mem_dedupC]
+
 def typeIds (st : Store) : List Id := (st.typ.map (·.1)).eraseDups
 
 def entryOf (st : Store) (M : Module) (x : Id) : Option Shape :=
   match lookupTyp st x with
-  | some ⟨[], [.mk [] [] dt]⟩ => mkShape M (typeIds st) dt
-  | _ => none
+  | some ⟨ps, [.mk _ _ dt]⟩ => if ps.all isExpParam then mkShape M (typeIds st) dt else none
+  | some _ => (famCases M (typeIds st) st 10 (.var x [])).map fun cs => .variant (dedupC cs)
+  | none => none
 
 def rawShapes (st : Store) (M : Module) : List (Id × Shape) :=
   (typeIds st).filterMap fun x => (entryOf st M x).map (x, ·)
@@ -256,36 +309,68 @@ partial def storedTypes : IL.Script → List Id
   | _ :: ds => storedTypes ds
 
 def plainB (M : Module) (f : Name) : Bool :=
-  !assocN M f && !commN M f && !idN M f && f != "s_" && !iterPrefixed "s_" f
+  !assocN M f && !commN M f && !idN M f && f != "s_" && !iterPrefixed "s_" f && f != "_;_"
 
 def notConstB (op srt : Name) : Term → Bool
   | .const c s => !(c == op && s == srt)
   | _ => true
 
 def ctorOkB (M : Module) : Case → Bool
-  | .ctor _ op srt _ _ => op != "__" && plainB M op && (idElems M).all (notConstB op srt)
-  | .transp .. => true
+  | .ctor _ op srt _ _ => op != "__" && op != "#_" && op != "-_" && op != "_;_!" &&
+      (plainB M op || op == "_;_") && (idElems M).all (notConstB op srt)
+  | _ => true
 
-def isTranspB : Case → Bool | .transp .. => true | _ => false
+def isSoloB : Case → Bool | .transp .. => true | .whole .. => true | _ => false
 def isCtorCaseB : Case → Bool | .ctor .. => true | _ => false
+def isNatwB : Case → Bool | .natw _ => true | _ => false
 
 def opsUniqB (cs : List Case) : Bool :=
   cs.all fun c₁ => cs.all fun c₂ => match c₁, c₂ with
     | .ctor m₁ op₁ .., .ctor m₂ op₂ .. => op₁ != op₂ || m₁ == m₂
+    | .natw m₁, .natw m₂ => m₁ == m₂
     | _, _ => true
 
 /-- The conditions of `RepWF` (and `ModOk.ctor`) on one entry. -/
 def localOkB (M : Module) (stored : List Id) : Id × Shape → Bool
   | (_, .syn _) => true
   | (_, .variant cs) => decide (cs.map Case.m).Nodup && opsUniqB cs &&
-      (!(cs.any isTranspB) || cs.length == 1) && cs.all (ctorOkB M)
+      (!(cs.any isSoloB) || cs.length == 1) && cs.all (ctorOkB M)
   | (x, .struct fs) => !stored.contains x && decide (fs.map (·.1)).Nodup
+
+/-- The heads whose terms are not record fields (`foreign`). -/
+def foreignB (M : Module) (g : Name) : Bool :=
+  let K := fieldKind M
+  g == "_;_!" || (g != "_;_" && M.ops.all fun d => d.name != g || (!K.contains d.range && d.range != "Universal"))
+
+/-- `Encode.SemiFirst`, decided. -/
+def semiFirstB (M : Module) (R : Rep) : Typ → Bool
+  | .var x _ =>
+    match R.shape x with
+    | some (.struct _) => foreignB M "{_}"
+    | some (.variant cs) => cs.all fun
+      | .ctor _ op _ (_ :: _) _ => op == "_;_" || foreignB M op
+      | _ => false
+    | _ => false
+  | _ => false
+
+/-- A constructor that shares the name `_;_` with record fields has a first argument that
+tells them apart. -/
+def semiShapeB (M : Module) (R : Rep) : Shape → Bool
+  | .variant cs => cs.all fun
+    | .ctor _ op _ args _ => op != "_;_" || (match args with | t :: _ => semiFirstB M R t | [] => false)
+    | _ => true
+  | _ => true
+
+/-- Drop the types whose constructor `_;_` cannot be told from record fields. -/
+def semiFix (M : Module) (shapes : List (Id × Shape)) : List (Id × Shape) :=
+  (List.range 4).foldl (fun s _ => s.filter fun p => semiShapeB M ⟨s, [], default, default⟩ p.2) shapes
 
 def clsStep (shapes : List (Id × Shape)) (cls : List (Id × Cls)) : List (Id × Cls) :=
   let R : Rep := ⟨shapes, cls, default, default⟩
   shapes.map fun (x, sh) => (x, match sh with
     | .syn t => R.clsOf t
     | .variant [.transp _ t] => R.clsOf t
+    | .variant [.whole _ t] => R.clsOf t
     | _ => .other)
 
 def clsFix (shapes : List (Id × Shape)) : List (Id × Cls) :=
@@ -299,18 +384,19 @@ def table (S : IL.Script) (st : Store) (M : Module) : Option Rep := do
   let nilT ← idOf M "__" none
   let recS ← (M.ops.find? (·.name == "{_}")).bind (·.domain.head?)
   let emptyT ← idOf M "_;_" (some recS)
-  let shapes := (rawShapes st M).filter (localOkB M (storedTypes S))
+  let shapes := semiFix M ((rawShapes st M).filter (localOkB M (storedTypes S)))
   pure ⟨shapes, clsFix shapes, nilT, emptyT⟩
 
 mutual
 def typOkB (C : List Id) : Typ → Bool
   | .op (.num .nat) => true
+  | .op (.num .int) => true
   | .op .bool => true
   | .iter t .star => typOkB C t
   | .iter t .plus => typOkB C t
   | .iter t .quest => typOkB C t
   | .tup tbs => tbsOkB C tbs
-  | .var x [] => C.contains x
+  | .var x _ => C.contains x
   | _ => false
 def tbsOkB (C : List Id) : List TypBind → Bool
   | [] => true
@@ -320,6 +406,8 @@ end
 def caseCompsOkB (C : List Id) : Case → Bool
   | .ctor _ _ _ args _ => args.all (typOkB C)
   | .transp _ t => typOkB C t
+  | .whole _ t => typOkB C t
+  | .natw _ => true
 
 def compsOkB (C : List Id) : Shape → Bool
   | .syn t => typOkB C t
@@ -339,8 +427,10 @@ def classOkB (R : Rep) : Bool :=
   R.shapes.all fun (x, sh) => match sh with
     | .syn t => R.clsOf (.var x []) == R.clsOf t
     | .variant cs =>
-      cs.all (fun | .transp _ t => R.clsOf (.var x []) == R.clsOf t | _ => true) &&
-        (!(cs.all isCtorCaseB) || R.clsOf (.var x []) == .other)
+      cs.all (fun
+        | .transp _ t => R.clsOf (.var x []) == R.clsOf t
+        | .whole _ t => R.clsOf (.var x []) == R.clsOf t
+        | _ => R.clsOf (.var x []) == .other)
     | .struct _ => R.clsOf (.var x []) == .other
 
 def litB : Term → Bool
@@ -350,23 +440,56 @@ def litB : Term → Bool
 
 def isConstB : Term → Bool | .const .. => true | _ => false
 
+/-- The conditions of `ObsOk` on the overloaded `_;_`. -/
+def semiModB (M : Module) : Bool :=
+  let K := fieldKind M
+  M.ops.all (fun d => d.name != "_;_!") && M.subsorts.all (fun p => K.contains p.1 == K.contains p.2) &&
+    M.ops.all (fun d => d.name != "_;_" || !(d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a) ||
+      K.contains (baseSort (d.domain.headD ""))) &&
+    M.ops.all (fun d => !(K.contains d.range || d.range == "Universal") ||
+      if d.name = "_;_" then d.range != "Universal" && !d.domain.isEmpty &&
+        d.domain.all fun s => !isKind s && s != "Universal" && K.contains s
+      else !idN M d.name)
+
 def obsOkB (M : Module) : Bool :=
   (idElems M).all isConstB && M.ops.all (fun d => !(d.attrs.any isIterB) || d.name == "s_") &&
-    M.ops.all fun d => !(d.name == "s_" || iterPrefixed "s_" d.name) ||
-      !(d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a)
+    M.ops.all (fun d => !(d.name == "s_" || iterPrefixed "s_" d.name) ||
+      !(d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a)) && semiModB M &&
+    M.mbs.all fun q => !(fieldKind M).contains q.sort
+
+/-- The conditions of `NegMod`. -/
+def negOkB (M : Module) : Bool :=
+  M.ops.all (fun d => d.name != "-_" || !(d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a || isIterB a)) &&
+    M.eqs.all fun st => match st.lhs with
+      | .const c _ => c != "-_"
+      | .app f as => f != "-_" || (!st.attrs.any isOwiseB && match as with
+        | [.app g _] => g != "-_" && M.ops.any fun d => d.name == g && d.attrs.any isSpecialB && !d.attrs.any isCtorB
+        | _ => false)
+      | _ => true
 
 /-- Everything the encoding needs (`EncOk`) beyond the construction of the table. -/
 def encOkB (M : Module) (R : Rep) (C : List Id) : Bool :=
-  obsOkB M && ["#_", "seq", "_?", "tuple", "{_}", "field"].all (plainB M) && !commN M "__" &&
+  obsOkB M && negOkB M && !foreignB M "field" && R.shapes.all (fun p => semiShapeB M R p.2) &&
+    ["#_", "seq", "_?", "tuple", "{_}", "field", "-_"].all (plainB M) && !commN M "__" &&
     (idElems M).all litB && classOkB R && C.all (shapeOkB R C) &&
-    (eqHeads M).all fun g => !R.encName g
+    (eqHeads M).all fun g => g == "-_" || !R.encName g
 
 /-! ### Soundness of the table checks -/
 
 theorem plainB_sound {M : Module} {f : Name} (h : plainB M f = true) : Plain M f := by
   simp only [plainB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at h
-  obtain ⟨⟨⟨⟨ha, hc⟩, hi⟩, hs⟩, hp⟩ := h
-  exact ⟨ha, hc, hi, hs, hp⟩
+  obtain ⟨⟨⟨⟨⟨ha, hc⟩, hi⟩, hs⟩, hp⟩, hn⟩ := h
+  exact ⟨ha, hc, hi, hs, hp, hn⟩
+
+theorem foreignB_eq (M : Module) (g : Name) : foreignB M g = foreign M (.app g []) := rfl
+
+theorem kind_closed {M : Module} {K : List Name}
+    (h : ∀ p ∈ M.subsorts, K.contains p.1 = K.contains p.2) {s s' : Name} (hs : SameKind M s s') :
+    s' ∈ K → s ∈ K := by
+  induction hs with
+  | refl => exact id
+  | up h' _ ih => intro hk; have := h _ h'; have := ih hk; simp_all
+  | down h' _ ih => intro hk; have := h _ h'; have := ih hk; simp_all
 
 theorem idOf_mem {M : Module} {f : Name} {r : Option Name} {e : Term} (h : idOf M f r = some e) :
     e ∈ idElems M := by
@@ -378,8 +501,26 @@ theorem idOf_mem {M : Module} {f : Name} {r : Option Name} {e : Term} (h : idOf 
 
 theorem obsOkB_sound {M : Module} (h : obsOkB M = true) : ObsOk M := by
   simp only [obsOkB, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨hc, hi⟩, hs⟩ := h
-  refine ⟨fun e he => ?_, fun d hd ha => ?_, fun f hf => ?_⟩
+  obtain ⟨⟨⟨⟨hc, hi⟩, hs⟩, hm⟩, hmb⟩ := h
+  simp only [semiModB, Bool.and_eq_true, List.all_eq_true] at hm
+  obtain ⟨⟨⟨hm1, hm2⟩, hm3⟩, hm4⟩ := hm
+  refine ⟨fun e he => ?_, fun d hd ha => ?_, fun f hf => ?_, fun d hd => by simpa using hm1 d hd,
+    fun s s' h => kind_closed (fun p hp => by simpa using hm2 p hp) h, fun d hd hn ⟨a, ha, hax⟩ => ?_, fun d hd hr => ?_,
+    fun q hq => by simpa using hmb q hq⟩
+  rotate_left 3
+  · have := hm3 d hd
+    have hany : (d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a) = true := List.any_eq_true.mpr ⟨_, ha, hax⟩
+    simpa [hn, hany] using this
+  · have := hm4 d hd
+    have hr' : ((fieldKind M).contains d.range || d.range == "Universal") = true := by
+      rcases hr with hr | hr <;> simp [hr]
+    rw [hr'] at this
+    simp only [Bool.not_true, Bool.false_or] at this
+    split_ifs at this ⊢ with hn
+    · simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, Bool.not_eq_true', List.isEmpty_eq_false_iff,
+        List.all_eq_true, List.contains_eq_mem, decide_eq_true_eq] at this
+      exact ⟨this.1.1, this.1.2, fun s hs => ⟨(this.2 s hs).1.1, (this.2 s hs).1.2, (this.2 s hs).2⟩⟩
+    · simpa using this
   · have := hc e he
     cases e <;> simp [isConstB] at this
     exact ⟨_, _, rfl⟩
@@ -405,7 +546,7 @@ theorem obsOkB_sound {M : Module} (h : obsOkB M = true) : ObsOk M := by
 
 theorem localOk_variant {M : Module} {st : List Id} {x : Id} {cs : List Case}
     (h : localOkB M st (x, .variant cs) = true) :
-    (cs.map Case.m).Nodup ∧ opsUniqB cs = true ∧ (cs.any isTranspB = true → cs.length = 1) ∧
+    (cs.map Case.m).Nodup ∧ opsUniqB cs = true ∧ (cs.any isSoloB = true → cs.length = 1) ∧
       ∀ c ∈ cs, ctorOkB M c = true := by
   simp only [localOkB, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, Bool.not_eq_true',
     beq_iff_eq, List.all_eq_true] at h
@@ -429,6 +570,17 @@ theorem table_wf {M : Module} {stored : List Id} {R : Rep}
     obtain ⟨c, rfl⟩ := List.length_eq_one_iff.mp this
     simp at hc'
     rw [hc']
+  wholeOnly := by
+    intro x cs hx m t hc'
+    have := (localOk_variant (hs _ (lookup_mem hx))).2.2.1 (List.any_eq_true.mpr ⟨_, hc', rfl⟩)
+    obtain ⟨c, rfl⟩ := List.length_eq_one_iff.mp this
+    simp at hc'
+    rw [hc']
+  natwUniq := by
+    intro x cs hx m m' h₁ h₂
+    have := (localOk_variant (hs _ (lookup_mem hx))).2.1
+    simp only [opsUniqB, List.all_eq_true] at this
+    simpa using this _ h₁ _ h₂
   atoms := by
     intro x fs hx
     have := hs _ (lookup_mem hx)
@@ -442,23 +594,66 @@ theorem table_wf {M : Module} {stored : List Id} {R : Rep}
     | syn t => simpa using this
     | struct fs => simpa using this
     | variant cs =>
-      simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
-        beq_iff_eq] at this
-      obtain ⟨h1, h2⟩ := this
-      refine ⟨fun m t ht => by simpa using h1 _ ht, fun hall => ?_⟩
-      rcases h2 with h2 | h2
-      · exfalso
-        obtain ⟨c, hc', hcf⟩ := List.all_eq_false.mp h2
-        obtain ⟨_, _, _, _, _, rfl⟩ := hall c hc'
-        simp [isCtorCaseB] at hcf
-      · exact h2
+      simp only [List.all_eq_true] at this
+      exact ⟨fun m t ht => by simpa using this _ ht, fun m t ht => by simpa using this _ ht,
+        fun ⟨_, _, _, _, _, h⟩ => by simpa using this _ h, fun ⟨_, h⟩ => by simpa using this _ h⟩
+
+theorem negOkB_sound {M : Module} (hO : ObsOk M) (h : negOkB M = true) : NegMod M := by
+  simp only [negOkB, Bool.and_eq_true, List.all_eq_true] at h
+  obtain ⟨h1, h2⟩ := h
+  refine ⟨fun d hd hn => ?_, fun d hd e he => ?_, hO.iterS, fun st hst htop => ?_⟩
+  · have := h1 d hd
+    simp only [hn, bne_self_eq_false, Bool.false_or, Bool.not_eq_true', List.any_eq_false,
+      Bool.or_eq_true, not_or, Bool.not_eq_true] at this
+    refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun e => ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩⟩ <;>
+    · have := this _ h
+      simp [isAssocA, isCommA, isIdAttr, isIterB] at this
+  · exact hO.idConst e (idElem_mem hd he)
+  · have := h2 st hst
+    cases hl : st.lhs with
+    | var => simp [hl, topOp] at htop
+    | const c s => simp [hl, topOp] at htop; simp [hl, htop] at this
+    | app f as =>
+      simp only [hl, topOp, Option.some.injEq] at htop
+      subst htop
+      simp only [hl, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true'] at this
+      obtain ⟨ho, hm⟩ := this
+      refine ⟨fun h => ?_, ?_⟩
+      · have : st.attrs.any isOwiseB = true := List.any_eq_true.mpr ⟨_, h, rfl⟩
+        simp [this] at ho
+      · split at hm
+        · rename_i g bs
+          simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, List.any_eq_true, beq_iff_eq,
+            Bool.not_eq_true'] at hm
+          obtain ⟨hg, d, hd, ⟨hn, a, ha, hsp⟩, hct⟩ := hm
+          refine ⟨g, bs, rfl, ⟨d, hd, hn, ?_, fun h => ?_⟩, hg⟩
+          · cases a <;> simp [isSpecialB] at hsp
+            exact ⟨_, ha⟩
+          · have : d.attrs.any isCtorB = true := List.any_eq_true.mpr ⟨_, h, rfl⟩
+            simp [this] at hct
+        · cases hm
+
+theorem semiFirstB_sound {M : Module} {R : Rep} {t : Typ} (h : semiFirstB M R t = true) : SemiFirst M R t := by
+  unfold semiFirstB at h
+  split at h
+  · split at h
+    · rename_i hx; exact ⟨_, _, _, rfl, hx, by simpa [foreignB_eq] using h⟩
+    · rename_i cs hx
+      refine ⟨_, _, _, rfl, hx, fun c hc => ?_⟩
+      have := List.all_eq_true.mp h c hc
+      split at this
+      · exact ⟨_, _, _, _, _, _, rfl, by simpa [foreignB_eq] using this⟩
+      · cases this
+    · cases h
+  · cases h
 
 theorem table_mod {M : Module} {stored : List Id} {R : Rep}
     (hs : ∀ p ∈ R.shapes, localOkB M stored p = true) (hn : R.nilT ∈ idElems M)
     (he : R.emptyT ∈ idElems M) (h : encOkB M R C = true) : ModOk M R := by
   simp only [encOkB, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨⟨⟨ho, hp⟩, hcm⟩, hl⟩, _⟩, _⟩, _⟩ := h
-  refine ⟨obsOkB_sound ho, fun f hf => plainB_sound (hp f hf), hcm, hn, he, fun e he' => ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨ho, hng⟩, hfd⟩, hsm⟩, hp⟩, hcm⟩, hl⟩, _⟩, _⟩, _⟩ := h
+  have hO := obsOkB_sound ho
+  refine ⟨hO, fun f hf => plainB_sound (hp f hf), negOkB_sound hO hng, by rw [← foreignB_eq]; exact hfd, hcm, hn, he, fun e he' => ?_, ?_⟩
   · have := hl e he'
     cases e with
     | const c s =>
@@ -471,16 +666,25 @@ theorem table_mod {M : Module} {stored : List Id} {R : Rep}
     | _ => exact ⟨by simp, by simp, by simp, fun a h => by simp [qid] at h⟩
   · intro x cs hx m op srt args tp hc'
     have := (localOk_variant (hs _ (lookup_mem hx))).2.2.2 _ hc'
-    simp only [ctorOkB, Bool.and_eq_true, bne_iff_ne, ne_eq, List.all_eq_true] at this
-    obtain ⟨⟨h1, h2⟩, h3⟩ := this
-    refine ⟨h1, plainB_sound h2, fun hm => ?_⟩
-    have := h3 _ hm
-    simp [notConstB] at this
+    simp only [ctorOkB, Bool.and_eq_true, bne_iff_ne, ne_eq, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at this
+    obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := this
+    refine ⟨⟨h1, h2, h3, h4⟩, fun hm => ?_, ?_⟩
+    · have := h6 _ hm
+      simp [notConstB] at this
+    · rcases h5 with h5 | rfl
+      · exact .inl (plainB_sound h5)
+      · have hsh := hsm _ (lookup_mem hx)
+        simp only [semiShapeB, List.all_eq_true] at hsh
+        have := hsh _ hc'
+        simp only [bne_self_eq_false, Bool.false_or] at this
+        split at this
+        · exact .inr ⟨rfl, _, _, rfl, semiFirstB_sound this⟩
+        · cases this
 
 theorem table_names {M : Module} {R : Rep} (h : encOkB M R C = true) :
-    ∀ g, EqHead M g → R.encName g = false := by
-  simp only [encOkB, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true'] at h
-  exact fun g hg => h.2 g (eqHead_mem hg)
+    ∀ g, EqHead M g → g ≠ "-_" → R.encName g = false := by
+  simp only [encOkB, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true', Bool.or_eq_true, beq_iff_eq] at h
+  exact fun g hg hn => (h.2 g (eqHead_mem hg)).resolve_left hn
 
 /-! ## The checker -/
 
@@ -531,7 +735,7 @@ def closedOkB (M : Module) (R : Rep) (x : Name) (f : Name × Name) (ps : List Pa
     decide (ents.map (·.Ps)).Nodup &&
     M.eqs.all (fun q => decide (topOp q.lhs ≠ some x) ||
       ents.any fun e => eqOkB f e q) &&
-    plainB M x && M.ops.all (fun o => o.name != x || !o.attrs.any isSpecialB) &&
+    plainB M x && x != "-_" && M.ops.all (fun o => o.name != x || !o.attrs.any isSpecialB) &&
     !(rlHeads M).contains x && (rlHeads M).all (fun g => !R.encName g)
 
 /-- The Maude names the translator gives the IL name `x`: `_` becomes `-`, and a name taken by
@@ -640,16 +844,16 @@ theorem mapM_some {α β : Type} {f : α → Option β} :
 mutual
 theorem typOkB_sound {C : List Id} : ∀ t, typOkB C t = true → TypOk C t
   | .op (.num .nat), _ => .nat
+  | .op (.num .int), _ => .int
   | .op .bool, _ => .bool
-  | .op (.num .int), h | .op (.num .rat), h | .op (.num .real), h | .op .text, h => by
+  | .op (.num .rat), h | .op (.num .real), h | .op .text, h => by
     simp [typOkB] at h
   | .iter t .star, h => .star (typOkB_sound t (by simpa [typOkB] using h))
   | .iter t .plus, h => .plus (typOkB_sound t (by simpa [typOkB] using h))
   | .iter t .quest, h => .quest (typOkB_sound t (by simpa [typOkB] using h))
   | .iter _ (.sup _ _), h => by simp [typOkB] at h
   | .tup tbs, h => .tup (tbsOkB_sound tbs (by simpa [typOkB] using h))
-  | .var x [], h => .var (by simpa [typOkB] using h)
-  | .var _ (_ :: _), h => by simp [typOkB] at h
+  | .var x _, h => .var (by simpa [typOkB] using h)
   | .match_ .., h => by simp [typOkB] at h
 theorem tbsOkB_sound {C : List Id} : ∀ tbs, tbsOkB C tbs = true → ∀ tb ∈ tbs, TypOk C tb.t
   | [], _, _, hb => by simp at hb
@@ -669,31 +873,81 @@ theorem mkCase_ok {M : Module} {tys : List Id} {C : List Id} {m : Mixop} {t' : T
     · cases h
       exact ⟨rfl, ⟨_, rfl, rfl⟩, typOkB_sound _ hc⟩
     · cases h
+      exact ⟨rfl, rfl, typOkB_sound _ hc⟩
   · obtain ⟨⟨op, srt⟩, _, rfl⟩ := Option.map_eq_some_iff.mp h
     simp only [caseCompsOkB, List.all_eq_true] at hc
     refine ⟨rfl, ?_, fun a ha => typOkB_sound a (hc a ha)⟩
     cases t' <;> simp [caseArgs]
 
+theorem famCase_ok {M : Module} {tys : List Id} {C : List Id} {m : Mixop} {t' : Typ} {qp : QuantPrems}
+    {c : Case} (h : famCase M tys (.mk m (.mk t' qp)) = some c)
+    (hc : caseCompsOkB C c = true) : CaseOk C m t' c := by
+  simp only [famCase] at h
+  split_ifs at h
+  · split at h
+    · cases h; exact ⟨rfl, _, rfl, rfl⟩
+    · cases h
+  · exact mkCase_ok h hc
+
+theorem famCases_cov {M : Module} {tys : List Id} {st : Store} {C : List Id} {cs : List Case}
+    (hC : ∀ c ∈ cs, caseCompsOkB C c = true) : ∀ (k : Nat) {t : Typ} {l : List Case},
+    famCases M tys st k t = some l → (∀ c ∈ l, c ∈ cs) → Cov st C cs t
+  | 0, _, _, h, _ => by simp [famCases] at h
+  | k + 1, t, l, h, hl => by
+    unfold famCases at h
+    split at h
+    · cases ‹_ = _›
+    · rename_i x as hk
+      cases hk
+      split at h
+      · rename_i ps insts hx
+        split_ifs at h
+        obtain ⟨ls, hls, rfl⟩ := Option.map_eq_some_iff.mp h
+        refine .var hx (fun qs ias t hi => ?_) (fun qs ias tcs hi m t' qp hm => ?_) fun qs ias tfs hi => ?_
+        · obtain ⟨l', hl', he⟩ := mapM_some hls _ hi
+          exact famCases_cov hC k he fun c hc => hl c (List.mem_flatten.mpr ⟨l', hl', hc⟩)
+        · obtain ⟨l', hl', he⟩ := mapM_some hls _ hi
+          obtain ⟨c, hc, hmk⟩ := mapM_some he _ hm
+          have hcs := hl c (List.mem_flatten.mpr ⟨l', hl', hc⟩)
+          exact ⟨c, hcs, famCase_ok hmk (hC c hcs)⟩
+        · obtain ⟨l', _, he⟩ := mapM_some hls _ hi
+          cases he
+      · cases h
+    · cases h
+
 theorem shape_ok {st : Store} {M : Module} {C : List Id} {x : Id} {sh : Shape}
     (he : entryOf st M x = some sh) (hc : compsOkB C sh = true) : ShapeOk st C x sh := by
   unfold entryOf at he
   split at he
-  · rename_i dt hl
+  · rename_i ps qs ias dt hl
+    split_ifs at he
     cases dt with
     | alias_ t =>
       cases he
-      exact ⟨hl, typOkB_sound _ hc⟩
+      exact ⟨⟨_, _, _, hl⟩, typOkB_sound _ hc⟩
     | struct tfs =>
       cases he
       simp only [compsOkB, List.all_eq_true] at hc
-      exact ⟨tfs, hl, rfl, fun f hf => typOkB_sound _ (hc f hf)⟩
+      exact ⟨tfs, ⟨_, _, _, hl⟩, rfl, fun f hf => typOkB_sound _ (hc f hf)⟩
     | variant tcs =>
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp he
-      refine ⟨tcs, hl, fun m t' qp hm => ?_⟩
-      obtain ⟨c, hc', hmk⟩ := mapM_some hcs _ hm
       simp only [compsOkB, List.all_eq_true] at hc
+      refine .var hl (fun _ _ _ h => by simp at h) (fun _ _ tcs' h m t' qp hm => ?_) fun _ _ _ h => by simp at h
+      simp at h
+      obtain ⟨-, -, rfl⟩ := h
+      obtain ⟨c, hc', hmk⟩ := mapM_some hcs _ hm
       exact ⟨c, hc', mkCase_ok hmk (hc c hc')⟩
+  · obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp he
+    simp only [compsOkB, List.all_eq_true] at hc
+    exact famCases_cov hc 10 hcs fun c hc => mem_dedupC.mpr hc
   · cases he
+
+theorem semiFix_sub {M : Module} {shapes : List (Id × Shape)} : ∀ p ∈ semiFix M shapes, p ∈ shapes := by
+  unfold semiFix
+  generalize List.range 4 = l
+  induction l generalizing shapes with
+  | nil => simp
+  | cons a l ih => intro p hp; exact (List.mem_filter.mp (ih p hp)).1
 
 theorem table_spec {S : IL.Script} {st : Store} {M : Module} {R : Rep} (h : table S st M = some R) :
     R.nilT ∈ idElems M ∧ R.emptyT ∈ idElems M ∧
@@ -703,8 +957,8 @@ theorem table_spec {S : IL.Script} {st : Store} {M : Module} {R : Rep} (h : tabl
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
     Option.some.injEq] at h
   obtain ⟨nilT, hn, recS, _, emptyT, he, rfl⟩ := h
-  refine ⟨idOf_mem hn, idOf_mem he, fun p hp => (List.mem_filter.mp hp).2, fun x sh hx => ?_⟩
-  have hm := (List.mem_filter.mp (lookup_mem hx)).1
+  refine ⟨idOf_mem hn, idOf_mem he, fun p hp => (List.mem_filter.mp (semiFix_sub p hp)).2, fun x sh hx => ?_⟩
+  have hm := (List.mem_filter.mp (semiFix_sub _ (lookup_mem hx))).1
   obtain ⟨y, _, hy⟩ := List.mem_filterMap.mp hm
   obtain ⟨sh', hsh', hp⟩ := Option.map_eq_some_iff.mp hy
   cases hp
@@ -794,7 +1048,7 @@ theorem closedEntry_sound {st : Store} {M : Module} {R : Rep} {x : Id} {f : Name
       simp only [closedOkB, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff,
         List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true, List.any_eq_true, bne_iff_ne, ne_eq,
         List.contains_eq_mem, decide_eq_false_iff_not, Bool.not_eq_eq_eq_not, Bool.not_true] at hb
-      obtain ⟨⟨⟨⟨⟨⟨⟨⟨hne, hps⟩, hall⟩, hnodup⟩, hfeq⟩, hplain⟩, hspec⟩, hrl⟩, hrlenc⟩ := hb
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hne, hps⟩, hall⟩, hnodup⟩, hfeq⟩, hplain⟩, hneg⟩, hspec⟩, hrl⟩, hrlenc⟩ := hb
       have hcls : d.cls = ents.map Ent.clause :=
         mapM_map_eq hents fun c e he => (entOf_sound he).1
       refine ⟨d.ps, d.t, ents, ?_⟩
@@ -806,6 +1060,7 @@ theorem closedEntry_sound {st : Store} {M : Module} {R : Rep} {x : Id} {f : Name
           hnodup := hnodup
           hfeq := fun q hq htop => ?_
           hplain := plainB_sound hplain
+          hneg := hneg
           hspec := fun o' ho' hn hsp => ?_
           hrl := fun hr => ?_
           hrlenc := fun g hg => ?_ }
@@ -842,7 +1097,7 @@ theorem closedEntry_sound {st : Store} {M : Module} {R : Rep} {x : Id} {f : Name
 end ClosedSound
 
 theorem check_sound : CheckSound check := by
-  intro S M c hc E O hE _ _
+  intro S M c hc E O V hE _ _
   unfold check at hc
   split at hc
   · cases hc

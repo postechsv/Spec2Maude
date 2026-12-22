@@ -26,6 +26,9 @@ become one observation `unit`; this needs the identity elements to be constants 
 
 namespace Maude
 
+set_option linter.unusedSectionVars false
+variable [Maude.Mbs]
+
 /-! ## Observations -/
 
 inductive Obs where
@@ -158,6 +161,53 @@ theorem idElem_mem {M : Module} {d : OpDecl} {e : Term} (hd : d ∈ M.ops)
   refine List.mem_flatMap.mpr ⟨d, hd, List.mem_filterMap.mpr ?_⟩
   rcases he with he | he | he <;> exact ⟨_, he, rfl⟩
 
+/-- Sorts connected to those in `K` by one subsort declaration are added. -/
+def growKind (M : Module) (K : List Name) : List Name :=
+  M.subsorts.foldl (fun K p =>
+    let K := if K.contains p.1 && !K.contains p.2 then p.2 :: K else K
+    if K.contains p.2 && !K.contains p.1 then p.1 :: K else K) K
+
+def kindSet (M : Module) (R : Name) : Nat → List Name
+  | 0 => [R]
+  | n + 1 => growKind M (kindSet M R n)
+
+/-- `K` contains `R` and is closed under subsort declarations in both directions. -/
+def kindClosedB (M : Module) (R : Name) (K : List Name) : Bool :=
+  K.contains R && M.subsorts.all fun p => K.contains p.1 == K.contains p.2
+
+theorem kindClosedB_sound {M : Module} {R s : Name} {K : List Name} (h : kindClosedB M R K = true)
+    (hs : SameKind M R s) : s ∈ K := by
+  simp only [kindClosedB, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
+  obtain ⟨hR, hc⟩ := h
+  have hR : R ∈ K := by simpa using hR
+  clear * - hR hc hs
+  induction hs with
+  | refl => exact hR
+  | up h _ ih => exact ih (by have := hc _ h; simp [hR] at this; exact this)
+  | down h _ ih => exact ih (by have := hc _ h; simp [hR] at this; exact this)
+
+/-! ### The overloaded operator `_;_`
+
+`_;_` builds record fields (`assoc id: EMPTY`) and arrays (`assoc comm id: empty`), but a
+SpecTec constructor can have the same name (`state ; instr*`). The axioms apply in the kinds of
+record fields and arrays only, so `obs` looks at the first argument: outside those kinds, `_;_` is an ordinary operator, observed as `_;_!`. -/
+
+/-- The sorts of the kinds in which `_;_` has axioms: record fields, and arrays (prelude
+`ARRAY`). -/
+def fieldKind (M : Module) : List Name :=
+  (M.ops.filter fun d => d.name == "_;_" && d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a).flatMap
+    fun d => kindSet M (d.domain.headD "") 8
+
+/-- The observation of a term outside the kind of record fields, told by its head. -/
+def foreign (M : Module) : Obs → Bool
+  | .app g _ => g == "_;_!" ||
+      (g != "_;_" && M.ops.all fun d => d.name != g || (!(fieldKind M).contains d.range && d.range != "Universal"))
+  | _ => false
+
+/-- The name under which `f(os)` is observed. -/
+def tag (M : Module) (f : Name) (os : List Obs) : Name :=
+  if f = "_;_" ∧ (os.head?.any (foreign M)) = true then "_;_!" else f
+
 /-- The conditions under which `obs` is invariant. -/
 structure ObsOk (M : Module) : Prop where
   /-- Identity elements are constants. -/
@@ -167,6 +217,21 @@ structure ObsOk (M : Module) : Prop where
   /-- `s_` and `s_^k` have no other axioms. -/
   sPlain : ∀ f, (f = "s_" ∨ iterPrefixed "s_" f = true) →
     assocN M f = false ∧ commN M f = false ∧ idN M f = false
+  /-- `_;_!` is not an operator. -/
+  tagNew : ∀ d ∈ M.ops, d.name ≠ "_;_!"
+  /-- The kind of record fields is closed. -/
+  kind : ∀ s s', SameKind M s s' → s' ∈ fieldKind M → s ∈ fieldKind M
+  /-- `_;_` has axioms only on record fields. -/
+  semiAx : ∀ d ∈ M.ops, d.name = "_;_" → (∃ a ∈ d.attrs, (isAssocA a || isCommA a || isIdAttr a) = true) →
+    baseSort (d.domain.headD "") ∈ fieldKind M
+  /-- An operator with a result in the kind of record fields (or of any kind) has no identity,
+      except `_;_` on record fields. -/
+  semiOps : ∀ d ∈ M.ops, d.range ∈ fieldKind M ∨ d.range = "Universal" →
+    if d.name = "_;_" then d.range ≠ "Universal" ∧ d.domain ≠ [] ∧
+        ∀ s ∈ d.domain, isKind s = false ∧ s ≠ "Universal" ∧ s ∈ fieldKind M
+    else idN M d.name = false
+  /-- Membership axioms say nothing about record fields. -/
+  mbs : ∀ q ∈ M.mbs, q.sort ∉ fieldKind M
 
 /-! ## The normal form -/
 
@@ -234,7 +299,7 @@ def norm (M : Module) (f : Name) (os : List Obs) : Obs := fin M f (sortIf M f (p
 noncomputable def obsApp (M : Module) (f : Name) (os : List Obs) : Obs :=
   match iterOf f, os with
   | some k, [o] => bump k o
-  | _, os => norm M f os
+  | _, os => norm M (tag M f os) os
 
 open Classical in
 mutual
@@ -395,9 +460,22 @@ end
 theorem obs_app (M : Module) (f : Name) (as : List Term) : obs M (.app f as) = obsApp M f (obsL M as) := by
   simp [obs]
 
-theorem obsApp_norm {M : Module} {f : Name} (h : iterOf f = none) (os : List Obs) :
-    obsApp M f os = norm M f os := by
+theorem obsApp_tag {M : Module} {f : Name} (h : iterOf f = none) (os : List Obs) :
+    obsApp M f os = norm M (tag M f os) os := by
   simp [obsApp, h]
+
+theorem tag_ne {M : Module} {f : Name} (h : f ≠ "_;_") (os : List Obs) : tag M f os = f := by
+  simp [tag, h]
+
+theorem tag_own {M : Module} {f : Name} {os : List Obs} (h : ∀ o ∈ os.head?, foreign M o = false) :
+    tag M f os = f := by
+  cases os with
+  | nil => simp [tag]
+  | cons o os => simp [tag, h o rfl]
+
+theorem obsApp_norm {M : Module} {f : Name} (h : iterOf f = none) (hf : f ≠ "_;_") (os : List Obs) :
+    obsApp M f os = norm M f os := by
+  rw [obsApp_tag h, tag_ne hf]
 
 theorem prep_append (M : Module) (f : Name) (xs ys : List Obs) :
     prep M f (xs ++ ys) = prep M f xs ++ prep M f ys := by
@@ -496,16 +574,151 @@ theorem obs_unit {M : Module} (hM : ObsOk M) {e : Term} (he : e ∈ idElems M) :
   obtain ⟨c, s, rfl⟩ := hM.idConst e he
   simp [obs, he]
 
+theorem prep_sub {M : Module} {f : Name} {os : List Obs} (h : ∀ o ∈ os, ¬ IsAppOf f o) :
+    ∀ c ∈ prep M f os, c ∈ os := by
+  intro c hc
+  obtain ⟨o, ho, hc | ⟨_, rfl⟩⟩ := mem_prep hc
+  · have : splice f o = [o] := by
+      have := h o ho
+      cases o with
+      | app g os' => simp [IsAppOf] at this; simp [splice, this]
+      | _ => rfl
+    rw [this] at hc
+    exact List.mem_singleton.mp hc ▸ ho
+  · exact ho
+
+/-- `_;_` of observations that are not foreign is not foreign. -/
+theorem norm_semi_own {M : Module} {os : List Obs} (hn : ∀ o ∈ os, NormalO M o)
+    (h : ∀ o ∈ os, foreign M o = false) : foreign M (norm M "_;_" os) = false := by
+  have happ : ∀ l, foreign M (.app "_;_" l) = false := fun l => by simp [foreign]
+  unfold norm
+  cases hI : idN M "_;_"
+  · simp [fin, hI, happ]
+  · -- a single argument that survives is one of `os`
+    have key : ∀ o, sortIf M "_;_" (prep M "_;_" os) = [o] → foreign M o = false := by
+      intro o ho
+      have hp : prep M "_;_" os = [o] := by
+        have := (sortIf_perm M "_;_" (prep M "_;_" os)).symm
+        rw [ho] at this
+        exact List.perm_singleton.mp this
+      by_cases ha : ∃ x ∈ os, IsAppOf "_;_" x
+      · obtain ⟨x, hx, hxa⟩ := ha
+        cases x with
+        | app g l =>
+          obtain rfl : g = "_;_" := hxa
+          cases hA : assocN M "_;_"
+          · have : o ∈ prep M "_;_" os := by rw [hp]; simp
+            obtain ⟨y, hy, hc | ⟨_, rfl⟩⟩ := mem_prep this
+            · simp only [prep, hA, hI, Bool.false_eq_true, ↓reduceIte] at hp
+              have : o ∈ os := List.mem_of_mem_filter (by rw [hp]; simp)
+              exact h o this
+            · exact h _ hy
+          · obtain ⟨hu, hl⟩ : (∀ c ∈ l, isUnit c = false) ∧ 2 ≤ l.length := by
+              cases hn _ hx with | app _ _ hi _ => exact hi hI
+            obtain ⟨xs, ys, rfl⟩ := List.append_of_mem hx
+            rw [prep_mid] at hp
+            have hq : prep M "_;_" [.app "_;_" l] = l := by
+              simp only [prep, hA, hI, ↓reduceIte, List.flatMap_cons, List.flatMap_nil, splice,
+                List.append_nil]
+              exact List.filter_eq_self.mpr fun c hc => by simp [hu c hc]
+            rw [hq] at hp
+            have := congrArg List.length hp
+            simp at this; omega
+        | _ => exact hxa.elim
+      · push_neg at ha
+        exact h o (prep_sub ha o (by rw [hp]; simp))
+    generalize sortIf M "_;_" (prep M "_;_" os) = L at key
+    rcases L with _ | ⟨o, _ | ⟨o₂, l⟩⟩
+    · simp [fin, hI, foreign]
+    · simpa [fin, hI] using key o rfl
+    · simp [fin, hI, happ]
+
+theorem foreign_app {M : Module} {f : Name} {os : List Obs} {d : OpDecl} (hd : d ∈ M.ops)
+    (hn : d.name = f) (hr : d.range ∈ fieldKind M ∨ d.range = "Universal") (ht : f ≠ "_;_!") :
+    foreign M (.app f os) = false := by
+  simp only [foreign, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq, ht, not_false_eq_true, true_and,
+    Bool.and_eq_false_iff, bne_eq_false_iff_eq, List.all_eq_false]
+  refine .inr ⟨d, hd, ?_⟩
+  rcases hr with hr | hr <;> simp [hn, hr]
+
+/-- The observation of an application whose operator can produce record fields. -/
+theorem obs_app_own {M : Module} (hM : ObsOk M) {d : OpDecl} (hd : d ∈ M.ops)
+    (hr : d.range ∈ fieldKind M ∨ d.range = "Universal") {as : List Term}
+    (h : d.name = "_;_" → ∀ a ∈ as, foreign M (obs M a) = false) :
+    foreign M (obs M (.app d.name as)) = false := by
+  have hs := hM.semiOps d hd hr
+  rw [obs_app]
+  cases hk : iterOf d.name with
+  | some k =>
+    have hne : d.name ≠ "_;_" := by
+      intro he; rw [he] at hk
+      rcases iterOf_some hk with h | h
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+    match hos : obsL M as with
+    | [o] => simp only [obsApp, hk]; cases o <;> simp [bump, foreign]
+    | [] =>
+      simp only [obsApp, hk, tag_ne hne]
+      simp only [hne, if_false] at hs
+      simp only [Maude.norm, fin, hs]
+      exact foreign_app hd rfl hr (hM.tagNew d hd)
+    | _ :: _ :: _ =>
+      simp only [obsApp, hk, tag_ne hne]
+      simp only [hne, if_false] at hs
+      simp only [Maude.norm, fin, hs]
+      exact foreign_app hd rfl hr (hM.tagNew d hd)
+  | none =>
+    rw [obsApp_tag hk]
+    by_cases hne : d.name = "_;_"
+    · have h' : ∀ o ∈ obsL M as, foreign M o = false := by
+        intro o ho; rw [obsL_eq_map] at ho
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ho; exact h hne a ha
+      rw [tag_own fun o ho => h' o (List.mem_of_mem_head? ho), hne]
+      exact norm_semi_own (obsL_normal M as) h'
+    · rw [tag_ne hne]
+      simp only [hne, if_false] at hs
+      simp only [Maude.norm, fin, hs]
+      exact foreign_app hd rfl hr (hM.tagNew d hd)
+
+theorem tag_assoc {M : Module} {f : Name} {xs ys zs : List Obs} {o : Obs}
+    (h : f = "_;_" → (∀ c ∈ xs ++ o :: zs, foreign M c = false) ∧ ∀ c ∈ xs ++ ys ++ zs, foreign M c = false) :
+    tag M f (xs ++ o :: zs) = f ∧ tag M f (xs ++ ys ++ zs) = f := by
+  by_cases hf : f = "_;_"
+  · obtain ⟨h1, h2⟩ := h hf
+    exact ⟨tag_own fun c hc => h1 c (List.mem_of_mem_head? hc), tag_own fun c hc => h2 c (List.mem_of_mem_head? hc)⟩
+  · exact ⟨tag_ne hf _, tag_ne hf _⟩
+
+mutual
 theorem axEq_obs {M : Module} (hM : ObsOk M) {t u : Term} : AxEq M t u → obs M t = obs M u
   | .refl => rfl
   | .symm h => (axEq_obs hM h).symm
   | .trans h₁ h₂ => (axEq_obs hM h₁).trans (axEq_obs hM h₂)
   | .cong (f := f) (xs := xs) (ys := ys) h => by
     simp only [obs_app, obsL_append, obsL, axEq_obs hM h]
-  | .assoc (f := f) (xs := xs) (ys := ys) (zs := zs) hd hn ha _ _ _ => by
+  | .assoc (d := d) (f := f) (xs := xs) (ys := ys) (zs := zs) hd hn ha hk _ _ => by
     have hA := assocN_of hd hn ha
     have hi := iterOf_none_of hM (.inl hA)
-    simp only [obs_app, obsL_append, obsL, obsApp_norm hi]
+    have hfor : f = "_;_" → ∀ t ∈ xs ++ ys ++ zs, foreign M (obs M t) = false := fun hf t ht =>
+      inKind_obs hM (hk t ht) (hM.semiAx d hd (hn.trans hf) ⟨_, ha, rfl⟩)
+    have hY' : f = "_;_" → ∀ c ∈ obsL M ys, foreign M c = false := fun hf c hc => by
+      rw [obsL_eq_map] at hc; obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
+      exact hfor hf t (by simp [ht])
+    have hty : tag M f (obsL M ys) = f := by
+      by_cases hf : f = "_;_"
+      · exact tag_own fun c hc => hY' hf c (List.mem_of_mem_head? hc)
+      · exact tag_ne hf _
+    have hall : f = "_;_" → ∀ c ∈ obsL M xs ++ obsL M ys ++ obsL M zs, foreign M c = false := fun hf c hc => by
+      simp only [obsL_eq_map, ← List.map_append] at hc
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc; exact hfor hf t ht
+    simp only [obs_app, obsL_append, obsL, obsApp_tag hi, hty]
+    obtain ⟨h1, h2⟩ := tag_assoc (M := M) (f := f) (xs := obsL M xs) (ys := obsL M ys) (zs := obsL M zs)
+      (o := norm M f (obsL M ys)) fun hf => ⟨fun c hc => by
+        rcases List.mem_append.mp hc with hc | hc
+        · exact hall hf c (by simp [hc])
+        · rcases List.mem_cons.mp hc with rfl | hc
+          · subst hf; exact norm_semi_own (obsL_normal M ys) (hY' rfl)
+          · exact hall hf c (by simp [hc]), hall hf⟩
+    rw [h1, h2]
     have hY := obsL_normal M ys
     apply norm_congr_perm
     · rw [prep_mid, prep_norm hA hY]
@@ -514,10 +727,22 @@ theorem axEq_obs {M : Module} (hM : ObsOk M) {t u : Term} : AxEq M t u → obs M
     · intro hC
       rw [prep_mid, prep_norm hA hY]
       simp only [prep_append, List.append_assoc, sortIf, hC, Bool.false_eq_true, ↓reduceIte]
-  | .comm (f := f) (a := a) (b := b) hd hn ha _ _ => by
+  | .comm (d := d) (f := f) (a := a) (b := b) hd hn ha hka hkb => by
     have hC := commN_of hd hn ha
     have hi := iterOf_none_of hM (.inr (.inl hC))
-    simp only [obs_app, obsL, obsApp_norm hi]
+    have ht : ∀ (x : Term) (l : List Obs), InKind M x (d.domain.headD "") → foreign M (obs M x) = false ∨ f ≠ "_;_" →
+        tag M f (obs M x :: l) = f := fun x l _ h => by
+      rcases h with h | h
+      · exact tag_own (by simpa using h)
+      · exact tag_ne h _
+    have hq : ∀ {x : Term}, InKind M x (d.domain.headD "") → (f = "_;_" → foreign M (obs M x) = false) →
+        foreign M (obs M x) = false ∨ f ≠ "_;_" := fun _ h => by
+      by_cases hf : f = "_;_"
+      · exact .inl (h hf)
+      · exact .inr hf
+    simp only [obs_app, obsL, obsApp_tag hi,
+      ht a _ hka (hq hka fun hf => inKind_obs hM hka (hM.semiAx d hd (hn.trans hf) ⟨_, ha, rfl⟩)),
+      ht b _ hkb (hq hkb fun hf => inKind_obs hM hkb (hM.semiAx d hd (hn.trans hf) ⟨_, ha, rfl⟩))]
     apply norm_congr_perm
     · rw [show [obs M a, obs M b] = [obs M a] ++ [obs M b] from rfl,
         show [obs M b, obs M a] = [obs M b] ++ [obs M a] from rfl, prep_append, prep_append]
@@ -526,16 +751,22 @@ theorem axEq_obs {M : Module} (hM : ObsOk M) {t u : Term} : AxEq M t u → obs M
   | .leftId (f := f) (a := a) hd hn he _ => by
     have hI := idN_of hd hn (he.elim .inl (.inr ∘ .inl))
     have hi := iterOf_none_of hM (.inr (.inr hI))
-    simp only [obs_app, obsL, obsApp_norm hi, obs_unit hM (idElem_mem hd (he.elim .inl (.inr ∘ .inl)))]
+    simp only [obs_app, obsL, obsApp_tag hi, obs_unit hM (idElem_mem hd (he.elim .inl (.inr ∘ .inl)))]
+    rw [tag_own (by simp [foreign])]
     calc norm M f [Obs.unit, obs M a] = norm M f [obs M a] := by
           unfold norm
           rw [show [Obs.unit, obs M a] = [Obs.unit] ++ [obs M a] from rfl, prep_append, prep_unit hI]
           rfl
       _ = obs M a := norm_single hI (obs_normal M a)
-  | .rightId (f := f) (a := a) hd hn he _ => by
+  | .rightId (d := d) (f := f) (a := a) hd hn he hk => by
     have hI := idN_of hd hn (he.elim .inl (.inr ∘ .inr))
     have hi := iterOf_none_of hM (.inr (.inr hI))
-    simp only [obs_app, obsL, obsApp_norm hi, obs_unit hM (idElem_mem hd (he.elim .inl (.inr ∘ .inr)))]
+    have ht : tag M f [obs M a, Obs.unit] = f := by
+      by_cases hf : f = "_;_"
+      · exact tag_own (by simpa using inKind_obs hM hk (hM.semiAx d hd (hn.trans hf)
+          (he.elim (fun h => ⟨_, h, rfl⟩) fun h => ⟨_, h, rfl⟩)))
+      · exact tag_ne hf _
+    simp only [obs_app, obsL, obsApp_tag hi, obs_unit hM (idElem_mem hd (he.elim .inl (.inr ∘ .inr))), ht]
     calc norm M f [obs M a, Obs.unit] = norm M f [obs M a] := by
           unfold norm
           rw [show [obs M a, Obs.unit] = [obs M a] ++ [Obs.unit] from rfl, prep_append, prep_unit hI]
@@ -551,5 +782,37 @@ theorem axEq_obs {M : Module} (hM : ObsOk M) {t u : Term} : AxEq M t u → obs M
     simp only [obs_app, obsL, obsApp, iterOf_iterName (by omega : 1 ≤ n + 2),
       iterOf_iterName (by omega : 1 ≤ n + 1), iterOf_s]
     rw [bump_bump _ (by omega)]
+
+/-- A term in the kind of record fields is not observed as foreign. -/
+theorem hasSort_obs {M : Module} (hM : ObsOk M) {t : Term} {s : Name} :
+    HasSort M t s → s ∈ fieldKind M → foreign M (obs M t) = false
+  | .const, _ => by unfold obs; split_ifs <;> simp [foreign]
+  | .app (d := d) (f := f) (as := as) hd hn hl h _, hs => by
+    subst hn
+    refine obs_app_own hM hd (.inl hs) fun hf a ha => ?_
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
+    have hi' : i < d.domain.length := hl ▸ hi
+    have hso := hM.semiOps d hd (.inl hs)
+    simp only [hf, if_true] at hso
+    obtain ⟨h1, h2, h3⟩ := hso.2.2 _ (List.getElem_mem hi')
+    exact fits_obs hM (h i _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi')) h1 h2 h3
+  | .poly (d := d) hd hn _ _ _ hr, _ => by
+    subst hn
+    refine obs_app_own hM hd (.inr hr) fun hf => ?_
+    have hso := hM.semiOps d hd (.inr hr)
+    simp only [hf, if_true] at hso
+    exact (hso.1 hr).elim
+  | .sub h hs', hs => hasSort_obs hM h (hM.kind _ _ (.up hs' .refl) hs)
+  | .mb hq _, hs => (hM.mbs _ hq hs).elim
+  | .ax h h', hs => by rw [axEq_obs hM h]; exact hasSort_obs hM h' hs
+theorem fits_obs {M : Module} (hM : ObsOk M) {t : Term} {s : Name} :
+    Fits M t s → isKind s = false → s ≠ "Universal" → s ∈ fieldKind M → foreign M (obs M t) = false
+  | .sort _ _ h, _, _, hs => hasSort_obs hM h hs
+  | .kind hk _ _ _, h1, _, _ => by simp [h1] at hk
+  | .universal, _, h2, _ => (h2 rfl).elim
+theorem inKind_obs {M : Module} (hM : ObsOk M) {t : Term} {s : Name} :
+    InKind M t s → baseSort s ∈ fieldKind M → foreign M (obs M t) = false
+  | .mk h hs', hs => hasSort_obs hM h (hM.kind _ _ hs' hs)
+end
 
 end Maude
