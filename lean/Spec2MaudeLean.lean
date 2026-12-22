@@ -9,6 +9,7 @@ import Spec2MaudeLean.Maude.Semantics
 import Spec2MaudeLean.Maude.Assumptions
 import Spec2MaudeLean.Maude.Examples
 import Spec2MaudeLean.Maude.Invariant
+import Spec2MaudeLean.Wt
 import Spec2MaudeLean.Goal
 import Spec2MaudeLean.Exec
 import Spec2MaudeLean.ExecCheck
@@ -29,6 +30,7 @@ import Spec2MaudeLean.RulePg
 import Spec2MaudeLean.RuleEx
 import Spec2MaudeLean.RuleEm
 import Spec2MaudeLean.RuleTh
+import Spec2MaudeLean.Semi
 import Spec2MaudeLean.RuleSo
 import Spec2MaudeLean.RuleNa
 import Spec2MaudeLean.RuleIe
@@ -39,6 +41,22 @@ import Spec2MaudeLean.RuleEq
 import Spec2MaudeLean.RuleCk
 import Spec2MaudeLean.RuleCb
 import Spec2MaudeLean.RuleCr
+import Spec2MaudeLean.FunPat
+import Spec2MaudeLean.FunFl
+import Spec2MaudeLean.FunMa
+import Spec2MaudeLean.FunSd
+import Spec2MaudeLean.FunCa
+import Spec2MaudeLean.FunEv
+import Spec2MaudeLean.FunSk
+import Spec2MaudeLean.FunAt
+import Spec2MaudeLean.FunDo
+import Spec2MaudeLean.FunIx
+import Spec2MaudeLean.FunBd
+import Spec2MaudeLean.FunRo
+import Spec2MaudeLean.FunRd
+import Spec2MaudeLean.FunCl
+import Spec2MaudeLean.FunFn
+import Spec2MaudeLean.FunCb
 import Spec2MaudeLean.Maude.Obs
 import Spec2MaudeLean.Encode
 import Spec2MaudeLean.DefIL
@@ -48,6 +66,7 @@ import Spec2MaudeLean.Check
 import Spec2MaudeLean.Formal.Syntax
 import Spec2MaudeLean.Formal.Prelim
 import Spec2MaudeLean.Formal.Subst
+import Spec2MaudeLean.Formal.ValOf
 import Spec2MaudeLean.Formal.Semantics
 import Spec2MaudeLean.Formal.FromIL
 import Spec2MaudeLean.Formal.Examples

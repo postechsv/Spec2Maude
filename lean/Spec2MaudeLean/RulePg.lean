@@ -101,10 +101,10 @@ def bdOf (u : Exp) : Exp → Exp
   | .sub _ t₁ t₂ => .sub u t₁ t₂
   | _ => u
 
-theorem bd_subst (hb : Bd z z' b b') {s : Formal.Subst} (hs : s.typ = []) (hu : (z', u) ∈ s.exp) : SubstR Fresh (.exp s b' (bdOf u b')) := by
+theorem bd_subst (hb : Bd z z' b b') {s : Formal.Subst} (hs : s.typ = []) (hu : Last s.exp z' u) : SubstR Fresh (.exp s b' (bdOf u b')) := by
   cases hb with
-  | var => exact .exp_VAR_subst hu
-  | sub => exact .exp_SUB (.exp_VAR_subst hu) (subst_var_nil' _ hs _) (subst_var_nil' _ hs _)
+  | var => exact .exp_VAR_subst hu.mem hu
+  | sub => exact .exp_SUB (.exp_VAR_subst hu.mem hu) (subst_var_nil' _ hs _) (subst_var_nil' _ hs _)
 
 theorem transpose_cols (us : List Exp) : transposeN us.length [us] = some (us.map fun u => [u]) := by
   unfold transposeN
@@ -124,7 +124,7 @@ theorem iter_prog (hF : ∀ xs : List Id, ∃ x, Fresh x ∧ x ∉ xs) (hb : Bd 
     · intro i a b; simp at a; subst a; rfl
     · intro j a b
       simp only [List.getElem_map]
-      exact bd_subst hb rfl (by simp [ExpPull.x])
+      exact bd_subst hb rfl (Last.append_left (l := [(z', us[j]'(by simpa using b))]) .single (by simpa [ExpPull.x] using Ne.symm hi))
   rcases hi with rfl | ⟨i, hi, rfl⟩
   · obtain ⟨i, hf, hi⟩ := hF [z']
     obtain ⟨vs, h1, h2⟩ := key i (by simpa using hi)
@@ -141,7 +141,7 @@ theorem opt_prog {o : Option Exp} (h : ∀ u, o = some u → IsVal u) :
   | some u =>
     refine ⟨.opt _ (by simpa using h u rfl), reduce_one (.stepExp_ITER_QUEST_some (eos := [some u]) (es'' := [u]) rfl ?_ rfl ?_)⟩
     · intro i a b; simp at a; subst a; rfl
-    · exact .exp_VAR_subst (by simp [ExpPull.x])
+    · exact .exp_VAR_subst (by simp [ExpPull.x]) .single
 
 /-! ## Translated expressions -/
 

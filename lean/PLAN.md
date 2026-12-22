@@ -256,7 +256,7 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
 | H6b | 변수도 전제도 없는 규칙 (`closedB_correct`) | 증명됨, `Step_pure`에서 1.0 2/29, 2.0 2/54, 3.0 3/78 |
 | H6c-1 | 변수 있는 규칙 중 함수를 안 부르는 `Step_pure` (`checked_rule`) | 1.0 21/29 (H6b의 2개 포함, 나머지 8개는 함수 호출), 2.0 10/54, 3.0 13/78. IL → Maude 방향의 5개는 조건부 (아래) |
 | H6c-2 | 함수를 부르는 규칙, `Step_read`, `Step` | 안 함 |
-| H7 | 보조 함수 (처음에는 가정, 하나씩 증명) | 닫힌 def만 (9단계) |
+| H7 | 보조 함수 (처음에는 가정, 하나씩 증명) | 1.0: 닫힌 def 5개, 상태 읽기 14개 (아래 H7) |
 
 - **아직 bisimulation이 증명된 것은 아니다.** H1은 "`Step`이 올바르게 번역됐다면"이라는
   조건부 정리이고, 그 조건 `RelCorrect`는 H5–H7이 끝나야 나온다.
@@ -304,3 +304,43 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   (3) `RelCorrect`에 "출력의 표현은 결과 sort를 가진다"를 추가.
 - 음성 검사 (1.0): frozen 제거, `exec` 식 추가, `exec => exec` 규칙 추가, `exec` kind에 항등원
   연산자 추가, 조건을 `Steps`로 바꿈 → 모두 거부. `[finished]` 규칙 추가 → 통과.
+- H7에서 한 것 (2026-12-22): 증명된 함수 수는 그대로다 (1.0 5개). 목표 문장만 고쳤다.
+  - `DefCorrect`의 입력을 타입이 맞는 값으로 한정 (`ArgsWT`, `Wt.lean`의 `WT`, 사용자 승인). 앞 인자에 따라
+    뒤 인자의 타입이 정해지는 것까지 본다. 전에는 `$unop_(I32, ABS, +0)`도 들어가서, IL은 결과가 없는데
+    Maude는 결과를 냈다.
+  - `DefCorrect`에 "매개변수가 모두 식"을 추가. 타입 매개변수가 있는 `$opt_`, `$list_`, `$concat_`, `$disjoint_`에서는
+    길이 조건이 모순이라 문장이 저절로 참이 됐다. 이 네 개는 문장을 따로 넓혀야 한다.
+- H7에서 고친 정의 (2026-12-22, 사용자 승인): `MATCH-guess`가 추측하는 값은 선언된 모양이어야 한다
+  (`stepExp_MATCH_guess`의 `ht`, `Goal.ValOf`; GAP G6의 보강). upstream은 타입(`Ok_subst`)만 보고, record끼리의
+  매칭은 필드 순서를 보지 않는다. 그래서 `s : store`를 필드 순서가 다른 값으로 추측하면 `$store(z) = s`가 그 값을
+  돌려줄 수 있었다.
+- H7 첫 묶음 완료 (2026-12-22): 1.0의 상태 읽기 함수 14개 (`store frame funcaddr funcinst globalinst tableinst meminst
+  moduleinst type func global table mem local`).
+  - 정리는 `RuleTr.checked_fun` (`FunCb.lean`), 결론은 `DefSame`. 절이 하나이고 premise가 없으며, 본문이 인자의 성분을
+    읽는 함수에 적용된다. 결과가 없는 경우(인덱스가 범위 밖)도 양쪽이 같다.
+  - `DefSame`과 `DefCorrect`의 차이: Maude → IL 방향은 인자에 붙은 타입 표시가 치환으로 바뀌지 않는 값일 때만이다
+    (`ArgsCl`, `Cl`). `MATCH-match`가 빈 치환을 값의 타입 표시에도 적용하는데, upstream 치환에는 `NOT` premise의
+    경우가 없기 때문이다. IL → Maude에는 이 조건이 없다. `ArgsWT`에 넣을지는 결정이 필요하다.
+    그 전에는 이 14개가 `check`의 `defOp`에 들어가지 않는다 (`tv-check`의 `PROVED` 줄로만 나온다).
+  - `_;_`: 상태 `S ; F`와 record 필드 연결이 같은 기호를 쓴다. `Semi.lean`의 `SemiOp.inv`가 인자의 kind로 둘을
+    구분한다. 규칙 검사(`ruleC`)도 이것을 써서 `Step_read`가 1.0에서 1/14, 1/13이 됐다.
+  - 음성 검사 (1.0): Maude 등식 4개를 바꿈 (`store`가 `F`를 돌려줌, `local`이 다른 필드를 읽음, `local`이 늘 0번을 읽음,
+    `local`에 `owise`) → 매번 바꾼 함수만 통과하지 못한다.
+  - 2.0/3.0에서는 아직 0개: 모듈 검사 `gt`가 실패한다 (타입 매개변수가 있는 `list(X)`를 쓰는 선언). 1-5, 1-6에서 한다.
+- H7에서 고친 정의와 추가한 가정 (2026-12-22, 사용자 승인):
+  1. GAP G10 (`Formal/Subst.lean`): 치환에서 안쪽 binder가 바깥 치환을 이긴다. `s ++ s'`에서 같은 이름의 짝이 여럿이면
+     마지막 것만 쓴다 (`Last`). 전에는 `def $g(x, y*) = y*`에서 `$g(1, [2])`가 `[1]`이 될 수 있었다 (Lean으로 확인했음).
+     반복뿐 아니라 절, 규칙, 타입 instance의 양화 변수에도 적용된다. 새로 고른 양화 변수의 이름은 `s`가 넣는 값 안의
+     이름과 겹치지 않는다 (`NoCap`, GAP G8의 `hc`와 같은 이유). 우리 Lean 모델만의 문제였고 `.spectec`, 번역기와는 무관하다.
+     타입 튜플의 binder(`refreshTypbinds`)에는 `NoCap`을 넣지 않았다.
+  2. `Hooks`에 Maude 내장 연산의 뜻을 추가: 정수의 `_+_ _-_ _*_ _^_ _quo_ _rem_ -_ _<_ _<=_ _>_ _>=_`, `_/_`의 약분.
+     근거: Maude 3.5.1 매뉴얼 8.3, 8.5, 8.7절, prelude의 `special` 선언, 실제 Maude와 무작위 9008개 비교 (모두 일치).
+     0으로 나누는 경우는 Maude가 계산하지 않으므로 넣지 않았다. `trunc`는 등식으로 정의되어 가정이 필요 없다.
+     기계의 한계는 다루지 않는다 (`2 ^ (2 ^ 40)`에서 Maude가 종료된다. 지수 10^9까지는 정상).
+- H7에서 남은 것 (1.0, builtin 제외 67개, 모두 아직 증명하지 않음):
+  - 절에 반복이 있는 30개: `sum concat_ disjoint_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `with_mem growtable instexport
+    initelem initdata instantiate invoke`, `allocglobal`을 뺀 `alloc*` 8.
+  - 새로 추가한 연산이 필요한 15개: `canon_ signed_ inv_signed_ iadd_ isub_ imul_ idiv_ irem_ ige_ igt_ ile_ ilt_ binop_ relop_ growmemory`.
+  - 나머지 22개: `with_local with_global with_table with_tableinst with_meminst allocglobal min opt_ list_ M E fzero fone memarg0
+    default_ ieq_ ine_ ieqz_ inez_ testop_ unop_ cvtop__`.
+  - `instantiate`는 Maude 등식이 아니라 규칙으로 번역되어 따로 다뤄야 한다.

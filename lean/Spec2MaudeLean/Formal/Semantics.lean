@@ -1,4 +1,5 @@
 import Spec2MaudeLean.Formal.Subst
+import Spec2MaudeLean.Formal.ValOf
 
 /-!
 # Reduction and typing (`upstream/il-semantics/5-reduction.spectec`, `6-typing.spectec`)
@@ -368,10 +369,15 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
      and in the body get different values. The guessed substitution binds only the
      quantified variables (`hd`), each at most once (`hn`), and expression variables to
      values (`hv`), as SpecTec's evaluator binds pattern variables to evaluated arguments
-     (`il/eval.ml`, `match_exp'`). -/
+     (`il/eval.ml`, `match_exp'`). A guessed value also has the declared shape of the
+     variable's type (`ht`): `Step_expmatch_plain/STR` ignores the order of record fields, so
+     without `ht` a guess for `s` in `$store(s; f) = s` with the fields of the argument in another
+     order would match, and `$store` would return it. -/
   | stepExp_MATCH_guess (h₁ : Holds Fresh Bi (.okSubst (storeenv S) s qs))
       (hv : ∀ x e, (x, e) ∈ s.exp → IsVal e ∧ ∃ t, Param.exp x t ∈ qs)
       (hn : (s.exp.map Prod.fst).Nodup)
+      (ht : ∀ x e t, (x, e) ∈ s.exp → Param.exp x t ∈ qs →
+        ∃ t', SubstR Fresh (.typ s t t') ∧ Goal.ValOf S t' e)
       (hd : (∀ x t, (x, t) ∈ s.typ → Param.typ x ∈ qs) ∧
         (∀ x y, (x, y) ∈ s.fun_ → ∃ ps t, Param.fun_ x ps t ∈ qs) ∧
         (∀ x g, (x, g) ∈ s.gram → ∃ ps t, Param.gram x ps t ∈ qs))

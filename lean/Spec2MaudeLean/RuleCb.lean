@@ -343,6 +343,8 @@ structure Ev where
   F : List Id
   N : List Id
 
+def Ev.B (v : Ev) : List Id := semis v.M v.R v.K v.A
+
 def Ev.q (v : Ev) : Term → Bool
   | .app f _ => freeB v.M v.K "__" f
   | .const c s => v.K.contains s && !tEq (.const c s) v.R.nilT

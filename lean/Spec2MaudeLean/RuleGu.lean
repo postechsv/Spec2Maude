@@ -100,7 +100,7 @@ theorem rule_inv {qv : List (Id × Typ)} {e : Exp} {cs : List Exp} (ht : ∀ q �
       SubstR Fresh (.exp (ren (qv.map (·.1)) ys) e e') ∧ prs₀ = cs'.map .if_ ∧ cs.length = cs'.length ∧
       All2 (fun a b => SubstR Fresh (.exp (ren (qv.map (·.1)) ys) a b)) cs cs' := by
   cases h with
-  | rule h₁ hl h₂ h₃ =>
+  | rule h₁ _ hl h₂ h₃ =>
     obtain ⟨ys, h4, h5, rfl, rfl⟩ := refresh_inv ht h₁
     have h6 : ∀ q ∈ ys.zip (qv.map (·.2)), TyOk S q.2 := by
       rintro ⟨a, b⟩ hq
@@ -174,12 +174,12 @@ theorem inst_inv {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀
   have isv : ∀ {y a}, SubstR Fresh (.exp (ren (qv.map (·.1)) ys) (.var y) a) → ∃ x, a = .var x := by
     intro y a h
     cases h with
-    | exp_VAR_subst h => obtain ⟨i, _, _, -, rfl⟩ := ren_mem h; exact ⟨_, rfl⟩
+    | exp_VAR_subst h _ => obtain ⟨i, _, _, -, rfl⟩ := ren_mem h; exact ⟨_, rfl⟩
     | exp_VAR => exact ⟨_, rfl⟩
   have key : ∀ {x a}, SubstR Fresh (.exp s (.var x) a) → IsVal a ∨ a = .var x := by
     intro x a h
     cases h with
-    | exp_VAR_subst h => exact .inl (g1 _ _ h).1
+    | exp_VAR_subst h _ => exact .inl (g1 _ _ h).1
     | exp_VAR => exact .inr rfl
   refine ⟨_, e₂, cs₂, ⟨?_, ?_, ?_⟩, rfl, step he h7 h6, h8.trans h10, fun i a b =>
     step (hcs _ (List.getElem_mem a)) (h9 i a (by omega)) (h11 i (by omega) b)⟩
@@ -194,23 +194,23 @@ theorem inst_inv {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀
   · rintro y a b ⟨a₁, h, h'⟩ ⟨b₁, k, k'⟩
     have : a₁ = b₁ := by
       cases h with
-      | exp_VAR_subst h => cases k with
-        | exp_VAR_subst k =>
+      | exp_VAR_subst h _ => cases k with
+        | exp_VAR_subst k _ =>
           obtain ⟨i, _, _, h1, rfl⟩ := ren_mem h
           obtain ⟨j, _, _, h2, rfl⟩ := ren_mem k
           obtain rfl := nodup_get hn (h1.symm.trans h2); rfl
         | exp_VAR k => exact absurd h (k _)
       | exp_VAR h => cases k with
-        | exp_VAR_subst k => exact absurd k (h _)
+        | exp_VAR_subst k _ => exact absurd k (h _)
         | exp_VAR => rfl
     subst this
     obtain ⟨x, rfl⟩ := isv h
     cases h' with
-    | exp_VAR_subst h => cases k' with
-      | exp_VAR_subst k => exact nodup_key g2 h k
+    | exp_VAR_subst h _ => cases k' with
+      | exp_VAR_subst k _ => exact nodup_key g2 h k
       | exp_VAR k => exact absurd h (k _)
     | exp_VAR h => cases k' with
-      | exp_VAR_subst k => exact absurd k (h _)
+      | exp_VAR_subst k _ => exact absurd k (h _)
       | exp_VAR => rfl
 
 theorem inst_ex {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀ q ∈ qv, TyOk S q.2) (hc : cs.length ≤ 1)
@@ -252,7 +252,7 @@ theorem inst_ex {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀ 
       (ins_refl ha) hb hr ?_) hc hs ?_
     · rintro y _ a' ⟨hy, rfl⟩ h
       cases h with
-      | exp_VAR_subst h =>
+      | exp_VAR_subst h _ =>
         obtain ⟨i, h₁, h₂, h3, h4⟩ := ren_mem h
         exact ⟨i, h₂, by simpa using h₁, by simpa using h3, h4⟩
       | exp_VAR h =>
@@ -261,7 +261,7 @@ theorem inst_ex {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀ 
     · rintro y _ a' ⟨i, h₁, h₂, rfl, rfl⟩ h
       refine ⟨List.mem_map.mpr ⟨_, List.getElem_mem h₂, rfl⟩, ?_⟩
       cases h with
-      | exp_VAR_subst h =>
+      | exp_VAR_subst h _ =>
         obtain ⟨j, h₃, h₄, h5, rfl⟩ := smem h
         obtain rfl := nodup_get hny h5; rfl
       | exp_VAR h => exact absurd (sget i h₁ h₂) (h _)
@@ -297,7 +297,7 @@ theorem inst_ex {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀ 
     · intro i a b
       rw [hqs i a (by omega) (by omega)]
       simp only [List.getElem_map]
-      exact .arg_EXP (.exp_VAR_subst (sget i (by omega) (by omega)))
+      exact .arg_EXP (.exp_VAR_subst (sget i (by omega) (by omega)) (.nodup (by simpa [s, List.map_fst_zip, hl] using hny) (sget i (by omega) (by omega))))
     · intro i a b
       rw [hqs i a (by omega) (by omega)]
       exact .param_EXP (tyOk_subst (ht _ (List.getElem_mem (by omega))) rfl)

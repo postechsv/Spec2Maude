@@ -87,7 +87,7 @@ theorem den_pair (h : Den fr bi S L ρ (.tup [a, b]) (.tup [v, w])) : Den fr bi 
 theorem rule_sound {x : Id} {t : Typ} {ruls : List Rul} {st : Stmt} {Rq h : Name} {e : Term} {F' : List Id}
     (hF : ∀ xs : List Id, ∃ x, fr x ∧ x ∉ xs) {K : ℕ} (hen : EncOk S M E c) (hc : c.enc = Enc R .own)
     (hg : ReqOp M g Rq h e) (hd : lookupRel S x = some ⟨[], t, ruls⟩) (hK : ∀ r ∈ ruls, szRul K r < K)
-    (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a) (hQ : ∀ P, Q.q P → QOk M R Rt F P)
+    (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a Q.b) (hQ : ∀ P, Q.q P → QOk M R Rt F P)
     (hV : ∀ v, V x [v] → ∃ v', SameVal v v' ∧ WT fr bi S τ v')
     (hT : RuleT S R Q Q' τ τ' qv cs lhs rhs P P' O₁ O₂) (hr : Rul.mk (qps qv) (.mk (.tup [lhs, rhs]) (cs.map .if_)) ∈ ruls)
     (hdn : ∀ v x₁ x₂, .sub v x₁ x₂ ∈ O₁ → Dn S R F' x₁ x₂) (hdm : ∀ o ∈ O₁, DnV M R o)
@@ -142,7 +142,7 @@ theorem rule_sound {x : Id} {t : Typ} {ruls : List Rul} {st : Stmt} {Rq h : Name
 theorem rule_completeW {x : Id} {st : Stmt} {F' : List Id} {W : Exp → Prop}
     (hW : O₃ = [] ∨ O₃ = O₂ ∧ (∀ v', W v' → OutOk fr bi S R τ' v') ∧ ∀ v x₁ x₂, .sub v x₁ x₂ ∈ O₂ → Dn S R F' x₁ x₂)
     (hen : EncOk S M E c) (hc : c.enc = Enc R .own)
-    (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a) (hF' : FrOk R F')
+    (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a Q.b) (hF' : FrOk R F')
     (hV : ∀ v, V x [v] → ∃ v', SameVal v v' ∧ WT fr bi S τ v')
     (hT : RuleT S R Q Q' τ τ' qv cs lhs rhs P P' O₁ O₂) (hst : st ∈ M.rls)
     (hdn : ∀ v x₁ x₂, .sub v x₁ x₂ ∈ O₁ → Dn S R F' x₁ x₂)
@@ -198,7 +198,7 @@ theorem rule_completeW {x : Id} {st : Stmt} {F' : List Id} {W : Exp → Prop}
 /-- **IL → Maude.** -/
 theorem rule_complete {x : Id} {st : Stmt} {F' : List Id}
     (hen : EncOk S M E c) (hc : c.enc = Enc R .own)
-    (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a) (hF' : FrOk R F')
+    (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a Q.b) (hF' : FrOk R F')
     (hV : ∀ v, V x [v] → ∃ v', SameVal v v' ∧ WT fr bi S τ v')
     (hT : RuleT S R Q Q' τ τ' qv cs lhs rhs P P' O₁ O₂) (hst : st ∈ M.rls)
     (hdn : ∀ v x₁ x₂, .sub v x₁ x₂ ∈ O₁ → Dn S R F' x₁ x₂)

@@ -97,7 +97,7 @@ def ruleC (v : Ev) (τ τ' : Typ) (g : Name) (r : Rul) (st : Stmt) : Option Res 
   | .mk ps (.mk (.tup [l, r]) prs) => match expPs ps, ifPs prs, st.lhs with
     | some qv, some cs, .app g' [P] =>
       let L := qv.map (·.1)
-      let c : CkE := ⟨v.S, v.R, qv, L, v.q, v.A.contains⟩
+      let c : CkE := ⟨v.S, v.R, qv, L, v.q, v.A.contains, v.B.contains⟩
       let P' := rhsP st
       match ckT c 60 τ l P, ckT c 60 τ' r P' with
       | some O₁, some O₂ =>
@@ -158,10 +158,11 @@ theorem ruleC_correct {x : Id} {t : Typ} {ruls : List Rul} {r : Rul} {st : Stmt}
           obtain ⟨⟨⟨⟨⟨⟨rfl, k1⟩, k2⟩, k3⟩, k4⟩, k5⟩, k6⟩ := h6
           have tl := (ck_sound _ _).1 _ _ _ _ h4
           have tr := (ck_sound _ _).1 _ _ _ _ h5
-          let c' : CkE := ⟨v.S, v.R, qv, qv.map (·.1), v.q, v.A.contains⟩
-          have hm' : MaOk v.M v.R STs (freeB v.M v.K "__" · = true) c'.Q.a := by
+          let c' : CkE := ⟨v.S, v.R, qv, qv.map (·.1), v.q, v.A.contains, v.B.contains⟩
+          have hm' : MaOk v.M v.R STs (freeB v.M v.K "__" · = true) c'.Q.a c'.Q.b := by
             have : c'.Q.a = (· ∈ v.A) := by funext x; simp [c', CkE.Q]
-            rw [this]; exact hm
+            have h' : c'.Q.b = (· ∈ v.B) := by funext x; simp [c', CkE.Q]
+            rw [this, h']; exact hm
           have hRT : RuleT v.S v.R c'.Q c'.Q τ τ' qv cs l r P (rhsP st) O₁ O₂ := ⟨fun q hq => tyOkB_sound (k1 q hq), k2, k3, k4, k5, tl, tr⟩
           have hd₁ : ∀ w x₁ x₂, .sub w x₁ x₂ ∈ O₁ → Dn v.S v.R v.F x₁ x₂ := fun w x₁ x₂ h => dnB_sound (k6 _ h).2
           have S₁ : CondS v.S v.M E fr bi v.R qv cs st.lhs st.rhs (rhsP st) O₁ O₂ st.cond → RuleSound v.S v.M E fr bi c V x τ τ' g' st := fun hC =>

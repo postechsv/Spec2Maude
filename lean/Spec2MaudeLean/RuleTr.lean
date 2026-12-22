@@ -120,6 +120,8 @@ def Payload (S : Store) (t' : Typ) (e : Exp) (tupled : Bool) (es : List Exp) (ts
 structure TrP where
   q : Term → Prop
   a : Id → Prop
+  /-- Types whose constructors have axioms only at other sorts (`Semi.lean`). -/
+  b : Id → Prop
 
 inductive Tr (S : Store) (R : Rep) (L : List Id) (Q : TrP) : Bool → Typ → Exp → List Term → List Occ → Prop
   | var {v : VE} (hk : v.k = .own) : Tr S R L Q false v.τ (.var v.y) [.var v.X v.s] [.var v]
@@ -132,7 +134,7 @@ inductive Tr (S : Store) (R : Rep) (L : List Id) (Q : TrP) : Bool → Typ → Ex
   | syn (hx : R.shape x = some (.syn t)) (hl : lookupTyp S x = some ⟨[], [.mk [] [] (.alias_ t)]⟩)
       (ht : TyOk S t) (h : Tr S R L Q false t e Ps O) : Tr S R L Q false (.var x []) e Ps O
   | ctor {es : List Exp} {args ts : List Typ} {Ps : List Term} {Os : List (List Occ)}
-      (hA : Q.a x) (hx : R.shape x = some (.variant cs)) (hc : .ctor m op srt args tupled ∈ cs)
+      (hA : Q.a x ∨ Q.b x) (hx : R.shape x = some (.variant cs)) (hc : .ctor m op srt args tupled ∈ cs)
       (hy : lookupTyp S x = some ⟨[], [.mk [] [] (.variant tcs)]⟩) (hm : .mk m (.mk t' trueqpr) ∈ tcs)
       (he : Payload S t' e tupled es ts) (hl : es.length = ts.length)
       (hl₁ : es.length = args.length) (hl₂ : es.length = Ps.length) (hl₃ : es.length = Os.length)

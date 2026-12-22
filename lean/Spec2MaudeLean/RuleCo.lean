@@ -284,7 +284,7 @@ theorem im_subst {j : SJ} (h : SubstR Fresh j) : ImS S N Fr j := by
       simp only [List.getElem_cons_succ] at h ⊢
       simp only [List.length_cons] at h₁ h₂
       exact ih₃.2 i (by omega) (by omega) _ (ih₂ i (by omega) (by omega) hs.1 _ h)
-  case typ_VAR_subst h => intro hs; rw [hs] at h; cases h
+  case typ_VAR_subst h _ => intro hs; rw [hs] at h; cases h
   case typ_VAR x as s as' hn hl h _ =>
     intro hs τ h
     have : ∀ {k}, Im S N Fr k → ∀ {τ}, k = .t τ (.var x as) → Im S N Fr (.t τ (.var x as')) := by
@@ -323,7 +323,7 @@ theorem im_subst {j : SJ} (h : SubstR Fresh j) : ImS S N Fr j := by
   case typcase ih => intro hs; exact ⟨rfl, ih hs⟩
   case typbind ih => intro hs; exact ih hs
   case typprems ih₁ _ _ ih₄ _ _ => intro hs τ h; exact ih₄ hs _ (ih₁ _ h)
-  case inst h₁ hl _ hl' _ _ _ _ _ ih =>
+  case inst h₁ _ hl _ hl' _ _ _ _ _ ih =>
     intro hs dt hi
     cases hi
     cases h₁

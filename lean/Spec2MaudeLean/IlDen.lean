@@ -290,7 +290,7 @@ theorem body_subst {s : Subst} {r : Exp} (hb : bodyB x b = true) (hs : s.typ = [
   have hv : ∀ r, SubstR Fresh (.exp s (.var x) r) → r = d := by
     intro r h
     cases h with
-    | exp_VAR_subst h => exact hu _ h
+    | exp_VAR_subst h _ => exact hu _ h
     | exp_VAR h => exact absurd hm (h _)
   cases b with
   | var y =>
@@ -923,7 +923,7 @@ theorem body_rename {s : Subst} (hb : bodyB x b = true) (hs : s.typ = [])
   have hv : ∀ r, SubstR Fresh (.exp s (.var x) r) → r = .var x' := by
     intro r h
     cases h with
-    | exp_VAR_subst h => exact (hx _).mp h
+    | exp_VAR_subst h _ => exact (hx _).mp h
     | exp_VAR h => exact absurd ((hx _).mpr rfl) (h _)
   cases b with
   | var y =>
@@ -986,7 +986,7 @@ theorem den_substS {j : SJ} (h : SubstR Fresh j) : DenS Fresh Bi S L L' ρ' j :=
   induction h
   all_goals try exact trivial
   all_goals simp only [DenS] at *
-  case exp_VAR_subst h => intro hs; exact ⟨fun _ => hs.core _ _ h, fun w hD => .var (.inl ⟨_, h, hD⟩)⟩
+  case exp_VAR_subst h _ => intro hs; exact ⟨fun _ => hs.core _ _ h, fun w hD => .var (.inl ⟨_, h, hD⟩)⟩
   case exp_VAR h =>
     intro hs
     refine ⟨id, fun w hD => ?_⟩

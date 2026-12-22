@@ -155,7 +155,7 @@ theorem subst_var_ren {s : Subst} {y y' : Id} {e : Exp} (h : SubstR Fresh (.exp 
     e = .var y' := by
   generalize hj : SJ.exp s (.var y) e = j at h
   cases h <;> simp at hj
-  case exp_VAR_subst h => obtain ⟨rfl, rfl, rfl⟩ := hj; exact hy _ h
+  case exp_VAR_subst h _ => obtain ⟨rfl, rfl, rfl⟩ := hj; exact hy _ h
   case exp_VAR h => obtain ⟨rfl, rfl, rfl⟩ := hj; rw [hy' h]
 
 /-! ## Matching against variable patterns
@@ -828,7 +828,7 @@ theorem og_substS (y y' : Id) {j : SJ} (h : SubstR Fresh j) : OGS (g := g) (clsg
       refine .mtch fun c' hc' => ?_
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc'
       exact ih i (hl' ▸ hi) hi hf hy hy' (hc _ (List.getElem_mem _))
-  case clause h₁ hl _ hl' h₃ _ _ _ _ ih =>
+  case clause h₁ _ hl _ hl' h₃ _ _ _ _ ih =>
     simp only [OGS] at ih ⊢
     intro hf hy hy' hc
     cases hc with
@@ -938,7 +938,7 @@ theorem og_stepJ (y : Id) {j : J} (h : Holds Fresh Bi j) : OGJ g clsg y j := by
     cases ho with
     | mtch hc => exact ⟨.mtch fun c hc' => hc c (List.mem_cons_of_mem _ hc'), fun _ => ⟨_, rfl⟩⟩
   case stepExp_MATCH_guess =>
-    rename_i h₁ hv hn hd hl h₂ h₃ _
+    rename_i h₁ hv hn _ hd hl h₂ h₃ _
     simp only [OGJ]
     rintro _ ho
     cases ho with
@@ -1030,7 +1030,7 @@ theorem subst_var_val {s : Subst} {y : Id} {v e : Exp} (h : SubstR Fresh (.exp s
     (hy : ∀ e₁, (y, e₁) ∈ s.exp → e₁ = v) (hy' : (y, v) ∈ s.exp) : e = v := by
   generalize hj : SJ.exp s (.var y) e = j at h
   cases h <;> simp at hj
-  case exp_VAR_subst h => obtain ⟨rfl, rfl, rfl⟩ := hj; exact hy _ h
+  case exp_VAR_subst h _ => obtain ⟨rfl, rfl, rfl⟩ := hj; exact hy _ h
   case exp_VAR h => obtain ⟨rfl, rfl, rfl⟩ := hj; exact absurd hy' (h v)
 
 theorem subst_args_val {s : Subst} {y : Id} {v : Exp} {as' : List Arg}
@@ -1077,7 +1077,7 @@ theorem ogv_substS {j : SJ} (h : SubstR Fresh j) : OGVS g clsg y v j := by
       refine .inr (.mtch (by simpa [ArgD] using hv) fun c' hc' => ?_)
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc'
       exact ih i (hl' ▸ hi) hi hf hy hy' (hc _ (List.getElem_mem _))
-  case clause h₁ hl _ hl' h₃ _ _ _ _ ih =>
+  case clause h₁ _ hl _ hl' h₃ _ _ _ _ ih =>
     simp only [OGVS] at ih ⊢
     intro hf hy hy' hc
     cases hc with
@@ -1180,7 +1180,7 @@ theorem bok_subst {σ σ' : Id → Exp} {s : Subst} {e e' : Exp} (h : SubstR Fre
     ⟨g, qs, t, clsg, w, hl, hne, hc, hw, hci, hi⟩ | hg
   · generalize hj : SJ.exp s (.var z) e' = j at h
     cases h <;> simp at hj
-    case exp_VAR_subst e₁ h' =>
+    case exp_VAR_subst e₁ h' _ =>
       obtain ⟨rfl, rfl, rfl⟩ := hj
       rcases hm _ _ h' with ⟨hd, hs⟩ | ⟨y', rfl, hy⟩
       · exact .inr (.inr (.inr (.res (hz _ hd hs.symm))))
@@ -1391,7 +1391,7 @@ theorem arg_ren {a a' : Arg} (ha : ArgV a) (h : SubstR Fresh (.arg s a a')) :
       obtain ⟨rfl, rfl, rfl⟩ := hj
       generalize hj : SJ.exp s (.var z) _ = j at h'
       cases h' <;> simp at hj
-      case exp_VAR_subst e₁ h'' =>
+      case exp_VAR_subst e₁ h'' _ =>
         obtain ⟨rfl, rfl, rfl⟩ := hj
         rw [hexp] at h''
         obtain ⟨hz, rfl⟩ := ren_spec hK hl h''
@@ -1539,7 +1539,7 @@ theorem gx_substS {j : SJ} (h : SubstR Fresh j) : GXS S RX x vs j := by
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc'
     exact cx_args hb hb' hs (ih i (hl' ▸ hi) hi rfl _ hb (hc _ (List.getElem_mem _)))
   case clause =>
-    rename_i h₁ hl h₂ hl' h₃ h₄ _ _ _ ih
+    rename_i h₁ _ hl h₂ hl' h₃ h₄ _ _ _ ih
     simp only [GXS] at ih ⊢
     rintro rfl bs hb hc
     rw [subst_empty_append] at h₃ h₄ ih
@@ -1651,7 +1651,7 @@ theorem arg_guess {s : Subst} {a a' : Arg} (ha : ArgV a) (h : SubstR Fresh (.arg
       obtain ⟨rfl, rfl, rfl⟩ := hj
       generalize hj : SJ.exp s (.var z) _ = j at h'
       cases h' <;> simp at hj
-      case exp_VAR_subst e₁ h'' =>
+      case exp_VAR_subst e₁ h'' _ =>
         obtain ⟨rfl, rfl, rfl⟩ := hj
         exact ⟨_, _, rfl, rfl, .inr ⟨z, rfl, .inl h''⟩⟩
       case exp_VAR h'' =>
@@ -1929,7 +1929,7 @@ theorem gx_stepJ {j : J} (h : Holds Fresh Bi j) : GXJ S RX x vs j := by
     rintro bs cls ⟨rfl, rfl⟩ hb hc
     exact .mtch hb fun c hc' => hc c (List.mem_cons_of_mem _ hc')
   case stepExp_MATCH_guess =>
-    rename_i h₁ hv hn hd hl h₂ h₃ _
+    rename_i h₁ hv hn _ hd hl h₂ h₃ _
     simp only [GXJ]
     rintro rfl
     refine ⟨?_, fun _ he => (by cases he)⟩
@@ -2279,9 +2279,10 @@ theorem bd_step {pe vs : List Exp} {p v e fin : Exp} {s : Subst} (hs : s.typ = [
       · cases hp
       · cases hz₀
         have hmem : (z, w) ∈ ({ exp := [(z, v)] } : Subst).exp := by simp [hw]
+        have hlast : Last ({ exp := [(z, v)] } : Subst).exp z w := hw ▸ .single
         rcases he with ⟨rfl, rfl⟩ | ⟨g, rfl, rfl⟩
-        · exact ⟨_, .exp_VAR_subst hmem, .inl ⟨.inl hv', rfl⟩⟩
-        · exact ⟨_, subst_call1 hf (.exp_VAR_subst hmem), .inl ⟨.inr ⟨g, w, rfl, hv'⟩, rfl⟩⟩
+        · exact ⟨_, .exp_VAR_subst hmem hlast, .inl ⟨.inl hv', rfl⟩⟩
+        · exact ⟨_, subst_call1 hf (.exp_VAR_subst hmem hlast), .inl ⟨.inr ⟨g, w, rfl, hv'⟩, rfl⟩⟩
 
 theorem bd_nil {e fin : Exp} (h : Bd S [] [] e fin) : fin = e := by
   rcases h with ⟨-, rfl⟩ | ⟨z, v, hm, -⟩

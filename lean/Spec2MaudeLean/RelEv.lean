@@ -504,7 +504,7 @@ theorem body_inst {s : Subst} (hb : Body x e) (hc : (x, c) ∈ s.exp) (hu : ∀ 
   have hv : ∀ r, SubstR Fresh (.exp s (.var x) r) → r = c := by
     intro r h
     cases h with
-    | exp_VAR_subst h => exact hu _ h
+    | exp_VAR_subst h _ => exact hu _ h
     | exp_VAR h => exact absurd hc (h _)
   rcases hb with rfl | ⟨t₁, t₂, rfl⟩
   · obtain rfl := hv _ h; intro _; exact hr.data hd

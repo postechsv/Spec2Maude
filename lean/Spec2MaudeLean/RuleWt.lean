@@ -78,7 +78,7 @@ theorem tyOk_subst_inv (h : TyOk S t) {s : Subst} (hs : s.typ = []) {t' : Typ} (
   | op => cases h'; rfl
   | nul =>
     cases h' with
-    | typ_VAR_subst h => rw [hs] at h; cases h
+    | typ_VAR_subst h _ => rw [hs] at h; cases h
     | typ_VAR _ hl _ => obtain rfl := List.eq_nil_of_length_eq_zero hl.symm; rfl
   | num =>
     cases h' with
@@ -104,7 +104,7 @@ theorem tyOk_subst_inv (h : TyOk S t) {s : Subst} (hs : s.typ = []) {t' : Typ} (
             | exp_TUP hl _ =>
               obtain rfl := List.eq_nil_of_length_eq_zero hl.symm
               cases h₁ with
-              | typ_VAR_subst h => rw [hs] at h; cases h
+              | typ_VAR_subst h _ => rw [hs] at h; cases h
               | typ_VAR _ hl _ =>
                 obtain rfl := List.eq_nil_of_length_eq_zero hl.symm
                 rw [Option.isSome_none, eq_comm, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at ho
@@ -135,38 +135,6 @@ theorem tyOk_okTyp (h : TyOk S t) : Holds Fresh Bi (.okTyp (storeenv S) t) := by
   | iter hi _ ih => exact .okTyp_ITER ih hi
 
 /-! ## Well-typed values -/
-
-/-- The side conditions reduce to true. -/
-def QRed (Fresh : Id → Prop) (Bi : Builtins) (S : Store) : QuantPrems → QuantPrems → Prop :=
-  Relation.ReflTransGen fun a b => Holds Fresh Bi (.stepQuantprems S a (some b))
-
-/-- `v` is a value of type `τ` whose side conditions hold. -/
-inductive WT (Fresh : Id → Prop) (Bi : Builtins) (S : Store) : Typ → Exp → Prop
-  | nat (n : ℕ) : WT Fresh Bi S natT (.num (.nat n))
-  | int (i : ℤ) : WT Fresh Bi S (.op (.num .int)) (.num (.int i))
-  | bool (b : Bool) : WT Fresh Bi S boolT (.bool b)
-  | text (s : String) : WT Fresh Bi S (.op .text) (.text s)
-  | list (ht : Holds Fresh Bi (.okTyp (storeenv S) t)) (h : ∀ v ∈ vs, WT Fresh Bi S t v) :
-      WT Fresh Bi S (.iter t .star) (.list vs)
-  | none (ht : Holds Fresh Bi (.okTyp (storeenv S) t)) : WT Fresh Bi S (.iter t .quest) (.opt none)
-  | some (ht : Holds Fresh Bi (.okTyp (storeenv S) t)) (h : WT Fresh Bi S t v) :
-      WT Fresh Bi S (.iter t .quest) (.opt (some v))
-  | tupNil : WT Fresh Bi S (.tup []) (.tup [])
-  | tupCons (h₁ : WT Fresh Bi S t₁ v₁) (hs : SubstR Fresh (.typ { exp := [(x₁, v₁)] } (.tup tbs) t'))
-      (h₂ : WT Fresh Bi S t' (.tup vs)) : WT Fresh Bi S (.tup (.mk x₁ t₁ :: tbs)) (.tup (v₁ :: vs))
-  | inj {t : Typ} {tcs : List TypCase} {m : Mixop} {t' : Typ} {qp : QuantPrems} {v : Exp} {qp' : QuantPrems}
-      (ht : Holds Fresh Bi (.okTyp (storeenv S) t)) (hx : Holds Fresh Bi (.expandTyp S t (.variant tcs)))
-      (hm : .mk m (.mk t' qp) ∈ tcs) (h : WT Fresh Bi S t' v)
-      (hs : SubstR Fresh (.quantprems (tupsubst v t') qp qp')) (hq : QRed Fresh Bi S qp' trueqpr) :
-      WT Fresh Bi S t (.inj t m v (some trueqpr))
-  | str {efs : List ExpField} {tfs : List TypField}
-      (ht : Holds Fresh Bi (.okTyp (storeenv S) t)) (hx : Holds Fresh Bi (.expandTyp S t (.struct tfs)))
-      (hl : efs.length = tfs.length)
-      (ha : ∀ i (h₁ : i < efs.length) (h₂ : i < tfs.length), efs[i].a = tfs[i].a ∧ efs[i].qp = some trueqpr)
-      (h : ∀ i (h₁ : i < efs.length) (h₂ : i < tfs.length), WT Fresh Bi S tfs[i].tp.t efs[i].e) :
-      WT Fresh Bi S t (.str t efs)
-  | conv (ht : Holds Fresh Bi (.okTyp (storeenv S) (.var x as)))
-      (hr : Holds Fresh Bi (.reduceTyp S (.var x as) (some t'))) (h : WT Fresh Bi S t' v) : WT Fresh Bi S (.var x as) v
 
 theorem wt_val (h : WT Fresh Bi S τ v) : IsVal v := by
   induction h with
@@ -513,12 +481,12 @@ theorem wt_tup {tbs : List TypBind} : ∀ {vs : List Exp}, WT Fresh Bi S (.tup t
                   | zero =>
                     simp only [List.getElem_cons_zero, TypBind.x] at hj; subst hj
                     cases h10 with
-                    | exp_VAR_subst h => simp at h; subst h; have := h0 (by omega) (by omega); rwa [heq] at this
+                    | exp_VAR_subst h _ => simp at h; subst h; have := h0 (by omega) (by omega); rwa [heq] at this
                     | exp_VAR h => exact absurd (by simp) (h v₁)
                   | succ i =>
                     have hne : x₁ ≠ b := by simpa [TypBind.x] using hk 0 (by omega)
                     cases h10 with
-                    | exp_VAR_subst h => simp at h; exact absurd h.1.symm hne
+                    | exp_VAR_subst h _ => simp at h; exact absurd h.1.symm hne
                     | exp_VAR h =>
                       simp only [List.length_cons] at h₃ h₄
                       refine h6 i x b rfl (by omega) (by omega) heq ?_ ?_

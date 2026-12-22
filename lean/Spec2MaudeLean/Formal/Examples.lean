@@ -38,7 +38,7 @@ def rRule : Rul := .mk [] (.mk (nat 0) [])
 def storeR : Store := { rel := [("R", ⟨[], natT, [rRule]⟩)] }
 
 theorem substRule : SubstR Fresh (.rule {} rRule rRule) :=
-  .rule .refreshParams_nil rfl All2.nil
+  .rule .refreshParams_nil (noCap_nil _) rfl All2.nil
     (.expprems .refreshPrems_nil .exp_num rfl All2.nil)
 
 example : RelHolds Fresh Bi storeR "R" [] (nat 0) := by
@@ -74,7 +74,7 @@ example : Holds Fresh Bi (.reduceExp storeF (.call "f" [.exp (nat 2)]) (some (na
   -- `MATCH-match` on `$f(n)`: `n := 2`
   unfold cl₂
   refine .reduceExp_step (.stepExp_MATCH_match (s := { exp := [("n", nat 2)] }) (qs' := []) (ams := []) rfl .stepArgmatch_EXP
-    (.expprems (prs' := []) (prs'' := []) .refreshPrems_nil (.exp_VAR_subst (e := nat 2) (List.mem_append_left _ (List.mem_singleton_self _))) rfl All2.nil)) ?_
+    (.expprems (prs' := []) (prs'' := []) .refreshPrems_nil (.exp_VAR_subst (e := nat 2) (List.mem_append_left _ (List.mem_singleton_self _)) (Last.append_left .single (by simp))) rfl All2.nil)) ?_
   -- `MATCH-true`
   exact .reduceExp_step .stepExp_MATCH_true .reduceExp_refl
 

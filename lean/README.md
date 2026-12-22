@@ -55,6 +55,13 @@ lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # steps 7-8: ru
   on the module; `RuleEq`, `RuleCk`, `RuleCb`: the tests on a rule; `RuleCr`: `checked_rule`, a rule
   that passes `ruleC` is translated correctly. `tv-check` counts these rules and says which ones
   have a condition in the IL → Maude direction (see `PLAN.md`, H6c-1).
+- `Spec2MaudeLean/Semi.lean`: `S ; F` has equal arguments when it is equal, although `_;_` is
+  also the concatenation of record fields.
+- `Spec2MaudeLean/Fun*.lean`: definitions with one clause, without premises, whose body reads a
+  component of the arguments. `FunPat`, `FunMa`, `FunSd`, `FunCa`: calls in the IL; `FunRo`, `FunRd`:
+  values of one type have the same field order; `FunDo`, `FunIx`, `FunSk`, `FunAt`, `FunBd`: the
+  Maude side; `FunFn`: `fun_correct`, both directions; `FunCb`: the tests and `checked_fun`.
+  `tv-check` lists these definitions as `PROVED` (see `PLAN.md`, H7).
 - `scripts/check-otherwise.py`: the `otherwise` rules of an IL dump are not circular.
 - `Spec2MaudeLean/Maude/Invariant.lean`: invariants of equality modulo axioms (operator
   counts), canonicity of natural number literals, no rule steps from them.

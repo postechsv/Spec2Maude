@@ -28,8 +28,9 @@ structure CkE where
   L : List Id
   q : Term → Bool
   a : Id → Bool
+  b : Id → Bool
 
-def CkE.Q (c : CkE) : TrP := ⟨fun P => c.q P = true, fun x => c.a x = true⟩
+def CkE.Q (c : CkE) : TrP := ⟨fun P => c.q P = true, fun x => c.a x = true, fun x => c.b x = true⟩
 
 /-! ## Single cases -/
 
@@ -194,7 +195,7 @@ def ckCtor (c : CkE) (f : Typ → Exp → Term → Option (List Occ)) (x : Id) (
         match r with
         | some (es, ts) => let Ps := argsOf op P
           match ckArgs f ts es Ps with
-          | some Os => if k == m && y == x && c.a x && lsEq tyEqB ts args && tEq P (ctorT op srt Ps) then some Os.flatten else none
+          | some Os => if k == m && y == x && (c.a x || c.b x) && lsEq tyEqB ts args && tEq P (ctorT op srt Ps) then some Os.flatten else none
           | none => none
         | none => none
       | none => none
@@ -255,7 +256,7 @@ theorem ckCtor_sound {c : CkE} {f : Typ → Exp → Term → Option (List Occ)} 
               obtain ⟨g1, g2, g3, g4⟩ := ckArgs_sound h5
               obtain ⟨g5, g6⟩ := lsEq_rel h8
               rw [(tEq_iff _ _).mp h9]
-              refine .ctor (es := es) (ts := ts) h7 hx (List.mem_of_find?_eq_some h1) (declV_eq h2) (payTy_mem h3) ?_ g1 (by omega) g2 g3
+              refine .ctor (es := es) (ts := ts) (by simpa [CkE.Q] using h7) hx (List.mem_of_find?_eq_some h1) (declV_eq h2) (payTy_mem h3) ?_ g1 (by omega) g2 g3
                 (fun i a b => tyEqB_sound (g6 i a b)) fun i a b c d => hf _ _ _ _ (g4 i a b c d)
               split at h4
               · obtain ⟨ts', h10, h11⟩ := Option.map_eq_some_iff.mp h4

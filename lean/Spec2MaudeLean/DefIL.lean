@@ -815,7 +815,7 @@ theorem good_substS {j : SJ} (h : SubstR Fresh j) : GoodS Res j := by
       exact cg_args (ih i (hl' ▸ hi) hi _ (hc _ (List.getElem_mem _))) hs
     | res h' => simp [hR h'] at *
   case clause =>
-    rename_i h₁ hl _ hl' h₃ _ _ _ _ ih
+    rename_i h₁ _ hl _ hl' h₃ _ _ _ _ ih
     simp only [GoodS] at ih ⊢
     intro bs hc
     cases hc with
@@ -1209,7 +1209,7 @@ variable {Fresh : Id → Prop} {Bi : Builtins}
 theorem subst_nil_append : ({} : Subst) ++ {} = {} := rfl
 
 theorem subst_trueqpr (s : Subst) : SubstR Fresh (.quantprems s trueqpr trueqpr) :=
-  .quantprems .refreshParams_nil rfl (fun _ h => by simp at h) rfl (fun _ h => by simp at h)
+  .quantprems .refreshParams_nil (noCap_nil _) rfl (fun _ h => by simp at h) rfl (fun _ h => by simp at h)
 
 theorem subst_var_nil (y : Id) : SubstR Fresh (.typ {} (.var y []) (.var y [])) :=
   .typ_VAR (by simp) rfl (fun _ h => by simp at h)
@@ -1315,7 +1315,7 @@ theorem zip_concat {α β : Type} {l₁ : List α} {l₂ : List β} {a : α} {b 
 
 /-- All value pairs equal up to annotations: `MATCH-match` removes them from the last one on,
 then `MATCH-true` gives the result. -/
-theorem match_eq_all {S : Store} {r : Exp} (hr : Ck S r) : ∀ (n : Nat) (vs qs : List Exp) (cls : List Clause),
+theorem match_eq_all {S : Store} {r : Exp} (hr : SubstR Fresh (.exp {} r r)) : ∀ (n : Nat) (vs qs : List Exp) (cls : List Clause),
     vs.length = n → vs.length = qs.length →
     (∀ i (h₁ : i < vs.length) (h₂ : i < qs.length), SameVal vs[i] qs[i]) →
     (∀ v ∈ vs, IsVal v) → (∀ q ∈ qs, IsVal q) →
@@ -1347,7 +1347,7 @@ theorem match_eq_all {S : Store} {r : Exp} (hr : Ck S r) : ∀ (n : Nat) (vs qs 
         (fun _ h => by simp at h) (fun _ h => by simp at h)
       simpa using this
     have hstep := Holds.stepExp_MATCH_match (cls := cls) (epr := .mk r []) (by simpa using hl) h₁
-      (subst_expprems_nil hr)
+      (.expprems .refreshPrems_nil (subst_nil_append ▸ hr) rfl (fun _ h => by simp at h))
     have hfst : ((vs'.map Arg.exp).zip (qs'.map Arg.exp)).map (·.1) = vs'.map Arg.exp :=
       List.map_fst_zip (by simp [hl'])
     have hsnd : ((vs'.map Arg.exp).zip (qs'.map Arg.exp)).map (·.2) = qs'.map Arg.exp :=
@@ -1419,7 +1419,7 @@ theorem match_complete {S : Store} {vs : List Exp} {r : Exp} (hv : ∀ v ∈ vs,
       intro q hq; obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq; exact ck_val (hps p hp)
     by_cases hm : vs.map strip = ps.map strip
     · obtain rfl := hu ps r' (List.mem_cons_self ..) hm
-      refine match_eq_all hr' _ vs (ps.map chk) cls rfl hl (fun i h₁ h₂ => ?_) hv hq
+      refine match_eq_all (ck_subst hr') _ vs (ps.map chk) cls rfl hl (fun i h₁ h₂ => ?_) hv hq
       have := (map_getElem_eq hm).2 i h₁ (by simpa using h₂)
       refine strip_sameVal (hv _ (List.getElem_mem _)) (hq _ (List.getElem_mem _)) ?_
       simpa [ck_strip (hps _ (List.getElem_mem _))] using this

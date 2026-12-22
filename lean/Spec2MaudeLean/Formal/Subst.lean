@@ -28,6 +28,10 @@ instance : Append Subst := ⟨fun a b => ⟨a.exp ++ b.exp, a.typ ++ b.typ, a.fu
 
 def composesubsts (ss : List Subst) : Subst := ss.foldr (· ++ ·) {}
 
+/-- `(x, a)` is the last pair for `x` in `l`. -/
+def Last {α : Type} (l : List (Id × α)) (x : Id) (a : α) : Prop :=
+  ∃ l₁ l₂, l = l₁ ++ (x, a) :: l₂ ∧ ∀ b, (x, b) ∉ l₂
+
 /-- `dom = {EXP id*, TYP id*, FUN id*, GRAM id*}`. -/
 structure Dom where
   exp : List Id := []
@@ -101,13 +105,17 @@ def iterVars : Iter → List ExpPull → List Id
 
 /-- `$subst_fun(s, x)`: `y` if `(x, y) <- s.FUN`, otherwise `x`. -/
 def SubstFun (s : Subst) (x y : Id) : Prop :=
-  (x, y) ∈ s.fun_ ∨ ((∀ y', (x, y') ∉ s.fun_) ∧ y = x)
+  ((x, y) ∈ s.fun_ ∧ Last s.fun_ x y) ∨ ((∀ y', (x, y') ∉ s.fun_) ∧ y = x)
 
 end
 
 /-- The name a parameter binds. -/
 def Param.name : Param → Id
   | .typ x | .exp x _ | .fun_ x _ _ | .gram x _ _ => x
+
+/-- The new names `qs` do not occur among the values of `s` (no capture). -/
+def NoCap (s : Subst) (qs : List Param) : Prop :=
+  ∀ q ∈ qs, (∀ z, (z, Exp.var q.name) ∉ s.exp) ∧ ∀ z, (z, Typ.var q.name []) ∉ s.typ
 
 /-! ## Recursive refreshing and substitution -/
 
@@ -210,7 +218,12 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
       SubstR Fresh (.refreshPrems (pr₁ :: prs) (pr₁' :: prs') (s₁ ++ s))
 
   /- `$subst_typ` -/
-  | typ_VAR_subst (h₁ : (x, t) ∈ s.typ) : SubstR Fresh (.typ s (.var x []) t)
+  /- GAP G10: a binder is refreshed with `s ++ s'`, and upstream takes any pair of `x` in the
+     result. If `x` is also bound by `s`, the outer value could replace the bound variable
+     (`$g(1, [2])` gave `[1]` for `def $g(x, y*) = y*`). The last pair counts (`Last`), so the inner
+     binder wins; also for expressions, functions and grammar symbols. For the same reason the new
+     names of quantifiers do not occur in the values of `s` (`NoCap`, as `hc` in GAP G8). -/
+  | typ_VAR_subst (h₁ : (x, t) ∈ s.typ) (hl : Last s.typ x t) : SubstR Fresh (.typ s (.var x []) t)
   | typ_VAR (hn : ¬ ((∃ t, (x, t) ∈ s.typ) ∧ as = []))
       (hl : as.length = as'.length) (h : All2 (fun a b => SubstR Fresh (.arg s a b)) as as') :
       SubstR Fresh (.typ s (.var x as) (.var x as'))
@@ -244,7 +257,7 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
   | exppush (h₁ : SubstR Fresh (.exp s e e')) (h₂ : SubstR Fresh (.typ s t t')) :
       SubstR Fresh (.exppush s (.mk e x t) (.mk e' x t'))
   /- `$subst_exp` -/
-  | exp_VAR_subst (h : (x, e) ∈ s.exp) : SubstR Fresh (.exp s (.var x) e)
+  | exp_VAR_subst (h : (x, e) ∈ s.exp) (hl : Last s.exp x e) : SubstR Fresh (.exp s (.var x) e)
   | exp_VAR (h : ∀ e, (x, e) ∉ s.exp) : SubstR Fresh (.exp s (.var x) (.var x))
   | exp_num : SubstR Fresh (.exp s (.num n) (.num n))
   | exp_BOOL : SubstR Fresh (.exp s (.bool b) (.bool b))
@@ -313,11 +326,11 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
   | path_DOT (h : SubstR Fresh (.path s p p')) : SubstR Fresh (.path s (.dot p a) (.dot p' a))
   | path_PROJ (h : SubstR Fresh (.path s p p')) : SubstR Fresh (.path s (.proj p m) (.proj p' m))
   /- `$subst_sym` (three ordered clauses for `VAR`) -/
-  | sym_VAR_subst (h : (x, g) ∈ s.gram) : SubstR Fresh (.sym s (.var x []) g)
-  | sym_VAR_rename (hn : ¬ (as = [] ∧ ∃ g, (x, g) ∈ s.gram)) (h₁ : (x, .var y []) ∈ s.gram)
+  | sym_VAR_subst (h : (x, g) ∈ s.gram) (hl : Last s.gram x g) : SubstR Fresh (.sym s (.var x []) g)
+  | sym_VAR_rename (hn : ¬ (as = [] ∧ ∃ g, (x, g) ∈ s.gram)) (h₁ : Last s.gram x (.var y []))
       (hl : as.length = as'.length) (h₂ : All2 (fun a b => SubstR Fresh (.arg s a b)) as as') :
       SubstR Fresh (.sym s (.var x as) (.var y as'))
-  | sym_VAR (hn : ¬ (as = [] ∧ ∃ g, (x, g) ∈ s.gram)) (hn' : ∀ y, (x, .var y []) ∉ s.gram)
+  | sym_VAR (hn : ¬ (as = [] ∧ ∃ g, (x, g) ∈ s.gram)) (hn' : ∀ y, ¬ Last s.gram x (.var y []))
       (hl : as.length = as'.length) (h₂ : All2 (fun a b => SubstR Fresh (.arg s a b)) as as') :
       SubstR Fresh (.sym s (.var x as) (.var x as'))
   | sym_NUM : SubstR Fresh (.sym s (.num n) (.num n))
@@ -343,11 +356,11 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
   /- `$subst_param` -/
   | param_TYP : SubstR Fresh (.param s (.typ x) (.typ x))
   | param_EXP (h : SubstR Fresh (.typ s t t')) : SubstR Fresh (.param s (.exp x t) (.exp x t'))
-  | param_FUN (h₁ : SubstR Fresh (.refreshParams ps ps' s'))
+  | param_FUN (h₁ : SubstR Fresh (.refreshParams ps ps' s')) (hc : NoCap s ps')
       (hl : ps'.length = ps''.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) ps' ps'')
       (h₃ : SubstR Fresh (.typ (s ++ s') t t')) :
       SubstR Fresh (.param s (.fun_ x ps t) (.fun_ x ps'' t'))
-  | param_GRAM (h₁ : SubstR Fresh (.refreshParams ps ps' s'))
+  | param_GRAM (h₁ : SubstR Fresh (.refreshParams ps ps' s')) (hc : NoCap s ps')
       (hl : ps'.length = ps''.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) ps' ps'')
       (h₃ : SubstR Fresh (.typ (s ++ s') t t')) :
       SubstR Fresh (.param s (.gram x ps t) (.gram x ps'' t'))
@@ -370,11 +383,11 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
       (hl' : eqs.length = eqs'.length) (h₇ : All2 (fun a b => SubstR Fresh (.exppush (s ++ s''') a b)) eqs eqs') :
       SubstR Fresh (.prem s (.iter pr it eps eqs) (.iter pr'' it'' eps'' eqs'))
   /- `$subst_quantprems(s, {q*} pr*) = {$subst_param(s, q')*} $subst_prem(s ++ s', pr)*` -/
-  | quantprems (h₁ : SubstR Fresh (.refreshParams qs qs' s'))
+  | quantprems (h₁ : SubstR Fresh (.refreshParams qs qs' s')) (hc : NoCap s qs')
       (hl : qs'.length = qs''.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) qs' qs'')
       (hl' : prs.length = prs'.length) (h₃ : All2 (fun a b => SubstR Fresh (.prem (s ++ s') a b)) prs prs') :
       SubstR Fresh (.quantprems s (.mk qs prs) (.mk qs'' prs'))
-  | typprems (h₁ : SubstR Fresh (.refreshTyp t t' s')) (h₂ : SubstR Fresh (.refreshParams qs qs' s''))
+  | typprems (h₁ : SubstR Fresh (.refreshTyp t t' s')) (h₂ : SubstR Fresh (.refreshParams qs qs' s'')) (hc : NoCap (s ++ s') qs')
       (h₃ : SubstR Fresh (.refreshPrems prs prs' s'''))
       (h₄ : SubstR Fresh (.typ s t' t''))
       (hl : qs'.length = qs''.length) (h₅ : All2 (fun a b => SubstR Fresh (.param (s ++ s') a b)) qs' qs'')
@@ -388,21 +401,21 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
       (hl : prs'.length = prs''.length) (h₃ : All2 (fun a b => SubstR Fresh (.prem s a b)) prs' prs'') :
       SubstR Fresh (.expprems s (.mk e prs) (.mk e' prs''))
   /- `$subst_inst`, `$subst_rule`, `$subst_clause`, `$subst_prod` -/
-  | inst (h₁ : SubstR Fresh (.refreshParams qs qs' s'))
+  | inst (h₁ : SubstR Fresh (.refreshParams qs qs' s')) (hc : NoCap s qs')
       (hl : qs'.length = qs''.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) qs' qs'')
       (hl' : as.length = as'.length) (h₃ : All2 (fun a b => SubstR Fresh (.arg (s ++ s') a b)) as as')
       (h₄ : SubstR Fresh (.deftyp (s ++ s') dt dt')) :
       SubstR Fresh (.inst s (.mk qs as dt) (.mk qs'' as' dt'))
-  | rule (h₁ : SubstR Fresh (.refreshParams qs qs' s'))
+  | rule (h₁ : SubstR Fresh (.refreshParams qs qs' s')) (hc : NoCap s qs')
       (hl : qs'.length = qs''.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) qs' qs'')
       (h₃ : SubstR Fresh (.expprems (s ++ s') epr epr')) :
       SubstR Fresh (.rule s (.mk qs epr) (.mk qs'' epr'))
-  | clause (h₁ : SubstR Fresh (.refreshParams qs qs' s'))
+  | clause (h₁ : SubstR Fresh (.refreshParams qs qs' s')) (hc : NoCap s qs')
       (hl : qs'.length = qs''.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) qs' qs'')
       (hl' : as.length = as'.length) (h₃ : All2 (fun a b => SubstR Fresh (.arg (s ++ s') a b)) as as')
       (h₄ : SubstR Fresh (.expprems (s ++ s') epr epr')) :
       SubstR Fresh (.clause s (.mk qs as epr) (.mk qs'' as' epr'))
-  | prod (h₁ : SubstR Fresh (.refreshParams qs qs' s'))
+  | prod (h₁ : SubstR Fresh (.refreshParams qs qs' s')) (hc : NoCap s qs')
       (hl : qs'.length = qs''.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) qs' qs'')
       (h₃ : SubstR Fresh (.sym (s ++ s') g g')) (h₄ : SubstR Fresh (.expprems (s ++ s') epr epr')) :
       SubstR Fresh (.prod s (.mk qs g epr) (.mk qs'' g' epr'))
@@ -412,6 +425,66 @@ inductive SubstR (Fresh : Id → Prop) : SJ → Prop where
       (hl : ps.length = ps'.length) (h₂ : All2 (fun a b => SubstR Fresh (.param s a b)) ps ps')
       (h₃ : SubstR Fresh (.argsForParams as ps' s')) :
       SubstR Fresh (.argsForParams (a₁ :: as) (p₁ :: ps) (s ++ s'))
+
+end
+
+theorem noCap_nil (s : Subst) : NoCap s [] := fun _ h => by simp at h
+
+/-! ## The last pair -/
+
+section
+variable {α : Type} {l l' : List (Id × α)} {x : Id} {a b : α}
+
+theorem Last.mem (h : Last l x a) : (x, a) ∈ l := by
+  obtain ⟨_, _, rfl, _⟩ := h; simp
+
+theorem Last.append_right (h : Last l' x a) : Last (l ++ l') x a := by
+  obtain ⟨l₁, l₂, rfl, h⟩ := h; exact ⟨l ++ l₁, l₂, by simp, h⟩
+
+theorem Last.append_left (h : Last l x a) (h' : ∀ b, (x, b) ∉ l') : Last (l ++ l') x a := by
+  obtain ⟨l₁, l₂, rfl, h⟩ := h
+  exact ⟨l₁, l₂ ++ l', by simp, fun b hb => (List.mem_append.mp hb).elim (h b) (h' b)⟩
+
+theorem Last.single : Last [(x, a)] x a := ⟨[], [], rfl, by simp⟩
+
+theorem Last.nodup : ∀ {l : List (Id × α)}, (l.map Prod.fst).Nodup → (x, a) ∈ l → Last l x a
+  | (y, b) :: l, hn, h => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at hn
+    rcases List.mem_cons.mp h with h | h
+    · cases h; exact ⟨[], l, rfl, fun b hb => hn.1 _ hb rfl⟩
+    · exact Last.append_right (l := [(y, b)]) (Last.nodup hn.2 h)
+
+theorem Last.ex : ∀ {l : List (Id × α)} {b : α}, (x, b) ∈ l → ∃ a, (x, a) ∈ l ∧ Last l x a
+  | (y, c) :: l, b, h => by
+    by_cases h' : ∃ b, (x, b) ∈ l
+    · obtain ⟨b, h'⟩ := h'
+      obtain ⟨a, h1, h2⟩ := Last.ex h'
+      exact ⟨a, .tail _ h1, Last.append_right (l := [(y, c)]) h2⟩
+    · rcases List.mem_cons.mp h with h | h
+      · cases h; exact ⟨_, .head _, [], l, rfl, fun b hb => h' ⟨b, hb⟩⟩
+      · exact absurd ⟨b, h⟩ h'
+
+theorem Last.append (h : Last (l ++ l') x a) : Last l' x a ∨ ((∀ b, (x, b) ∉ l') ∧ Last l x a) := by
+  by_cases h' : ∃ b, (x, b) ∈ l'
+  · obtain ⟨b, h'⟩ := h'
+    obtain ⟨c, -, h2⟩ := Last.ex h'
+    refine .inl ?_
+    suffices a = c by rw [this]; exact h2
+    exact Last.eq h (h2.append_right)
+  · refine .inr ⟨fun b hb => h' ⟨b, hb⟩, ?_⟩
+    obtain ⟨c, -, h2⟩ := Last.ex ((List.mem_append.mp h.mem).resolve_right fun hb => h' ⟨_, hb⟩)
+    rwa [Last.eq h (h2.append_left fun b hb => h' ⟨b, hb⟩)]
+where
+  Last.eq {l : List (Id × α)} {a b : α} (h : Last l x a) (h' : Last l x b) : a = b := by
+    obtain ⟨l₁, l₂, rfl, h1⟩ := h
+    obtain ⟨m₁, m₂, h2, h3⟩ := h'
+    rcases List.append_eq_append_iff.mp h2 with ⟨c, h4, h5⟩ | ⟨c, h4, h5⟩
+    · cases c with
+      | nil => simp at h5; exact h5.1
+      | cons d c => simp at h5; exact absurd (by rw [h5.2]; simp) (h1 b)
+    · cases c with
+      | nil => simp at h5; exact h5.1.symm
+      | cons d c => simp at h5; exact absurd (by rw [h5.2]; simp) (h3 a)
 
 end
 

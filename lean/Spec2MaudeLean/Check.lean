@@ -1055,6 +1055,7 @@ theorem closedEntry_sound {st : Store} {M : Module} {R : Rep} {x : Id} {f : Name
       refine
         { hl := by rw [hd, ← hcls]
           hne := hne
+          hexp := fun p hp => ?_
           hin := fun y τ hp => ?_
           hent := fun e he => ?_
           hnodup := hnodup
@@ -1064,6 +1065,8 @@ theorem closedEntry_sound {st : Store} {M : Module} {R : Rep} {x : Id} {f : Name
           hspec := fun o' ho' hn hsp => ?_
           hrl := fun hr => ?_
           hrlenc := fun g hg => ?_ }
+      · have := hps _ hp
+        cases p <;> simp_all [paramOkB, isExpParam]
       · have := hps _ hp
         match τ, this with
         | .var y' [], hc => exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _

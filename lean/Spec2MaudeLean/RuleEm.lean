@@ -139,13 +139,17 @@ set_option autoImplicit true
 set_option relaxedAutoImplicit true
 
 /-- The facts on the module that the extraction needs. -/
-structure MaOk (M : Module) (R : Rep) (Rt : Name) (F : Name → Prop) (A : Id → Prop) : Prop where
+structure MaOk (M : Module) (R : Rep) (Rt : Name) (F : Name → Prop) (A B : Id → Prop) : Prop where
   sm : SeqMod M Rt "__" R.nilT F
   sort : ∀ τ v t, Enc R .elem τ v t → HasSort M t Rt
   el : ∀ x as v t, A x → Enc R .elem (.var x as) v t → Maude.Atom M Rt R.nilT F t
   sharp : F "#_"
   ct : ∀ x cs, A x → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs →
     op ≠ "#_" ∧ (args ≠ [] → F op) ∧ (args = [] → SameKind M Rt srt ∧ Term.const op srt ≠ R.nilT)
+  /-- The constructors of `x ∈ B` have arguments, and equal terms have equal arguments. -/
+  ctB : ∀ x cs, B x → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → op ≠ "#_" ∧ args ≠ []
+  inv : ∀ x cs, B x → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → ∀ as v t ts, ts ≠ [] →
+    Enc R .own (.var x as) v t → AxEq M (.app op ts) t → ∃ us, t = .app op us ∧ List.Forall₂ (AxEq M) ts us
 
 /-- A written element of a sequence. -/
 def QOk (M : Module) (R : Rep) (Rt : Name) (F : Name → Prop) (P : Term) : Prop :=
@@ -180,9 +184,36 @@ theorem ctorT_inv (hg : SeqMod M Rt "__" R.nilT F) {ts us : List Term} (h₁ : M
     | nil => simp only [ctorT] at this; cases this
     | cons => simp only [ctorT] at this; cases this with | app _ h => exact ⟨rfl, h⟩
 
-theorem sharp_inv {A : Id → Prop} (hm : MaOk M R Rt F A) (h : AxEq M (.app "#_" [a]) (.app "#_" [b])) : AxEq M a b := by
+theorem sharp_inv {A B : Id → Prop} (hm : MaOk M R Rt F A B) (h : AxEq M (.app "#_" [a]) (.app "#_" [b])) : AxEq M a b := by
   have := hm.sm.atEq (.app hm.sharp) (.app hm.sharp) h
   cases this with | app _ h => cases h with | cons h _ => exact h
+
+/-- Equal terms of constructors of `x` have the same operator and equal arguments. -/
+theorem MaOk.ctInv {A B : Id → Prop} (hm : MaOk M R Rt F A B) (hA : A x ∨ B x) (hx : R.shape x = some (.variant cs)) (hc : .ctor m op srt args tp ∈ cs)
+    {ts : List Term} (hl : ts.length = args.length) (he : Enc R .own (.var x as) v t) (h : AxEq M (ctorT op srt ts) t) :
+    (∀ u, t ≠ .app "#_" [u]) ∧ ∀ m' op' srt' args' tp' us, .ctor m' op' srt' args' tp' ∈ cs → us.length = args'.length → t = ctorT op' srt' us →
+      op = op' ∧ List.Forall₂ (AxEq M) ts us := by
+  rcases hA with hA | hA
+  · obtain ⟨h1, h2, h3⟩ := hm.ct _ _ hA hx _ _ _ _ _ hc
+    have hat : Maude.Atom M Rt R.nilT F (ctorT op srt ts) :=
+      ctorT_atom (fun h => h2 fun h' => h (lnil hl.symm h')) (fun h => h3 (lnil hl h))
+    refine ⟨fun u hu => ?_, fun m' op' srt' args' tp' us hc' hl' hu => ?_⟩
+    · subst hu
+      exact h1 (ctorT_inv (us := [_]) (srt' := "") hm.sm hat (.app hm.sharp) h).1
+    · subst hu
+      obtain ⟨-, h2', h3'⟩ := hm.ct _ _ hA hx _ _ _ _ _ hc'
+      exact ctorT_inv hm.sm hat (ctorT_atom (fun h => h2' fun h' => h (lnil hl'.symm h')) (fun h => h3' (lnil hl' h))) h
+  · obtain ⟨h1, h2⟩ := hm.ctB _ _ hA hx _ _ _ _ _ hc
+    match ts, hl with
+    | [], hl => exact (h2 (lnil hl rfl)).elim
+    | a :: ts, _ =>
+      obtain ⟨us, h3, h4⟩ := hm.inv _ _ hA hx _ _ _ _ _ hc _ _ _ _ (List.cons_ne_nil _ _) he h
+      refine ⟨fun u hu => ?_, fun m' op' srt' args' tp' us' hc' hl' hu => ?_⟩
+      · rw [h3] at hu; cases hu; exact h1 rfl
+      · rw [h3] at hu
+        cases us' with
+        | nil => cases hu
+        | cons => cases hu; exact ⟨rfl, h4⟩
 
 /-- A constant pattern has no variables. -/
 theorem tr_const (h : Tr S R L Q b τ e Ps O) : (∃ y m, e = .inj (.var y []) m (.tup []) none) ∨ e = .tup [] → O = [] := by
@@ -204,7 +235,7 @@ theorem tr_const (h : Tr S R L Q b τ e Ps O) : (∃ y m, e = .inj (.var y []) m
   | _ => rintro (⟨_, _, h⟩ | h) <;> cases h
 
 /-- The term of a constant pattern is the term of the constant. -/
-theorem const_val (Fresh : Id → Prop) (Bi : Builtins) (hR : RepWF R) (hm : MaOk M R Rt F Q.a)
+theorem const_val (Fresh : Id → Prop) (Bi : Builtins) (hR : RepWF R) (hm : MaOk M R Rt F Q.a Q.b)
     (hinj : ∀ {τ v v' t t'}, Enc R .own τ v t → Enc R .own τ v' t' → AxEq M t t' → SameVal v v')
     (h : Tr S R L Q false τ (.inj (.var y []) m (.tup []) none) [P] O) (hte : TyEq τ τ') (he : Enc R .own τ' v t)
     (hP : AxEq M (P.subst σ) t) : strip v = .inj dT m (.tup []) none := by
@@ -288,7 +319,7 @@ def FitsV (M : Module) (σ : Maude.Subst) : Occ → Prop
   | .sub v _ _ => Fits M (Term.subst σ (.var v.X v.s)) v.s
   | _ => True
 
-theorem ext_ma (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a)
+theorem ext_ma (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a Q.b)
     (hinj : ∀ {τ v v' t t'}, Enc R .own τ v t → Enc R .own τ v' t' → AxEq M t t' → SameVal v v')
     (hQ : ∀ P, Q.q P → QOk M R Rt F P)
     (h : Tr S R L Q b τ e Ps O) (hdn : ∀ v x₁ x₂, .sub v x₁ x₂ ∈ O → Dn S R F' x₁ x₂) (hdm : ∀ o ∈ O, DnV M R o)
@@ -354,9 +385,7 @@ theorem ext_ma (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a)
     intro P v t hP hw henc hxx o ho
     cases hP
     rw [subst_ctorT] at hxx
-    obtain ⟨h1, h2, h3⟩ := hm.ct _ _ hA hx _ _ _ _ _ hc
-    have hat : Maude.Atom M Rt R.nilT F (ctorT op srt (Ps.map (·.subst σ))) :=
-      ctorT_atom (fun h => h2 fun h' => h (lnil (by simp; omega) h')) (fun h => h3 (lnil (by simp; omega) h))
+    obtain ⟨hsh, hci⟩ := hm.ctInv hA hx hc (ts := Ps.map (·.subst σ)) (by simp; omega) henc hxx
     obtain ⟨Oi, hOi, ho⟩ := List.mem_flatten.mp ho
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hOi
     cases henc with
@@ -368,13 +397,10 @@ theorem ext_ma (hR : RepWF R) (hU : UniqS S) (hm : MaOk M R Rt F Q.a)
       rw [hx] at hx'; cases hx'
       rw [hR.wholeOnly _ _ hx _ _ hc'] at hc; simp at hc
     | natw _ n hx' hc' =>
-      have := ctorT_inv (us := [_]) (srt' := "") hm.sm hat (.app hm.sharp) hxx
-      exact absurd this.1 h1
+      exact (hsh _ rfl).elim
     | @ctor _ _ _ _ _ _ _ _ _ es₀ ts₀ _ hx' hc' he' hl₁' hl₂' h' =>
       rw [hx] at hx'; cases hx'
-      obtain ⟨h1', h2', h3'⟩ := hm.ct _ _ hA hx _ _ _ _ _ hc'
-      obtain ⟨rfl, hall⟩ := ctorT_inv hm.sm hat (ctorT_atom (fun h => h2' fun h' => h (lnil (hl₁'.symm.trans hl₂') h'))
-        (fun h => h3' (lnil (hl₂'.symm.trans hl₁') h))) hxx
+      obtain ⟨rfl, hall⟩ := hci _ _ _ _ _ _ hc' (hl₂'.symm.trans hl₁') rfl
       obtain rfl := hR.opUniq _ _ hx _ _ _ _ _ _ _ _ _ hc hc'
       have := hR.caseUniq _ _ hx _ hc _ hc' rfl
       cases this

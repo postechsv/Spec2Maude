@@ -44,6 +44,7 @@ inductive Ins (L₀ L : List Id) (V : Id → Exp → Prop) : Exp → Exp → Pro
       Ins L₀ L V (.iter b it [.mk z t (.var y)]) (.iter b' it' [.mk z' t' a])
   | cat (h₁ : Ins L₀ L V e₁ e₁') (h₂ : Ins L₀ L V e₂ e₂') : Ins L₀ L V (.cat e₁ e₂) (.cat e₁' e₂')
   | proj (h : Ins L₀ L V e e') : Ins L₀ L V (.acc e (.proj .root m)) (.acc e' (.proj .root m))
+  | dot (h : Ins L₀ L V e e') : Ins L₀ L V (.acc e (.dot .root m)) (.acc e' (.dot .root m))
   | idx (h : Ins L₀ L V e e') (h' : Ins L₀ L V i i') : Ins L₀ L V (.acc e (.idx .root i)) (.acc e' (.idx .root i'))
   | sel {n : ℕ} (h : Ins L₀ L V e e') : Ins L₀ L V (.sel e n) (.sel e' n)
   | len (h : Ins L₀ L V e e') : Ins L₀ L V (.len e) (.len e')
@@ -72,6 +73,7 @@ def insB (L : List Id) : Exp → Bool
   | .iter b it [.mk z _ (.var y)] => (bdB z b && !L.contains z && itB L z it) && L.contains y
   | .cat a b | .cmp _ a b | .bin _ a b => insB L a && insB L b
   | .acc e (.proj .root _) => insB L e
+  | .acc e (.dot .root _) => insB L e
   | .acc e (.idx .root i) => insB L e && insB L i
   | .sel e _ | .len e => insB L e
   | _ => false
@@ -130,6 +132,7 @@ theorem ins_refl_aux {L : List Id} : ∀ (n : ℕ) (e : Exp), sizeOf e ≤ n →
     · exact .cmp (ih _ (by omega) h.1) (ih _ (by omega) h.2)
     · exact .bin (ih _ (by omega) h.1) (ih _ (by omega) h.2)
     · exact .proj (ih _ (by omega) h)
+    · exact .dot (ih _ (by omega) h)
     · exact .idx (ih _ (by omega) h.1) (ih _ (by omega) h.2)
     · exact .sel (ih _ (by omega) h)
     · exact .len (ih _ (by omega) h)
@@ -145,7 +148,7 @@ variable {Fresh : Id → Prop} {Bi : Builtins} {S : Store} {L₀ L L' : List Id}
 
 theorem subst_nul_inv {s : Subst} (hs : s.typ = []) (h : SubstR Fresh (.typ s (.var y []) t')) : t' = .var y [] := by
   cases h with
-  | typ_VAR_subst h => rw [hs] at h; cases h
+  | typ_VAR_subst h _ => rw [hs] at h; cases h
   | typ_VAR _ hl _ => obtain rfl := List.eq_nil_of_length_eq_zero hl.symm; rfl
 
 theorem append_typ (s s' : Subst) : (s ++ s').typ = s.typ ++ s'.typ := rfl
@@ -193,7 +196,7 @@ theorem ins_step (h : Ins L₀ L V e e') : ∀ {s e''}, SubstR Fresh (.exp s e' 
             SubstR Fresh (.exp (s ++ s' ++ { exp := [(z', .var z₁)] }) (.var z') r) → r = .var z₁ := by
           intro s' hs' r h
           cases h with
-          | exp_VAR_subst h =>
+          | exp_VAR_subst h _ =>
             simp only [append_exp, List.mem_append, List.mem_singleton, Prod.mk.injEq, true_and] at h
             rcases h with (h | h) | h
             · exact absurd h (hnz _)
@@ -235,6 +238,9 @@ theorem ins_step (h : Ins L₀ L V e e') : ∀ {s e''}, SubstR Fresh (.exp s e' 
   | proj _ ih =>
     intro s e'' h' hs hV
     cases h' with | exp_ACC h₁ h₂ => cases h₂ with | path_PROJ h₂ => cases h₂; exact .proj (ih h₁ hs hV)
+  | dot _ ih =>
+    intro s e'' h' hs hV
+    cases h' with | exp_ACC h₁ h₂ => cases h₂ with | path_DOT h₂ => cases h₂; exact .dot (ih h₁ hs hV)
   | idx _ _ ih₁ ih₂ =>
     intro s e'' h' hs hV
     cases h' with
@@ -297,6 +303,11 @@ theorem ins_den {ρ ρ' : Id → Exp → Prop} (h : Ins L₀ L V e e') (hc : ∀
     | proj h => cases h with
       | other h => simp [known] at h
       | root h => exact .proj (.root (ih _ h))
+  | dot _ ih => intro w hD; cases hD with
+    | other h => simp [known] at h
+    | dot h hn ha => cases h with
+      | other h => simp [known] at h
+      | root h => exact .dot (.root (ih _ h)) hn ha
   | idx _ _ ih₁ ih₂ => intro w hD; cases hD with
     | other h => simp [known] at h
     | idx h h' hn => cases h with

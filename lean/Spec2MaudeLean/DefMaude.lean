@@ -646,6 +646,7 @@ structure ClosedOk (st : Store) (M : Module) (R : Rep) (inputs : List Typ) (x : 
     (f : Name × Name) (ps : List Param) (t : Typ) (ents : List Ent) : Prop where
   hl : lookupFun st x = some ⟨ps, t, ents.map Ent.clause⟩
   hne : ents ≠ []
+  hexp : ∀ p ∈ ps, isExpParam p = true
   hin : ∀ y τ, Param.exp y τ ∈ ps → τ ∈ inputs
   hent : ∀ e ∈ ents, e.ps.length = (paramTypes ps).length ∧ (∀ p ∈ e.ps, Ck st p) ∧ Ck st e.r ∧
     e.Ps.length = e.ps.length ∧
@@ -683,9 +684,9 @@ theorem nodup_map_inj {α β : Type} {g : α → β} : ∀ {l : List α}, (l.map
 include hE hp hr hrp hrr hR hMo hh hc h in
 /-- **Step 9.** A closed definition is translated correctly. -/
 theorem closed_correct (fr : Id → Prop) (bi : Builtins) : DefCorrect st M E fr bi c x f := by
-  obtain ⟨hl, hne, hin, hent, hnodup, hfeq, hplain, hneg, hspec, hrl, hrlenc⟩ := h
-  refine ⟨_, hl, hin, ?_⟩
-  intro vs ts hlen ⟨hτ, hvt, hall⟩ v
+  obtain ⟨hl, hne, hexp, hin, hent, hnodup, hfeq, hplain, hneg, hspec, hrl, hrlenc⟩ := h
+  refine ⟨_, hl, hexp, hin, ?_⟩
+  intro vs ts hlen ⟨hτ, hvt, hall⟩ _ v
   simp only at hlen hτ hall
   have henc : ∀ i (h₁ : i < (paramTypes ps).length) (h₂ : i < vs.length) (h₃ : i < ts.length),
       Enc R .own (paramTypes ps)[i] vs[i] ts[i] := fun i h₁ h₂ h₃ => hc ▸ hall i h₁ h₂ h₃

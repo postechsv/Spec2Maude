@@ -113,7 +113,7 @@ termination_by prs => prs.length
 theorem rule_tame (h : SubstR Fresh (.rule s r r')) (ht : ∀ p ∈ r.prems, Tame p) :
     ∀ p ∈ r'.prems, Tame p := by
   cases h with
-  | rule _ _ _ h₃ => cases h₃ with
+  | rule _ _ _ _ h₃ => cases h₃ with
     | expprems h₁ _ hl h₃ =>
       obtain ⟨-, hl', hr⟩ := refreshPrems_tame h₁ ht
       intro p hp

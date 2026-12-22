@@ -46,12 +46,12 @@ theorem rule_ex (hF : ∀ xs : List Id, ∃ x, Fresh x ∧ x ∉ xs) {K : ℕ} {
     ∃ r', SubstR Fresh (.rule s r r') := by
   obtain ⟨qs, epr⟩ := r
   simp only [szRul] at h
-  obtain ⟨qs', s', h1, -⟩ := subst_ex hF K _ (.rPs qs) le_rfl (by simp only [Syn.sz]; omega) []
+  obtain ⟨qs', s', h1, hn⟩ := subst_ex hF K _ (.rPs qs) le_rfl (by simp only [Syn.sz]; omega) (capNames s)
   have hz := (size_keep (K := K) h1).1
   obtain ⟨qs'', hl, h2⟩ := all2_ex (R := fun a b => SubstR Fresh (.param s a b)) (xs := qs') fun p hp =>
     subst_ex hF K _ (.P p) le_rfl (by have := (sPs K).mem p hp; simp only [Syn.sz]; omega) s
   obtain ⟨epr', h3⟩ := subst_ex hF K _ (.Ep epr) le_rfl (by simp only [Syn.sz]; omega) (s ++ s')
-  exact ⟨_, .rule h1 hl h2 h3⟩
+  exact ⟨_, .rule h1 (noCap_of hn) hl h2 h3⟩
 
 theorem ruleInst_of {x : Id} {t : Typ} {ruls : List Rul} (hF : ∀ xs : List Id, ∃ x, Fresh x ∧ x ∉ xs) {K : ℕ}
     (hd : lookupRel S x = some ⟨[], t, ruls⟩) (hK : ∀ r ∈ ruls, szRul K r < K) {r : Rul} (hr : r ∈ ruls)
@@ -181,7 +181,7 @@ theorem relHolds_closed {x : Id} {t : Typ} {ruls : List Rul} {p q v w : Exp}
   have hsub' : SubstR fr (.exp {} (.tup [p, q]) (.tup [p, q])) := ck_subst hck
   have hi : InstOf fr bi S (.mk [] (.mk (.tup [p, q]) [])) (.tup [v, w])
       [.if_ (.cmp (.poly .eq) (.tup [p, q]) (.tup [v, w]))] :=
-    ⟨[], _, [], {}, [], {}, [], _, .rule .refreshParams_nil rfl (fun _ h => by simp at h) hsub,
+    ⟨[], _, [], {}, [], {}, [], _, .rule .refreshParams_nil (noCap_nil _) rfl (fun _ h => by simp at h) hsub,
       .okSubst (as' := []) (ps' := []) (ss := []) rfl rfl rfl (fun _ h => by simp at h) (fun _ h => by simp at h)
         (fun _ h => by simp at h),
       ⟨by simp, by simp, by simp, by simp, by simp⟩, .refreshPrems_nil, rfl, fun _ h => by simp at h, hsub', rfl⟩
@@ -218,7 +218,7 @@ theorem closed_complete {x : Id} {p q : Exp} {P Q : Term} {st : Stmt}
   obtain ⟨qs, e', prs₀, s, prs₁, s', prs₂, e'', h1, -, -, h3, h4, h5, h6, rfl⟩ := hi
   have hdt : isData (.tup [p, q]) = true := ck_isData (S := S) (.tup (by simpa using ⟨hC.ckp, hC.ckq⟩))
   cases h1 with
-  | rule _ _ _ h1 => cases h1 with
+  | rule _ _ _ _ h1 => cases h1 with
     | expprems _ h1 _ _ =>
       obtain ⟨d1, s1⟩ := data_subst h1 hdt
       obtain ⟨d2, s2⟩ := data_subst h6 d1

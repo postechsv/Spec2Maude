@@ -266,9 +266,9 @@ theorem size_keep {j : SJ} (h : SubstR Fresh j) : SizeJ K j := by
     have := (sPrs K).eq hl fun i a b => ih₂ i a b ih₁.2
     have := ih₃.1; have := ih₁.1
     simp only [szPrs]; omega
-  | typ_VAR_subst h => intro hr; obtain ⟨y, rfl⟩ := hr.typ _ _ h; simp [szT]
-  | exp_VAR_subst h => intro hr; obtain ⟨y, rfl⟩ := hr.exp _ _ h; simp [szE]
-  | sym_VAR_subst h => intro hr; obtain ⟨y, rfl⟩ := hr.gram _ _ h; simp [szG]
+  | typ_VAR_subst h _ => intro hr; obtain ⟨y, rfl⟩ := hr.typ _ _ h; simp [szT]
+  | exp_VAR_subst h _ => intro hr; obtain ⟨y, rfl⟩ := hr.exp _ _ h; simp [szE]
+  | sym_VAR_subst h _ => intro hr; obtain ⟨y, rfl⟩ := hr.gram _ _ h; simp [szG]
   | argsForParams_nil | argsForParams_cons | rule | prod => trivial
   | typ_VAR _ hl _ ih | sym_VAR_rename _ _ hl _ ih | sym_VAR _ _ hl _ ih | exp_CALL _ hl _ ih =>
     intro hr; have := (sAs K).eq hl fun i a b => ih i a b hr
@@ -320,7 +320,7 @@ theorem size_keep {j : SJ} (h : SubstR Fresh j) : SizeJ K j := by
     have := (sCls K).eq hl' fun i a b => ih' i a b hr
     simp only [szE]; omega
   | sym_SEQ hl _ ih | sym_ALT hl _ ih => intro hr; have := (sGs K).eq hl fun i a b => ih i a b hr; simp only [szG]; omega
-  | param_FUN _ hl _ _ ih₁ ih₂ ih₃ | param_GRAM _ hl _ _ ih₁ ih₂ ih₃ =>
+  | param_FUN _ _ hl _ _ ih₁ ih₂ ih₃ | param_GRAM _ _ hl _ _ ih₁ ih₂ ih₃ =>
     intro hr; have := (sPs K).eq hl fun i a b => ih₂ i a b hr
     have := ih₁.1; have := ih₃ (hr.app ih₁.2)
     simp only [szP]; omega
@@ -338,11 +338,11 @@ theorem size_keep {j : SJ} (h : SubstR Fresh j) : SizeJ K j := by
     have := (sPulls K).eq hl fun i a b => ih₆ i a b hr
     have := (sPushs K).eq hl' fun i a b => ih₇ i a b (hr.app ih₃.2)
     simp only [szPr]; omega
-  | quantprems _ hl _ hl' _ ih₁ ih₂ ih₃ =>
+  | quantprems _ _ hl _ hl' _ ih₁ ih₂ ih₃ =>
     intro hr; have := ih₁.1; have := (sPs K).eq hl fun i a b => ih₂ i a b hr
     have := (sPrs K).eq hl' fun i a b => ih₃ i a b (hr.app ih₁.2)
     simp only [szQp]; omega
-  | typprems _ _ _ _ hl _ hl' _ ih₁ ih₂ ih₃ ih₄ ih₅ ih₆ =>
+  | typprems _ _ _ _ _ hl _ hl' _ ih₁ ih₂ ih₃ ih₄ ih₅ ih₆ =>
     intro hr; have := ih₁.1; have := ih₂.1; have := ih₃.1; have := ih₄ hr
     have := (sPs K).eq hl fun i a b => ih₅ i a b (hr.app ih₁.2)
     have := (sPrs K).eq hl' fun i a b => ih₆ i a b ((hr.app ih₁.2).app ih₂.2)
@@ -351,11 +351,11 @@ theorem size_keep {j : SJ} (h : SubstR Fresh j) : SizeJ K j := by
     intro hr; have := ih₁.1; have := ih₂ (hr.app ih₁.2)
     have := (sPrs K).eq hl fun i a b => ih₃ i a b hr
     simp only [szEp]; omega
-  | inst _ hl _ hl' _ _ ih₁ ih₂ ih₃ ih₄ =>
+  | inst _ _ hl _ hl' _ _ ih₁ ih₂ ih₃ ih₄ =>
     intro hr; have := ih₁.1; have := (sPs K).eq hl fun i a b => ih₂ i a b hr
     have := (sAs K).eq hl' fun i a b => ih₃ i a b (hr.app ih₁.2); have := ih₄ (hr.app ih₁.2)
     simp only [szInst]; omega
-  | clause _ hl _ hl' _ _ ih₁ ih₂ ih₃ ih₄ =>
+  | clause _ _ hl _ hl' _ _ ih₁ ih₂ ih₃ ih₄ =>
     intro hr; have := ih₁.1; have := (sPs K).eq hl fun i a b => ih₂ i a b hr
     have := (sAs K).eq hl' fun i a b => ih₃ i a b (hr.app ih₁.2); have := ih₄ (hr.app ih₁.2)
     simp only [szCl]; omega
@@ -406,6 +406,15 @@ def Syn.Ok (Fresh : Id → Prop) : Syn → Prop
   | .rT t => ∃ t' s, SubstR Fresh (.refreshTyp t t' s)
   | .rPr t => ∃ t' s, SubstR Fresh (.refreshPrem t t' s)
 
+/-- The names among the values of `s`. -/
+def capNames (s : Subst) : List Id :=
+  (s.exp.filterMap fun p => match p.2 with | .var x => some x | _ => none) ++
+    s.typ.filterMap fun p => match p.2 with | .var x [] => some x | _ => none
+
+theorem noCap_of {s : Subst} {qs : List Param} (h : ∀ q ∈ qs, q.name ∉ capNames s) : NoCap s qs := fun q hq =>
+  ⟨fun z hz => h q hq (List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, hz, rfl⟩)),
+    fun z hz => h q hq (List.mem_append_right _ (List.mem_filterMap.mpr ⟨_, hz, rfl⟩))⟩
+
 theorem all2_ex {α β : Type} {R : α → β → Prop} : ∀ {xs : List α}, (∀ x ∈ xs, ∃ y, R x y) →
     ∃ ys : List β, xs.length = ys.length ∧ All2 R xs ys
   | [], _ => ⟨[], rfl, fun i h => by simp at h⟩
@@ -425,7 +434,7 @@ theorem optR_ex {α β : Type} {R : α → β → Prop} {o : Option α} (h : ∀
 
 theorem substFun_ex (s : Subst) (x : Id) : ∃ y, SubstFun s x y := by
   by_cases h : ∃ y, (x, y) ∈ s.fun_
-  · obtain ⟨y, h⟩ := h; exact ⟨y, .inl h⟩
+  · obtain ⟨y, h⟩ := h; obtain ⟨y, h⟩ := Last.ex h; exact ⟨y, .inl h⟩
   · exact ⟨x, .inr ⟨fun y hy => h ⟨y, hy⟩, rfl⟩⟩
 
 variable (hF : ∀ xs : List Id, ∃ x, Fresh x ∧ x ∉ xs)
@@ -512,11 +521,11 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
       ∃ o', o.isSome = o'.isSome ∧ OptR (fun a b => SubstR Fresh (.quantprems s a b)) o o' :=
     fun s h => optR_ex fun a ha => sub (.Qp a) (by subst ha; simpa [szQpo, Syn.sz] using h) s
   -- refreshed parts have the same size
-  have rP : ∀ {ps : List Param}, szPs K ps < x.sz K → ∃ ps' s', SubstR Fresh (.refreshParams ps ps' s') ∧
-      szPs K ps' < x.sz K := by
-    intro ps h
-    obtain ⟨ps', s', h1, -⟩ := sub (.rPs ps) h []
-    exact ⟨ps', s', h1, by rw [(size_keep (K := K) h1).1]; exact h⟩
+  have rP : ∀ {ps : List Param} (s : Subst), szPs K ps < x.sz K → ∃ ps' s', SubstR Fresh (.refreshParams ps ps' s') ∧
+      NoCap s ps' ∧ szPs K ps' < x.sz K := by
+    intro ps s h
+    obtain ⟨ps', s', h1, h2⟩ := sub (.rPs ps) h (capNames s)
+    exact ⟨ps', s', h1, noCap_of h2, by rw [(size_keep (K := K) h1).1]; exact h⟩
   have rR : ∀ {ps : List Prem}, szPrs K ps + 1 < x.sz K → ∃ ps' s', SubstR Fresh (.refreshPrems ps ps' s') ∧
       szPrs K ps' < x.sz K := by
     intro ps h
@@ -537,7 +546,7 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
       exact ⟨_, .typ_ITER h1 h2 h3⟩
     | var y as =>
       by_cases h : (∃ t, (y, t) ∈ s.typ) ∧ as = []
-      · obtain ⟨⟨t, h⟩, rfl⟩ := h; exact ⟨t, .typ_VAR_subst h⟩
+      · obtain ⟨⟨t, h⟩, rfl⟩ := h; obtain ⟨t, h, hl⟩ := Last.ex h; exact ⟨t, .typ_VAR_subst h hl⟩
       · obtain ⟨as', hl, h'⟩ := As (as := as) s (by simp [Syn.sz, szT]); exact ⟨_, .typ_VAR h hl h'⟩
     | match_ y as is =>
       obtain ⟨as', hl, h⟩ := As (as := as) s (by simp [Syn.sz, szT] <;> omega)
@@ -560,19 +569,19 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
     obtain ⟨t, qs, prs⟩ := t
     intro s
     obtain ⟨t', s', h1⟩ := sub (.rT t) (by simp [Syn.sz, szTp] <;> omega)
-    obtain ⟨qs', s'', h2, z2⟩ := rP (ps := qs) (by simp [Syn.sz, szTp, szQp] <;> omega)
+    obtain ⟨qs', s'', h2, c2, z2⟩ := rP (ps := qs) (s ++ s') (by simp [Syn.sz, szTp, szQp] <;> omega)
     obtain ⟨prs', s''', h3, z3⟩ := rR (ps := prs) (by simp [Syn.sz, szTp, szQp] <;> omega)
     obtain ⟨t'', h4⟩ := sub (.T t') (by simp [Syn.sz, szTp, (size_keep (K := K) h1).1] <;> omega) s
     obtain ⟨qs'', hl, h5⟩ := Ps (s ++ s') z2
     obtain ⟨prs'', hl', h6⟩ := Prs (s ++ s' ++ s'') z3
-    exact ⟨_, .typprems h1 h2 h3 h4 hl h5 hl' h6⟩
+    exact ⟨_, .typprems h1 h2 c2 h3 h4 hl h5 hl' h6⟩
   | Qp t =>
     obtain ⟨qs, prs⟩ := t
     intro s
-    obtain ⟨qs', s', h2, z2⟩ := rP (ps := qs) (by simp [Syn.sz, szQp] <;> omega)
+    obtain ⟨qs', s', h2, c2, z2⟩ := rP (ps := qs) s (by simp [Syn.sz, szQp] <;> omega)
     obtain ⟨qs'', hl, h5⟩ := Ps s z2
     obtain ⟨prs'', hl', h6⟩ := Prs (ps := prs) (s ++ s') (by simp [Syn.sz, szQp] <;> omega)
-    exact ⟨_, .quantprems h2 hl h5 hl' h6⟩
+    exact ⟨_, .quantprems h2 c2 hl h5 hl' h6⟩
   | I t =>
     intro s
     cases t with
@@ -589,7 +598,7 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
     | text => exact ⟨_, .exp_TEXT⟩
     | var y =>
       by_cases h : ∃ e, (y, e) ∈ s.exp
-      · obtain ⟨e, h⟩ := h; exact ⟨e, .exp_VAR_subst h⟩
+      · obtain ⟨e, h⟩ := h; obtain ⟨e, h, hl⟩ := Last.ex h; exact ⟨e, .exp_VAR_subst h hl⟩
       · exact ⟨_, .exp_VAR fun e he => h ⟨e, he⟩⟩
     | un op e => obtain ⟨e', h⟩ := one e (by simp [Syn.sz, szE]); exact ⟨_, .exp_UN h⟩
     | lift e => obtain ⟨e', h⟩ := one e (by simp [Syn.sz, szE]); exact ⟨_, .exp_LIFT h⟩
@@ -703,9 +712,9 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
     | text => exact ⟨_, .sym_TEXT⟩
     | var y as =>
       by_cases h : as = [] ∧ ∃ g, (y, g) ∈ s.gram
-      · obtain ⟨rfl, g, h⟩ := h; exact ⟨g, .sym_VAR_subst h⟩
+      · obtain ⟨rfl, g, h⟩ := h; obtain ⟨g, h, hl⟩ := Last.ex h; exact ⟨g, .sym_VAR_subst h hl⟩
       obtain ⟨as', hl, h'⟩ := As (as := as) s (by simp [Syn.sz, szG])
-      by_cases h2 : ∃ z, (y, Sym.var z []) ∈ s.gram
+      by_cases h2 : ∃ z, Last s.gram y (Sym.var z [])
       · obtain ⟨z, h2⟩ := h2; exact ⟨_, .sym_VAR_rename h h2 hl h'⟩
       · exact ⟨_, .sym_VAR h (fun z hz => h2 ⟨z, hz⟩) hl h'⟩
     | seq gs =>
@@ -741,15 +750,15 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
     | typ => exact ⟨_, .param_TYP⟩
     | exp y t => obtain ⟨t', h⟩ := sub (.T t) (by simp [Syn.sz, szP]) s; exact ⟨_, .param_EXP h⟩
     | fun_ y ps t =>
-      obtain ⟨ps', s', h1, z1⟩ := rP (ps := ps) (by simp [Syn.sz, szP] <;> omega)
+      obtain ⟨ps', s', h1, c1, z1⟩ := rP (ps := ps) s (by simp [Syn.sz, szP] <;> omega)
       obtain ⟨ps'', hl, h2⟩ := Ps s z1
       obtain ⟨t', h3⟩ := sub (.T t) (by simp [Syn.sz, szP] <;> omega) (s ++ s')
-      exact ⟨_, .param_FUN h1 hl h2 h3⟩
+      exact ⟨_, .param_FUN h1 c1 hl h2 h3⟩
     | gram y ps t =>
-      obtain ⟨ps', s', h1, z1⟩ := rP (ps := ps) (by simp [Syn.sz, szP] <;> omega)
+      obtain ⟨ps', s', h1, c1, z1⟩ := rP (ps := ps) s (by simp [Syn.sz, szP] <;> omega)
       obtain ⟨ps'', hl, h2⟩ := Ps s z1
       obtain ⟨t', h3⟩ := sub (.T t) (by simp [Syn.sz, szP] <;> omega) (s ++ s')
-      exact ⟨_, .param_GRAM h1 hl h2 h3⟩
+      exact ⟨_, .param_GRAM h1 c1 hl h2 h3⟩
   | Pr t =>
     intro s
     cases t with
@@ -776,19 +785,19 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
   | Inst t =>
     obtain ⟨qs, as, dt⟩ := t
     intro s
-    obtain ⟨qs', s', h2, z2⟩ := rP (ps := qs) (by simp [Syn.sz, szInst] <;> omega)
+    obtain ⟨qs', s', h2, c2, z2⟩ := rP (ps := qs) s (by simp [Syn.sz, szInst] <;> omega)
     obtain ⟨qs'', hl, h5⟩ := Ps s z2
     obtain ⟨as', hl', h6⟩ := As (as := as) (s ++ s') (by simp [Syn.sz, szInst] <;> omega)
     obtain ⟨dt', h7⟩ := sub (.Dt dt) (by simp [Syn.sz, szInst] <;> omega) (s ++ s')
-    exact ⟨_, .inst h2 hl h5 hl' h6 h7⟩
+    exact ⟨_, .inst h2 c2 hl h5 hl' h6 h7⟩
   | Cl t =>
     obtain ⟨qs, as, dt⟩ := t
     intro s
-    obtain ⟨qs', s', h2, z2⟩ := rP (ps := qs) (by simp [Syn.sz, szCl] <;> omega)
+    obtain ⟨qs', s', h2, c2, z2⟩ := rP (ps := qs) s (by simp [Syn.sz, szCl] <;> omega)
     obtain ⟨qs'', hl, h5⟩ := Ps s z2
     obtain ⟨as', hl', h6⟩ := As (as := as) (s ++ s') (by simp [Syn.sz, szCl] <;> omega)
     obtain ⟨dt', h7⟩ := sub (.Ep dt) (by simp [Syn.sz, szCl] <;> omega) (s ++ s')
-    exact ⟨_, .clause h2 hl h5 hl' h6 h7⟩
+    exact ⟨_, .clause h2 c2 hl h5 hl' h6 h7⟩
   | rPs t =>
     intro xs
     cases t with
@@ -844,7 +853,7 @@ theorem subst_ex (K : ℕ) : ∀ (n : ℕ) (x : Syn), x.sz K ≤ n → n < K →
     | if_ e => exact ⟨_, _, .refreshPrem_IF⟩
     | rel => exact ⟨_, _, .refreshPrem_REL⟩
     | let_ qs a b =>
-      obtain ⟨qs', s, h, -⟩ := rP (ps := qs) (by simp [Syn.sz, szPr] <;> omega)
+      obtain ⟨qs', s, h, -, -⟩ := rP (ps := qs) {} (by simp [Syn.sz, szPr] <;> omega)
       obtain ⟨a', h1⟩ := sub (.E a) (by simp [Syn.sz, szPr] <;> omega) s
       exact ⟨_, _, .refreshPrem_LET h h1⟩
     | iter pr it eps eqs => obtain ⟨eqs', s, h⟩ := refreshPushs_ex hF eqs; exact ⟨_, _, .refreshPrem_ITER h⟩

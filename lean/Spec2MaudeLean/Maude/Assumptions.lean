@@ -31,6 +31,10 @@ def intLit : Int → Term
   | .ofNat n => natLit n
   | .negSucc n => .app "-_" [natLit (n + 1)]
 
+/-- Maude's rational literals: an integer, or `I / N` in lowest terms with `N ≥ 2` (`RAT`). -/
+def ratLit (q : Rat) : Term :=
+  if q.den = 1 then intLit q.num else .app "_/_" [intLit q.num, natLit q.den]
+
 structure Engine.Sound (M : Module) (E : Engine) : Prop where
   /-- A membership axiom applies when its condition holds (evaluated by `reduce`). -/
   mbs : ∀ {q σ}, q ∈ M.mbs →
@@ -53,7 +57,14 @@ def trueT : Term := .const "true" "Bool"
 def falseT : Term := .const "false" "Bool"
 
 /-- Built-in operators used so far (prelude `NAT` `_+_ _<_ _<=_ _>=_ sd`, `BOOL` `_==_ _=/=_`,
-`if_then_else_fi`). -/
+`if_then_else_fi`, `INT` arithmetic and comparison, `RAT` `_/_`).
+
+The fields `int_*` and `rat_div` (user approval 2026-12-22) say what the Maude 3.5.1 manual says
+in 8.3 (`NAT`), 8.5 (`INT`) and 8.7 (`RAT`): the usual operations; `quo` rounds towards 0 and `rem`
+satisfies `(i quo j) * j + i rem j = i`. Only operators that the prelude declares `special` are here;
+`trunc`, `floor` and the operations on proper fractions have equations. They were compared with
+Maude 3.5.1 on random numbers. There is no fact for the divisor 0, where Maude does not reduce.
+As for all of these fields, limits of the machine are not modelled (`2 ^ (2 ^ 40)` ends Maude). -/
 structure Hooks (M : Module) (E : Engine) : Prop where
   nat_add : ∀ a b, E.builtin (.app "_+_" [natLit a, natLit b]) (natLit (a + b))
   eq_true : ∀ {a b v w}, E.red a = some v → E.red b = some w → AxEq M v w →
@@ -69,6 +80,21 @@ structure Hooks (M : Module) (E : Engine) : Prop where
   nat_ge : ∀ a b, E.builtin (.app "_>=_" [natLit a, natLit b]) (if a ≥ b then trueT else falseT)
   /-- `sd`: the symmetric difference (prelude `NAT`). -/
   nat_sd : ∀ a b, E.builtin (.app "sd" [natLit a, natLit b]) (natLit (if a ≥ b then a - b else b - a))
+  int_add : ∀ a b, E.builtin (.app "_+_" [intLit a, intLit b]) (intLit (a + b))
+  int_sub : ∀ a b, E.builtin (.app "_-_" [intLit a, intLit b]) (intLit (a - b))
+  int_mul : ∀ a b, E.builtin (.app "_*_" [intLit a, intLit b]) (intLit (a * b))
+  int_pow : ∀ a (n : Nat), E.builtin (.app "_^_" [intLit a, natLit n]) (intLit (a ^ n))
+  int_quo : ∀ a b, b ≠ 0 → E.builtin (.app "_quo_" [intLit a, intLit b]) (intLit (a.tdiv b))
+  int_rem : ∀ a b, b ≠ 0 → E.builtin (.app "_rem_" [intLit a, intLit b]) (intLit (a.tmod b))
+  /-- `- 0` and `- - n`; `- n` for `n > 0` is a literal. -/
+  int_neg : ∀ a, a ≤ 0 → E.builtin (.app "-_" [intLit a]) (intLit (-a))
+  int_lt : ∀ a b, E.builtin (.app "_<_" [intLit a, intLit b]) (if a < b then trueT else falseT)
+  int_le : ∀ a b, E.builtin (.app "_<=_" [intLit a, intLit b]) (if a ≤ b then trueT else falseT)
+  int_gt : ∀ a b, E.builtin (.app "_>_" [intLit a, intLit b]) (if a > b then trueT else falseT)
+  int_ge : ∀ a b, E.builtin (.app "_>=_" [intLit a, intLit b]) (if a ≥ b then trueT else falseT)
+  /-- A fraction that is not in lowest terms, or is a whole number, is simplified. -/
+  rat_div : ∀ (a : Int) (n : Nat), a ≠ 0 → n ≠ 0 → (n = 1 ∨ ¬ Nat.Coprime a.natAbs n) →
+    E.builtin (.app "_/_" [intLit a, natLit n]) (ratLit (mkRat a n))
   if_true : ∀ a b, E.builtin (.app "if_then_else_fi" [trueT, a, b]) a
   if_false : ∀ a b, E.builtin (.app "if_then_else_fi" [falseT, a, b]) b
 

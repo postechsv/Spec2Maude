@@ -1,5 +1,6 @@
 import Spec2MaudeLean.Check
 import Spec2MaudeLean.RuleCr
+import Spec2MaudeLean.FunCb
 import Spec2MaudeLean.IL.Json
 import Spec2MaudeLean.Maude.Import
 
@@ -120,6 +121,22 @@ def ruleReport (st : Store) (M : Module) (R : Rep) (x : Id) (g : Name) : Option 
     ({tc} if `typecheck` accepts typed values, {ty} for well-typed results only); size bound {Goal.sizeB 100000 ruls}, {reqLine}\
     {if bad.isEmpty then "" else s!", module tests fail: {bad.map (·.1)}"}"
 
+/-- The definitions with one clause that pass `RuleTr.fnC` (`checked_fun`), and why the others do not. -/
+def funReport (st : Store) (M : Module) (R : Rep) (inputs : List Typ) (xs : List Id) : List String :=
+  let v := RuleTr.mkEv st M R
+  let Ns := RuleTr.recN st 10
+  let bad := (RuleTr.evTests v ++ RuleTr.envTests v Ns).filter fun p => !p.2
+  if !bad.isEmpty then [s!"  FUNCTIONS: module tests fail: {bad.map (·.1)}"] else
+  let res := xs.map fun x => (x, (opNames x).findSome? fun g =>
+    ((lookupFun st x).bind fun d => opOf M d.ps.length g).bind fun f => (RuleTr.fnParts v x f.1).map fun d => (f, d))
+  let tested : List (Id × (Name × Name) × List String) := res.filterMap fun (x, r) => r.map fun (f, d) =>
+    (x, f, ((RuleTr.fnTests v inputs f.1 d).filter fun (p : String × Bool) => !p.2).map (·.1))
+  let ok := tested.filter fun p => p.2.2.isEmpty
+  s!"  FUNCTIONS with one clause: proved {ok.length} of {xs.length}" ::
+    ok.map (fun (x, f, _) => s!"  PROVED ${x} -> {f.1} : {f.2}") ++
+    (tested.filter fun p => !p.2.2.isEmpty).map (fun (x, _, ts) => s!"  ONE CLAUSE, NOT PROVED ${x}: {ts}") ++
+    [s!"  NO SINGLE CLAUSE AND EQUATION: {" ".intercalate ((res.filter fun p => p.2.isNone).map (·.1))}"]
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [ilFile, maudeFile] =>
@@ -155,6 +172,7 @@ def main (args : List String) : IO UInt32 := do
             let xs := (reasons.filter (·.2 == r)).map (·.1)
             IO.println s!"  NOT COVERED ({xs.length}): {r}: {" ".intercalate (xs.take 8)}{if xs.length > 8 then " ..." else ""}"
         if let some R := Check.table s st m then
+          for l in funReport st m R c.inputTypes rej do IO.println l
           for (x, g) in [("Step_pure", "Step-pure"), ("Step_read", "Step-read"), ("Step", "Step")] do
             if let some l := ruleReport st m R x g then IO.println l
         pure 0
