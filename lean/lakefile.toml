@@ -2,6 +2,8 @@ name = "Spec2MaudeLean"
 version = "0.1.0"
 keywords = ["math"]
 defaultTargets = ["Spec2MaudeLean"]
+# Lake copies the warning "imports Mathlib without `module`" along every import path (gigabytes of output).
+allowNonModules = true
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`

@@ -46,9 +46,15 @@ lake exe tv-check data/wasm-3.0.il.json data/wasm-3.0.maude.txt  # steps 7-8: ru
   correctness of each rule (`relCorrect_of_rules`); `reqB` tests its module conditions.
 - `Spec2MaudeLean/SubstEx.lean`: substitution always has a result (`subst_ex`).
 - `Spec2MaudeLean/RelClosed.lean`: rules without variables and premises are translated
-  correctly (`closedB_correct`; `tv-check` counts them). Other rules are not proved yet.
-- `Spec2MaudeLean/RelEv.lean`, `View.lean`: lemmas for rules with variables (values of IL
-  expressions; the elements of a `__` sequence). Not used by a theorem on rules yet.
+  correctly (`closedB_correct`).
+- `Spec2MaudeLean/RelEv.lean`, `View.lean`, `IlDen.lean`: values of IL expressions; the elements
+  of a `__` sequence.
+- `Spec2MaudeLean/Rule*.lean`: rules with variables and conditions that call no function.
+  `RuleTr`: an IL expression and its Maude term; `RuleTh`: both directions for one rule
+  (`rule_sound`, `rule_completeW`); `RulePu`, `RuleBi`: the conditions; `RuleSo`, `RuleNa`: tests
+  on the module; `RuleEq`, `RuleCk`, `RuleCb`: the tests on a rule; `RuleCr`: `checked_rule`, a rule
+  that passes `ruleC` is translated correctly. `tv-check` counts these rules and says which ones
+  have a condition in the IL → Maude direction (see `PLAN.md`, H6c-1).
 - `scripts/check-otherwise.py`: the `otherwise` rules of an IL dump are not circular.
 - `Spec2MaudeLean/Maude/Invariant.lean`: invariants of equality modulo axioms (operator
   counts), canonicity of natural number literals, no rule steps from them.

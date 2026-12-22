@@ -52,13 +52,23 @@ structure Engine.Sound (M : Module) (E : Engine) : Prop where
 def trueT : Term := .const "true" "Bool"
 def falseT : Term := .const "false" "Bool"
 
-/-- Built-in operators used so far (prelude `NAT` `_+_`, `BOOL` `_==_`, `if_then_else_fi`). -/
+/-- Built-in operators used so far (prelude `NAT` `_+_ _<_ _<=_ _>=_ sd`, `BOOL` `_==_ _=/=_`,
+`if_then_else_fi`). -/
 structure Hooks (M : Module) (E : Engine) : Prop where
   nat_add : ∀ a b, E.builtin (.app "_+_" [natLit a, natLit b]) (natLit (a + b))
   eq_true : ∀ {a b v w}, E.red a = some v → E.red b = some w → AxEq M v w →
     E.builtin (.app "_==_" [a, b]) trueT
   eq_false : ∀ {a b v w}, E.red a = some v → E.red b = some w → ¬ AxEq M v w →
     E.builtin (.app "_==_" [a, b]) falseT
+  ne_true : ∀ {a b v w}, E.red a = some v → E.red b = some w → ¬ AxEq M v w →
+    E.builtin (.app "_=/=_" [a, b]) trueT
+  ne_false : ∀ {a b v w}, E.red a = some v → E.red b = some w → AxEq M v w →
+    E.builtin (.app "_=/=_" [a, b]) falseT
+  nat_lt : ∀ a b, E.builtin (.app "_<_" [natLit a, natLit b]) (if a < b then trueT else falseT)
+  nat_le : ∀ a b, E.builtin (.app "_<=_" [natLit a, natLit b]) (if a ≤ b then trueT else falseT)
+  nat_ge : ∀ a b, E.builtin (.app "_>=_" [natLit a, natLit b]) (if a ≥ b then trueT else falseT)
+  /-- `sd`: the symmetric difference (prelude `NAT`). -/
+  nat_sd : ∀ a b, E.builtin (.app "sd" [natLit a, natLit b]) (natLit (if a ≥ b then a - b else b - a))
   if_true : ∀ a b, E.builtin (.app "if_then_else_fi" [trueT, a, b]) a
   if_false : ∀ a b, E.builtin (.app "if_then_else_fi" [falseT, a, b]) b
 

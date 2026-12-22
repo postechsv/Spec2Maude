@@ -254,7 +254,8 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
 | H5 | `config`, `instr`, `store`의 값 인코딩 | 타입 1.0 87/88, 2.0 126/142, 3.0 134/186 (`tv-check`) |
 | H6a | `RelCorrect` ⇐ 규칙 하나씩의 정확성 (`relCorrect_of_rules`, `rulesComplete_of`) | 증명됨 |
 | H6b | 변수도 전제도 없는 규칙 (`closedB_correct`) | 증명됨, `Step_pure`에서 1.0 2/29, 2.0 2/54, 3.0 3/78 |
-| H6c | 변수 있는 규칙 (`Step_pure`/`Step_read`/`Step`의 나머지 전부) | 안 함 (보조정리만: `RelEv`, `View`) |
+| H6c-1 | 변수 있는 규칙 중 함수를 안 부르는 `Step_pure` (`checked_rule`) | 1.0 21/29 (H6b의 2개 포함, 나머지 8개는 함수 호출), 2.0 10/54, 3.0 13/78. IL → Maude 방향의 5개는 조건부 (아래) |
+| H6c-2 | 함수를 부르는 규칙, `Step_read`, `Step` | 안 함 |
 | H7 | 보조 함수 (처음에는 가정, 하나씩 증명) | 닫힌 def만 (9단계) |
 
 - **아직 bisimulation이 증명된 것은 아니다.** H1은 "`Step`이 올바르게 번역됐다면"이라는
@@ -277,10 +278,24 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   모델에 없었고 `check`도 거부하지 않았다. `HasSort.mb`와 매개변수 `Mbs`(조건이 성립하는지, 뜻은
   `Assumptions.lean`의 `Engine.Sound.mbs`)로 넣고, 모든 모듈 조건을 `mb`까지 검사하게 했다.
   반례 모듈 (1.0에 `mb` 하나 추가): `Step-pure`, `exec`, record 필드에 대한 것은 거부, `inv-bytes-`는 통과.
-- H6c에 필요한 것: (1) IL 패턴 ↔ Maude 패턴 대응과 양방향 증명, (2) 매칭으로 얻은 값이 IL의 타입
-  조건 `Ok_subst`를 만족함 (`ValOf`에서 `Ok_exp`로), (3) 인코딩된 값의 sort, (4) `typecheck` 조건,
-  (5) `Step`/`Step_read`의 `Z ; instrs`(`_;_` overload), (6) 규칙이 부르는 보조 함수(H7).
-  변수 없는 규칙만으로는 `RelCorrect`가 나오지 않으므로 `check`의 `relMode`는 아직 `none`이다.
+- H6c-1에서 한 것 (2026-12-22): `IlDen`, `Rule*.lean`. 검사 `ruleC`(IL 규칙 하나 + Maude 규칙 하나)가 통과하면
+  두 방향이 성립한다 (`checked_rule`). 검사에 Wasm 이름은 없다.
+  - Maude → IL: 21개 모두 조건 없음 ("올바른 상태"라는 범위 `V`는 H4'와 같다).
+  - IL → Maude: 16개는 조건 없음. 5개는 조건부다.
+    - `drop`, `local.tee`, `select` 2개: "타입이 `val`인 값에 `typecheck(v, val)`이 `true`"(`TcOk`)가 필요하다.
+      부동소수점 값의 `typecheck`가 보조 함수를 부르므로 H7에서 증명한다.
+    - `br` (`l + 1`): 결과가 타입에 맞는 값일 때만 (`RuleCompleteW`, `OutOk`). IL 규칙 instance의 `l`은
+      `Ok_exp`만 만족하면 되는데, 거기서 모양이 정해진다는 것(타입 계산의 합류성)을 증명하지 못했다.
+      `relCorrect_of_rules`는 이 제한 없는 `RuleComplete`를 받으므로, 전체를 이을 때 맞춰야 한다.
+  - `Hooks`에 추가한 내장 연산의 뜻: `_=/=_`, 자연수의 `_<_`, `_<=_`, `_>=_`, `sd` (사용자 승인).
+  - 음성 검사 (1.0): 통과한 21개 Maude 규칙을 하나씩 바꾼 190개 중 176개 거부. 통과한 14개는 없어도 되는 조건
+    (`typecheck`, `size(T?) <= 1`)을 지운 것 8개, `typecheck`의 타입 이름을 바꾼 것 6개다. 뒤의 것은 `TcOk`가
+    거짓이 되어 IL → Maude가 나오지 않는다.
+- H6c-2에 필요한 것: `Step`/`Step_read`의 `Z ; instrs`(`_;_` overload), 규칙이 부르는 보조 함수(H7).
+  모든 규칙이 증명되기 전에는 `RelCorrect`가 나오지 않으므로 `check`의 `relMode`는 아직 `none`이다.
+- formal IL에서 본 것 (고치지 않음): `stepExp_SUB_STR`는 `fieldsT ats es`를 쓰지만 `ats.length = es.length`를
+  요구하지 않는다 (upstream `5-reduction.spectec`에는 길이가 같다는 뜻이 들어 있다). upstream의 SUB-STR은 입력 필드 이름과
+  출력 필드 이름을 연결하지 않는다.
 - H3의 제한: 건전성은 묶인 변수의 이름 바꾸기를 허용한 `PremOk`로 끝나고, 완전성은 이름을
   바꾸지 않은 `PremOk₀`에서 시작한다. 반복 premise가 있는 규칙에서는 이 둘을 이어야 한다.
 - 고친 정의: (1) `Match`가 패턴의 변수만, 모두 묶게 함 (전에는 패턴에 없는 변수를 묶거나 빼먹어도

@@ -1,5 +1,5 @@
 import Spec2MaudeLean.Check
-import Spec2MaudeLean.RelClosed
+import Spec2MaudeLean.RuleCr
 import Spec2MaudeLean.IL.Json
 import Spec2MaudeLean.Maude.Import
 
@@ -8,7 +8,8 @@ import Spec2MaudeLean.Maude.Import
 `Check.check_sound`) on an IL script and the flattened Maude module `WASM-BUILTINS`, and list
 which IL types have a value encoding (step 8) and which IL definitions are accepted (with
 their Maude operator), with the reasons for the others. The reasons are for the report only.
-For the step relations it also counts the rules that pass `Goal.closedB` (`closedB_correct`).
+For the step relations it also counts the rules that pass `Goal.closedB` (`closedB_correct`) or
+`RuleTr.ruleC` (`checked_rule`), and says what the IL → Maude direction still needs.
 -/
 
 open Maude Formal Check Encode
@@ -99,8 +100,15 @@ def ruleReport (st : Store) (M : Module) (R : Rep) (x : Id) (g : Name) : Option 
   let ⟨[], t, ruls⟩ ← lookupRel st x | none
   let [τ, τ'] := Goal.relComps t | none
   let ms := M.rls.filter fun q => topOp q.lhs == some g
-  let ok := ruls.filter fun r => ms.any (Goal.closedB st R τ τ' g r)
-  let okM := ms.filter fun q => ruls.any (Goal.closedB st R τ τ' g · q)
+  let v := RuleTr.mkEv st M R
+  let bad := (RuleTr.evTests v).filter fun p => !p.2
+  -- the results for the pairs of an IL rule and a Maude rule
+  let pass (r : Rul) (q : Stmt) : Option RuleTr.Res :=
+    if Goal.closedB st R τ τ' g r q then some ⟨[], false⟩ else if bad.isEmpty then RuleTr.ruleC v τ τ' g r q else none
+  let ok := ruls.filterMap fun r => ms.findSome? (pass r)
+  let okM := ms.filter fun q => ruls.any fun r => (pass r q).isSome
+  let tc := (ok.filter fun p => !p.tcs.isEmpty).length
+  let ty := (ok.filter (·.typed)).length
   let reqLine := match M.ops.find? (·.name == g) with
     | none => "no operator"
     | some d => match concatOf M d.range with
@@ -108,8 +116,9 @@ def ruleReport (st : Store) (M : Module) (R : Rep) (x : Id) (g : Name) : Option 
       | some (h, e) =>
         let bad : List (String × Bool) := (reqTests M g d.range h e (resSort M g)).filter fun p => !p.2
         if bad.isEmpty then "request operator OK" else s!"request operator fails: {bad.map Prod.fst}"
-  some s!"  RULES {x}: IL {ruls.length}, proved {ok.length}; Maude {ms.length}, proved {okM.length}; \
-    size bound {Goal.sizeB 100000 ruls}, {reqLine}"
+  some s!"  RULES {x}: Maude → IL proved {okM.length}/{ms.length}; IL → Maude proved {ok.length}/{ruls.length} \
+    ({tc} if `typecheck` accepts typed values, {ty} for well-typed results only); size bound {Goal.sizeB 100000 ruls}, {reqLine}\
+    {if bad.isEmpty then "" else s!", module tests fail: {bad.map (·.1)}"}"
 
 def main (args : List String) : IO UInt32 := do
   match args with
