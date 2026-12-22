@@ -108,6 +108,13 @@ theorem clause_red {as : List Arg} {epr : ExpPrems} {cls : List Clause} : ∀ {p
     · have := clause_red (as := as) (epr := epr) (cls := cls) (by simpa using hl) (fun i a b => h (i + 1) (by simpa using a) (by simpa using b)) (pre ++ [r])
       simpa using this
 
+theorem reduce_argE {r : Exp} (h : Holds Fresh Bi (.reduceExp S e (some r))) : Holds Fresh Bi (.reduceArg S (.exp e) (some (.exp r))) := by
+  generalize hj : J.reduceExp S e (some r) = j at h
+  induction h generalizing e with
+  | reduceExp_refl => cases hj; exact .reduceArg_refl
+  | reduceExp_step h _ _ ih => cases hj; exact .reduceArg_step (.stepArg_EXP_ctx h) (ih rfl)
+  | _ => cases hj
+
 theorem call_complete {qv : List (Id × Typ)} {ps₀ : List Param} {t₀ : Typ} {ps vs : List Exp} {b w : Exp} {K : ℕ}
     (hx : lookupFun S x = some ⟨ps₀, t₀, [.mk (qps qv) (ps.map .exp) (.mk b [])]⟩)
     (hF : ∀ xs : List Id, ∃ x, Fresh x ∧ x ∉ xs) (hK : ∀ e ∈ b :: ps, szE K e < K)
@@ -141,6 +148,8 @@ theorem call_complete {qv : List (Id × Typ)} {ps₀ : List Param} {t₀ : Typ} 
       intro y t h; obtain ⟨q, hq, he⟩ := List.mem_map.mp h; cases he; exact hq
     refine .stepExp_MATCH_guess (s := vals qv η) (as'' := ps'.map .exp) (vals_ok hn ht hη) ?_ ?_ ?_ ⟨by simp [vals], by simp [vals], by simp [vals]⟩ (by simp [hlp])
       (fun i a c => ?_) (.expprems .refreshPrems_nil (by rw [subst_app_nil']; exact hb') rfl (fun _ h => by simp at h))
+      (bs := vs.map .exp) (bs' := rs.map .exp) ⟨rfl, by simp; omega⟩ (fun i a c => by simp only [List.getElem_map]; exact .reduceArg_refl)
+      (fun i a c => ?_) (fun i a c => ?_) .reducePrems_refl
     · intro y a h
       obtain ⟨h1, rfl⟩ := vals_mem.mp h
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h1
@@ -150,6 +159,11 @@ theorem call_complete {qv : List (Id × Typ)} {ps₀ : List Param} {t₀ : Typ} 
       obtain ⟨-, rfl⟩ := vals_mem.mp h
       exact ⟨t, tyOk_subst (ht _ (hq h')) rfl, (hη _ (hq h')).2.2.1⟩
     · simp only [List.getElem_map]; exact .arg_EXP (hps' i (by simpa using a) (by simpa using c))
+    · simp only [List.length_map] at a c
+      simp only [List.getElem_map]; exact reduce_argE (hrs' i (by omega) c).1.2
+    · simp only [List.length_map] at a c
+      simp only [List.getElem_map]
+      exact ⟨hv _ (List.getElem_mem _), hrv _ (List.getElem_mem _), strip_sameVal (hv _ (List.getElem_mem _)) (hrv _ (List.getElem_mem _)) (hrs' i a c).2.symm⟩
   · exact strip_sameVal (hv _ (List.getElem_mem _)) (hrv _ (List.getElem_mem _)) (hrs' i h₁ h₂).2.symm
 
 end

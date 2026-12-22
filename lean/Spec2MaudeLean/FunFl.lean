@@ -202,6 +202,21 @@ theorem known_flat {L L' : List Id} (h : flat e = true) : known L e = known L' e
   | acc e p => cases p <;> rfl
   | _ => rfl
 
+theorem flat_parts : ∀ {p : Path}, flatP p = true → (∀ q ∈ prefs p, flatP q = true) ∧ ∀ i ∈ idxs p, flat i = true
+  | .root, _ => by simp [prefs, idxs]
+  | .the p, h | .dot p _, h | .proj p _, h => by
+    have h' : flatP p = true := by simpa [flatP] using h
+    obtain ⟨h1, h2⟩ := flat_parts h'
+    exact ⟨by simpa [prefs] using ⟨h', h1⟩, by simpa [idxs] using h2⟩
+  | .idx p i, h => by
+    simp only [flatP, Bool.and_eq_true] at h
+    obtain ⟨h1, h2⟩ := flat_parts h.1
+    exact ⟨by simpa [prefs] using ⟨h.1, h1⟩, by simpa [idxs] using ⟨h.2, h2⟩⟩
+  | .slice p a b, h => by
+    simp only [flatP, Bool.and_eq_true] at h
+    obtain ⟨h1, h2⟩ := flat_parts h.1.1
+    exact ⟨by simpa [prefs] using ⟨h.1.1, h1⟩, by simpa [idxs] using ⟨h.1.2, h.2, h2⟩⟩
+
 /-- The names `L` do not matter. -/
 theorem den_flat {L L' : List Id} (h : Den Fresh Bi S L ρ e w) : flat e = true → Den Fresh Bi S L' ρ e w := by
   induction h with
@@ -232,6 +247,16 @@ theorem den_flat {L L' : List Id} (h : Den Fresh Bi S L ρ e w) : flat e = true 
     exact .idx (i1 ⟨hf.1, hf.2.1⟩) (i2 hf.2.2) hn
   | dot _ hn ha ih => intro hf; exact .dot (ih (by simpa [flat, flatP] using hf)) hn ha
   | proj _ ih => intro hf; exact .proj (ih (by simpa [flat, flatP] using hf))
+  | upd hp _ hl hl' _ _ hr ih₂ ih ihi =>
+    intro hf
+    simp only [flat, Bool.and_eq_true] at hf
+    obtain ⟨h1, h2⟩ := flat_parts hf.1.2
+    exact .upd hp (ih₂ hf.2) hl hl' (fun i a b => ih i a b (by simp only [flat, Bool.and_eq_true]; exact ⟨hf.1.1, h1 _ (List.getElem_mem _)⟩))
+      (fun i a b => ihi i a b (h2 _ (List.getElem_mem _))) hr
+  | ext hp _ ih =>
+    intro hf
+    simp only [flat, Bool.and_eq_true] at hf ih
+    exact .ext hp (ih ⟨hf.1, ⟨hf.1.1, hf.1.2⟩, hf.2⟩)
 end
 
 end RelEv

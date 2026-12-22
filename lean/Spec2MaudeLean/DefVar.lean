@@ -938,7 +938,7 @@ theorem og_stepJ (y : Id) {j : J} (h : Holds Fresh Bi j) : OGJ g clsg y j := by
     cases ho with
     | mtch hc => exact ⟨.mtch fun c hc' => hc c (List.mem_cons_of_mem _ hc'), fun _ => ⟨_, rfl⟩⟩
   case stepExp_MATCH_guess =>
-    rename_i h₁ hv hn _ hd hl h₂ h₃ _
+    rename_i h₁ hv hn _ hd hl h₂ h₃ _ _ _ _ _ _ _ _ _
     simp only [OGJ]
     rintro _ ho
     cases ho with
@@ -950,14 +950,15 @@ theorem og_stepJ (y : Id) {j : J} (h : Holds Fresh Bi j) : OGJ g clsg y j := by
           obtain rfl := subst_empty hv hd
           obtain ⟨a', rfl⟩ := List.length_eq_one_iff.mp hl.symm
           obtain ⟨p', rfl, hp1, hp2⟩ := subst_arg_data (by simpa using h₂ 0 (by simp) (by simp)) hp.1
-          obtain ⟨r', rfl, hr1, hr2⟩ := expprems_data h₃ hr
+          obtain ⟨r', he, hr1, hr2⟩ := expprems_data h₃ hr; cases he
           obtain ⟨p₀, r₀, hm, e1, e2⟩ := h₀
           exact .orig (patE_of_strip hp hp1 hp2) hr1 ⟨p₀, r₀, hm, hp2.trans e1, hr2.trans e2⟩
         | fall hc₂ =>
           obtain rfl := subst_empty hv hd
           rw [subst_args_ren hl h₂ (by simp) (fun _ => rfl)]
-          obtain ⟨cls', rfl, hcl⟩ := (og_substS (g := g) (clsg := clsg) (Fresh := Fresh) y y h₃ :
+          obtain ⟨cls', he, hcl⟩ := (og_substS (g := g) (clsg := clsg) (Fresh := Fresh) y y h₃ :
             OGS (g := g) (clsg := clsg) y y _) rfl (by simp) (fun _ => rfl) _ rfl hc₂
+          cases he
           exact .fall hcl
       · exact hc c (List.mem_cons_of_mem _ hc')
   case stepExp_MATCH_true =>
@@ -1929,7 +1930,7 @@ theorem gx_stepJ {j : J} (h : Holds Fresh Bi j) : GXJ S RX x vs j := by
     rintro bs cls ⟨rfl, rfl⟩ hb hc
     exact .mtch hb fun c hc' => hc c (List.mem_cons_of_mem _ hc')
   case stepExp_MATCH_guess =>
-    rename_i h₁ hv hn _ hd hl h₂ h₃ _
+    rename_i h₁ hv hn _ hd hl h₂ h₃ _ _ _ _ _ _ _ _ _
     simp only [GXJ]
     rintro rfl
     refine ⟨?_, fun _ he => (by cases he)⟩
@@ -1940,7 +1941,7 @@ theorem gx_stepJ {j : J} (h : Holds Fresh Bi j) : GXJ S RX x vs j := by
       | uncond hl₀ hp hgr =>
         obtain rfl := subst_empty hv hd
         obtain ⟨hp', -⟩ := args_subst hl h₂ hp argD_subst
-        obtain ⟨r', rfl, hr⟩ := gx_expprems hR hR' h₃ hgr
+        obtain ⟨r', he, hr⟩ := gx_expprems hR hR' h₃ hgr; cases he
         exact .uncond (by omega) hp' hr
       | opn ho => exact .opn (open_guess hR hR' ho hv hn hd.2.1 hl h₂ h₃)
     · exact hc c (List.mem_cons_of_mem _ hc')

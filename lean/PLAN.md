@@ -337,6 +337,16 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
      근거: Maude 3.5.1 매뉴얼 8.3, 8.5, 8.7절, prelude의 `special` 선언, 실제 Maude와 무작위 9008개 비교 (모두 일치).
      0으로 나누는 경우는 Maude가 계산하지 않으므로 넣지 않았다. `trunc`는 등식으로 정의되어 가정이 필요 없다.
      기계의 한계는 다루지 않는다 (`2 ^ (2 ^ 40)`에서 Maude가 종료된다. 지수 10^9까지는 정상).
+- H7에서 고친 정의 (2026-12-22, 사용자 지시 "실제 SpecTec IL대로"): GAP G11, `MATCH-guess`.
+  upstream 규칙 그대로는 틀린 추측 뒤에 `MATCH-match-fail`로 절을 건너뛸 수 있어서, `$min(1, 2)`가 `2`도 됐다 (Lean으로 확인;
+  `WasmSuiteTest/spec2maude-results/20261222-hintoff-bisim/min-guess-counterexample.lean`). SpecTec의 실행 코드
+  (`spectec/lib/il/eval.ml` `reduce_exp_call`)는 추측하지 않고 인자를 패턴에 맞춘 뒤, 안 맞거나 premise가 거짓일 때만 다음 절로 간다.
+  upstream README도 추측은 패턴 매칭과 premise의 증인을 대신하는 것이라고 적는다. 그래서 추측은 절이 실제로 적용될 때만 허용한다:
+  패턴이 인자와 같고 (`hm`), premise가 성립한다 (`hpr`).
+- H7 진행 중 (2026-12-22): 값을 바꾸는 식 `e[p = e']`, `e[p =++ e']`의 뜻을 `Den`에 추가 (`IlDen.lean`의 `UD`, `Rb`; 필드, 인덱스, 구간).
+  축약과 치환이 뜻을 보존한다 (`den_step`, `den_subst`). `with_*`에 더 필요한 것: (1) IL에서 값까지 실제로 계산됨 (`Ins`, `EV`에
+  update 추가; record를 다시 만들 때 `stepExp_STR`), (2) Maude의 `_[._=_]`, `_[_=_]` 계산, (3) 인덱스가 범위 밖일 때 Maude 항이
+  더 줄지 않음 (정렬이 없는 항이 `NEW-K:SpectecTerminal`에 맞지 않음).
 - H7에서 남은 것 (1.0, builtin 제외 67개, 모두 아직 증명하지 않음):
   - 절에 반복이 있는 30개: `sum concat_ disjoint_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `with_mem growtable instexport
     initelem initdata instantiate invoke`, `allocglobal`을 뺀 `alloc*` 8.

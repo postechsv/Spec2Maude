@@ -72,6 +72,33 @@ def supNe (x : Id) : Iter → Bool
   | .sup y _ => y != x
   | _ => true
 
+/-- Paths of fields, indices and slices. -/
+def okPath : Path → Bool
+  | .root => true
+  | .idx p _ | .slice p _ _ | .dot p _ => okPath p
+  | .the _ | .proj .. => false
+
+/-- The prefixes of a path that are read when it is updated, from the longest. -/
+def prefs : Path → List Path
+  | .root => []
+  | .idx p _ | .slice p _ _ | .dot p _ | .the p | .proj p _ => p :: prefs p
+
+/-- The indices of a path, from the last. -/
+def idxs : Path → List Exp
+  | .root => []
+  | .idx p i => i :: idxs p
+  | .slice p a b => a :: b :: idxs p
+  | .dot p _ | .the p | .proj p _ => idxs p
+
+/-- `w`: the value after replacing the part at `p` by `c`. `ws`: the values at `prefs p`, `ns`: the
+values of `idxs p`. -/
+def Rb : Path → List Exp → List ℕ → Exp → Exp → Prop
+  | .root, _, _, c, w => w = c
+  | .idx p _, .list l :: ws, n :: ns, c, w => n < l.length ∧ Rb p ws ns (.list (l.set n c)) w
+  | .slice p _ _, .list l :: ws, n :: m :: ns, .list c, w => n + m ≤ l.length ∧ Rb p ws ns (.list (l.take n ++ c ++ l.drop (n + m))) w
+  | .dot p a, .str _ fs :: ws, ns, c, w => ∃ k f, fs[k]? = some f ∧ f.a = a ∧ Rb p ws ns (.str dT (fs.set k (.mk a c none))) w
+  | _, _, _, _, _ => False
+
 /-- The expressions that `Den` describes (by their outermost constructor). `L` are the names of
 the quantified variables; an iteration binds another name. -/
 def known (L : List Id) : Exp → Bool
@@ -79,6 +106,7 @@ def known (L : List Id) : Exp → Bool
     .len _ | .sel .. | .bin .. => true
   | .acc _ (.slice ..) => false
   | .acc .. => true
+  | .upd _ p _ | .ext _ p _ => okPath p
   | .sub e _ _ => core e
   | .iter b it [.mk x _ e] => !L.contains x && bodyB x b && supNe x it && core e
   | _ => false
@@ -136,6 +164,11 @@ inductive Den (ρ : Id → Exp → Prop) : Exp → Exp → Prop
   | sup (hn : Den ρ n (.num (.nat cs.length))) (h : Den ρ e (.list cs)) (hl : cs.length = ws.length)
       (hb : ∀ i (h₁ : i < cs.length) (h₂ : i < ws.length), BodyR Fresh Bi S x b cs[i] ws[i]) :
       Den ρ (.iter b (.sup y n) [.mk x t e]) (.list ws)
+  | upd (hp : okPath p = true) (h₂ : Den ρ e₂ c) (hl : ws.length = (prefs p).length) (hl' : ns.length = (idxs p).length)
+      (h : ∀ i (h₁ : i < (prefs p).length) (h₂ : i < ws.length), Den ρ (.acc e₁ (prefs p)[i]) ws[i])
+      (hi : ∀ i (h₁ : i < (idxs p).length) (h₂ : i < ns.length), Den ρ (idxs p)[i] (.num (.nat ns[i])))
+      (hr : Rb p ws ns c w) : Den ρ (.upd e₁ p e₂) w
+  | ext (hp : okPath p = true) (h : Den ρ (.upd e₁ p (.cat (.acc e₁ p) e₂)) w) : Den ρ (.ext e₁ p e₂) w
 
 end
 
@@ -310,10 +343,116 @@ theorem body_subst {s : Subst} {r : Exp} (hb : bodyB x b = true) (hs : s.typ = [
     | _ => simp [bodyB] at hb
   | _ => simp [bodyB] at hb
 
+/-! ## Updates -/
+
+/-- The part of `Den.upd` about the path. -/
+def UD (Fresh : Id → Prop) (Bi : Builtins) (S : Store) (L : List Id) (ρ : Id → Exp → Prop) (e₁ : Exp) (p : Path) (c w : Exp) : Prop :=
+  ∃ ws : List Exp, ∃ ns : List ℕ, ws.length = (prefs p).length ∧ ns.length = (idxs p).length ∧
+    (∀ i (h₁ : i < (prefs p).length) (h₂ : i < ws.length), Den Fresh Bi S L ρ (.acc e₁ (prefs p)[i]) ws[i]) ∧
+    (∀ i (h₁ : i < (idxs p).length) (h₂ : i < ns.length), Den Fresh Bi S L ρ (idxs p)[i] (.num (.nat ns[i]))) ∧ Rb p ws ns c w
+
+theorem den_upd_iff (hp : okPath p = true) : Den Fresh Bi S L ρ (.upd e₁ p e₂) w ↔ ∃ c, Den Fresh Bi S L ρ e₂ c ∧ UD Fresh Bi S L ρ e₁ p c w := by
+  constructor
+  · intro h
+    cases h with
+    | other h => simp [known, hp] at h
+    | upd _ h₂ hl hl' h hi hr => exact ⟨_, h₂, _, _, hl, hl', h, hi, hr⟩
+  · rintro ⟨c, h₂, ws, ns, hl, hl', h, hi, hr⟩; exact .upd hp h₂ hl hl' h hi hr
+
+theorem den_ext_iff (hp : okPath p = true) : Den Fresh Bi S L ρ (.ext e₁ p e₂) w ↔ Den Fresh Bi S L ρ (.upd e₁ p (.cat (.acc e₁ p) e₂)) w := by
+  constructor
+  · intro h
+    cases h with
+    | other h => simp [known, hp] at h
+    | ext _ h => exact h
+  · exact .ext hp
+
+theorem ud_root : UD Fresh Bi S L ρ e₁ .root c w ↔ w = c :=
+  ⟨fun ⟨_, _, _, _, _, _, h⟩ => h, fun h => ⟨[], [], rfl, rfl, by simp [prefs], by simp [idxs], h⟩⟩
+
+theorem ud_idx : UD Fresh Bi S L ρ e₁ (.idx p i) c w ↔ ∃ l n, Den Fresh Bi S L ρ (.acc e₁ p) (.list l) ∧ Den Fresh Bi S L ρ i (.num (.nat n)) ∧
+    n < l.length ∧ UD Fresh Bi S L ρ e₁ p (.list (l.set n c)) w := by
+  constructor
+  · rintro ⟨ws, ns, hl, hl', h, hi, hr⟩
+    match ws, ns, hl, hl' with
+    | v :: ws, n :: ns, hl, hl' =>
+      cases v with
+      | list l =>
+        obtain ⟨h1, h2⟩ := hr
+        exact ⟨l, n, h 0 (by simp [prefs]) (by simp), hi 0 (by simp [idxs]) (by simp), h1, ws, ns, by simpa [prefs] using hl, by simpa [idxs] using hl',
+          fun j a b => h (j + 1) (by simpa [prefs] using a) (by simpa using b), fun j a b => hi (j + 1) (by simpa [idxs] using a) (by simpa using b), h2⟩
+      | _ => simp [Rb] at hr
+    | [], _, hl, _ => simp [prefs] at hl
+    | _ :: _, [], _, hl' => simp [idxs] at hl'
+  · rintro ⟨l, n, h1, h2, h3, ws, ns, hl, hl', h, hi, hr⟩
+    refine ⟨.list l :: ws, n :: ns, by simp [prefs, hl], by simp [idxs, hl'], fun j a b => ?_, fun j a b => ?_, h3, hr⟩
+    · cases j with
+      | zero => exact h1
+      | succ j => exact h j (by simpa [prefs] using a) (by simpa using b)
+    · cases j with
+      | zero => exact h2
+      | succ j => exact hi j (by simpa [idxs] using a) (by simpa using b)
+
+theorem ud_slice : UD Fresh Bi S L ρ e₁ (.slice p i j) c w ↔ ∃ l n m c', c = .list c' ∧ Den Fresh Bi S L ρ (.acc e₁ p) (.list l) ∧
+    Den Fresh Bi S L ρ i (.num (.nat n)) ∧ Den Fresh Bi S L ρ j (.num (.nat m)) ∧
+    n + m ≤ l.length ∧ UD Fresh Bi S L ρ e₁ p (.list (l.take n ++ c' ++ l.drop (n + m))) w := by
+  constructor
+  · rintro ⟨ws, ns, hl, hl', h, hi, hr⟩
+    match ws, ns, hl, hl' with
+    | v :: ws, n :: m :: ns, hl, hl' =>
+      cases v with
+      | list l =>
+        cases c with
+        | list c =>
+          obtain ⟨h1, h2⟩ := hr
+          exact ⟨l, n, m, c, rfl, h 0 (by simp [prefs]) (by simp), hi 0 (by simp [idxs]) (by simp), hi 1 (by simp [idxs]) (by simp), h1, ws, ns,
+            by simpa [prefs] using hl, by simpa [idxs] using hl',
+            fun j a b => h (j + 1) (by simpa [prefs] using a) (by simpa using b), fun j a b => hi (j + 2) (by simpa [idxs] using a) (by simpa using b), h2⟩
+        | _ => simp [Rb] at hr
+      | _ => simp [Rb] at hr
+    | [], _, hl, _ => simp [prefs] at hl
+    | _ :: _, [], _, hl' => simp [idxs] at hl'
+    | _ :: _, [_], _, hl' => simp [idxs] at hl'
+  · rintro ⟨l, n, m, c, rfl, h1, h2, h2', h3, ws, ns, hl, hl', h, hi, hr⟩
+    refine ⟨.list l :: ws, n :: m :: ns, by simp [prefs, hl], by simp [idxs, hl'], fun j a b => ?_, fun j a b => ?_, h3, hr⟩
+    · cases j with
+      | zero => exact h1
+      | succ j => exact h j (by simpa [prefs] using a) (by simpa using b)
+    · match j with
+      | 0 => exact h2
+      | 1 => exact h2'
+      | j + 2 => exact hi j (by simpa [idxs] using a) (by simpa using b)
+
+theorem ud_dot : UD Fresh Bi S L ρ e₁ (.dot p a) c w ↔ ∃ t fs k f, Den Fresh Bi S L ρ (.acc e₁ p) (.str t fs) ∧ fs[k]? = some f ∧ f.a = a ∧
+    UD Fresh Bi S L ρ e₁ p (.str dT (fs.set k (.mk a c none))) w := by
+  constructor
+  · rintro ⟨ws, ns, hl, hl', h, hi, hr⟩
+    match ws, hl with
+    | v :: ws, hl =>
+      cases v with
+      | str t fs =>
+        obtain ⟨k, f, h1, h2, h3⟩ := hr
+        exact ⟨t, fs, k, f, h 0 (by simp [prefs]) (by simp), h1, h2, ws, ns, by simpa [prefs] using hl, hl',
+          fun j a b => h (j + 1) (by simpa [prefs] using a) (by simpa using b), hi, h3⟩
+      | _ => simp [Rb] at hr
+    | [], hl => simp [prefs] at hl
+  · rintro ⟨t, fs, k, f, h1, h2, h3, ws, ns, hl, hl', h, hi, hr⟩
+    refine ⟨.str t fs :: ws, ns, by simp [prefs, hl], hl', fun j a b => ?_, hi, k, f, h2, h3, hr⟩
+    cases j with
+    | zero => exact h1
+    | succ j => exact h j (by simpa [prefs] using a) (by simpa using b)
+
+theorem ud_mono {S' : Store} {L' : List Id} {ρ' : Id → Exp → Prop} {e₁' : Exp} (h : UD Fresh Bi S L ρ e₁ p c w)
+    (ha : ∀ q w, Den Fresh Bi S L ρ (.acc e₁ q) w → Den Fresh Bi S' L' ρ' (.acc e₁' q) w)
+    (hi : ∀ i ∈ idxs p, ∀ w, Den Fresh Bi S L ρ i w → Den Fresh Bi S' L' ρ' i w) : UD Fresh Bi S' L' ρ' e₁' p c w := by
+  obtain ⟨ws, ns, h1, h2, h3, h4, h5⟩ := h
+  exact ⟨ws, ns, h1, h2, fun j a b => ha _ _ (h3 j a b), fun j a b => hi _ (List.getElem_mem _) _ (h4 j a b), h5⟩
+
 /-- What the parts of a step preserve. -/
 def DenJ (Fresh : Id → Prop) (Bi : Builtins) (L : List Id) (ρ : Id → Exp → Prop) : J → Prop
   | .stepExp S e (some e') => ∀ w, Den Fresh Bi S L ρ e' w → Den Fresh Bi S L ρ e w
-  | .stepPath S p (some p') => ∀ e w, Den Fresh Bi S L ρ (.acc e p') w → Den Fresh Bi S L ρ (.acc e p) w
+  | .stepPath S p (some p') => (∀ e w, Den Fresh Bi S L ρ (.acc e p') w → Den Fresh Bi S L ρ (.acc e p) w) ∧
+      (okPath p = true → okPath p' = true) ∧ ∀ e c w, UD Fresh Bi S L ρ e p' c w → UD Fresh Bi S L ρ e p c w
   | .stepExpfield S f (some f') => f'.a = f.a ∧ ∀ w, Den Fresh Bi S L ρ f'.e w → Den Fresh Bi S L ρ f.e w
   | .stepExppull S f (some f') => f'.x = f.x ∧ (core f.e = true → core f'.e = true) ∧
       ∀ w, Den Fresh Bi S L ρ f'.e w → Den Fresh Bi S L ρ f.e w
@@ -818,7 +957,116 @@ theorem den_stepJ {j : J} (h : Holds Fresh Bi j) : DenJ Fresh Bi L ρ j := by
     | other h => simp [known] at h
     | sel h hn => exact .sel (ih _ h) hn
   case stepExp_ACC_ctx1 ih => intro w h; exact den_acc_back ih h
-  case stepExp_ACC_ctx2 ih => intro w h; exact ih _ _ h
+  case stepExp_ACC_ctx2 ih => intro w h; exact ih.1 _ _ h
+  case stepExp_UPD_ROOT => intro w h; exact (den_upd_iff rfl).mpr ⟨w, h, ud_root.mpr rfl⟩
+  case stepExp_UPD_IDX_inb p vs n e₂ _ hv hn ih =>
+    intro w h
+    refine den_known fun hk => ?_
+    simp only [known, okPath] at hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff hk).mp h
+    cases h1 with
+    | other h => simp [known] at h
+    | @list _ cs hl hi =>
+      have hn' : n < cs.length := by rw [← hl]; simpa using hn
+      refine (den_upd_iff (by simpa [okPath] using hk)).mpr ⟨cs[n], by have := hi n (by simpa using hn) hn'; rwa [List.getElem_set_self] at this, ud_idx.mpr ⟨vs.map strip, n, ?_, .num, by simpa using hn, ?_⟩⟩
+      · have := ih _ (.data (isVal_data (.list _ hv)))
+        simpa [strip, stripL_eq] using this
+      · have : (vs.map strip).set n cs[n] = cs := by
+          refine List.ext_getElem (by simpa using hl) fun j a b => ?_
+          rw [List.getElem_set]
+          split
+          · rename_i hq; subst hq; rfl
+          · rename_i hq
+            have := hi j (by simpa using a) b
+            rw [List.getElem_set_ne hq] at this
+            rw [List.getElem_map, this.data_eq (isVal_data (hv _ (List.getElem_mem _)))]
+        rw [this]; exact h2
+  case stepExp_UPD_SLICE_inb _ p vs n m es₂ _ hv hn ih =>
+    intro w h
+    refine den_known fun hk => ?_
+    simp only [known, okPath] at hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff hk).mp h
+    cases h1 with
+    | other h => simp [known] at h
+    | @list _ cs hl hi =>
+      have hl' : cs.length = n + es₂.length + (vs.length - (n + m)) := by
+        rw [← hl]; simp only [List.length_append, List.length_take, List.length_drop]; omega
+      have hv' : ∀ j (a : j < vs.length), ∀ w, Den Fresh Bi ‹Store› L ρ vs[j] w → w = strip vs[j] := fun j a w h => h.data_eq (isVal_data (hv _ (List.getElem_mem _)))
+      have hcs : (vs.map strip).take n ++ (cs.drop n).take es₂.length ++ (vs.map strip).drop (n + m) = cs := by
+        refine List.ext_getElem ?_ fun j a b => ?_
+        · simp only [List.length_append, List.length_take, List.length_drop, List.length_map]; omega
+        · have h3 := hi j (by omega) b
+          simp only [List.getElem_append, List.length_append, List.length_take, List.length_map, List.length_drop, List.getElem_take, List.getElem_drop, List.getElem_map] at h3 ⊢
+          split
+          · rename_i h4
+            rw [dif_pos (by omega)] at h3
+            split
+            · rename_i h5
+              rw [dif_pos (by omega)] at h3; exact (hv' _ _ _ h3).symm
+            · congr 1; omega
+          · rename_i h4
+            rw [dif_neg (by omega)] at h3
+            have h6 := hv' _ _ _ h3
+            rw [h6]; congr 2; omega
+      refine (den_upd_iff (by simpa [okPath] using hk)).mpr ⟨.list ((cs.drop n).take es₂.length), ?_, ud_slice.mpr ⟨vs.map strip, n, m, _, rfl, ?_, .num, .num, by simpa using hn, ?_⟩⟩
+      · refine .list (by simp only [List.length_take, List.length_drop]; omega) fun j a b => ?_
+        have h3 := hi (n + j) (by omega) (by omega)
+        simp only [List.getElem_take, List.getElem_drop]
+        convert h3 using 1
+        rw [List.getElem_append_left (by simp only [List.length_append, List.length_take]; omega), List.getElem_append_right (by simp only [List.length_take]; omega)]
+        congr 1; simp only [List.length_take]; omega
+      · have := ih _ (.data (isVal_data (.list _ hv)))
+        simpa [strip, stripL_eq] using this
+      · rw [hcs]; exact h2
+  case stepExp_UPD_DOT p t fs f a e₂ _ hq hv n hn ha ih =>
+    intro w h
+    refine den_known fun hk => ?_
+    simp only [known, okPath] at hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff hk).mp h
+    obtain ⟨hn', rfl⟩ := List.getElem?_eq_some_iff.mp hn
+    cases h1 with
+    | other h => simp [known] at h
+    | str hl hi =>
+      rename_i ws
+      have hl' : fs.length = ws.length := by simpa using hl
+      have hd : Den Fresh Bi ‹Store› L ρ e₂ (ws[n]'(by omega)) := by
+        have := hi n (by simpa using hn') (by omega)
+        simpa [ExpField.e] using this
+      have := ih _ (.data (by simp only [isData, isDataF_iff]; exact fun f hf => isVal_data (hv f hf)))
+      simp only [strip, stripF_eq] at this
+      refine (den_upd_iff (by simpa [okPath] using hk)).mpr ⟨_, hd, ud_dot.mpr ⟨_, fs.map stripFd, n, stripFd fs[n], this, by simp [hn'], by simpa [stripFd, ExpField.a] using ha, ?_⟩⟩
+      convert h2 using 2
+      refine List.ext_getElem (by simp; omega) fun j a' b => ?_
+      simp only [List.length_set, List.length_map] at a'
+      simp only [List.getElem_set, List.getElem_zipWith, List.getElem_map]
+      split
+      · rename_i hj; subst hj; simp [ExpField.a]
+      · rename_i hj
+        have h3 := hi j (by simpa using a') (by omega)
+        rw [List.getElem_set_ne hj] at h3
+        rw [h3.data_eq (isVal_data (hv _ (List.getElem_mem _)))]; rfl
+  case stepExp_UPD_ctx1 p _ _ ih =>
+    intro w h
+    refine den_known fun hk => ?_
+    simp only [known] at hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff hk).mp h
+    exact (den_upd_iff hk).mpr ⟨c, h1, ud_mono h2 (fun q w h => den_acc_back ih h) fun _ _ _ h => h⟩
+  case stepExp_UPD_ctx2 ih =>
+    intro w h
+    refine den_known fun hk => ?_
+    simp only [known] at hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff (ih.2.1 hk)).mp h
+    exact (den_upd_iff hk).mpr ⟨c, h1, ih.2.2 _ _ _ h2⟩
+  case stepExp_UPD_ctx3 ih =>
+    intro w h
+    refine den_known fun hk => ?_
+    simp only [known] at hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff hk).mp h
+    exact (den_upd_iff hk).mpr ⟨c, ih _ h1, h2⟩
+  case stepExp_EXT =>
+    intro w h
+    refine den_known fun hk => ?_
+    exact .ext (by simpa [known] using hk) h
   case stepExp_SUB_ctx1 h ih =>
     intro w h'
     refine den_known fun hk => ?_
@@ -839,28 +1087,50 @@ theorem den_stepJ {j : J} (h : Holds Fresh Bi j) : DenJ Fresh Bi L ρ j := by
   case stepExpfield_ctx1 ih => exact ⟨rfl, ih⟩
   case stepExpfield_ctx2 => exact ⟨rfl, fun _ h => h⟩
   case stepPath_THE_ctx ih =>
-    intro e w h; cases h with
-    | other h => simp [known] at h
-    | the h => exact .the (ih _ _ h)
+    refine ⟨fun e w h => ?_, by simp [okPath], fun e c w h => ?_⟩
+    · cases h with
+      | other h => simp [known] at h
+      | the h => exact .the (ih.1 _ _ h)
+    · obtain ⟨_, _, _, _, _, _, h⟩ := h; simp [Rb] at h
   case stepPath_IDX_ctx1 ih =>
-    intro e w h; cases h with
-    | other h => simp [known] at h
-    | idx h hi hn => exact .idx (ih _ _ h) hi hn
+    refine ⟨fun e w h => ?_, ih.2.1, fun e c w h => ?_⟩
+    · cases h with
+      | other h => simp [known] at h
+      | idx h hi hn => exact .idx (ih.1 _ _ h) hi hn
+    · obtain ⟨l, n, h1, h2, h3, h4⟩ := ud_idx.mp h
+      exact ud_idx.mpr ⟨l, n, ih.1 _ _ h1, h2, h3, ih.2.2 _ _ _ h4⟩
   case stepPath_IDX_ctx2 ih =>
-    intro e w h; cases h with
-    | other h => simp [known] at h
-    | idx h hi hn => exact .idx h (ih _ hi) hn
-  case stepPath_SLICE_ctx1 => intro e w _; exact .other rfl
-  case stepPath_SLICE_ctx2 => intro e w _; exact .other rfl
-  case stepPath_SLICE_ctx3 => intro e w _; exact .other rfl
+    refine ⟨fun e w h => ?_, id, fun e c w h => ?_⟩
+    · cases h with
+      | other h => simp [known] at h
+      | idx h hi hn => exact .idx h (ih _ hi) hn
+    · obtain ⟨l, n, h1, h2, h3, h4⟩ := ud_idx.mp h
+      exact ud_idx.mpr ⟨l, n, h1, ih _ h2, h3, h4⟩
+  case stepPath_SLICE_ctx1 ih =>
+    refine ⟨fun e w _ => .other rfl, ih.2.1, fun e c w h => ?_⟩
+    obtain ⟨l, n, m, c', rfl, h1, h2, h3, h4, h5⟩ := ud_slice.mp h
+    exact ud_slice.mpr ⟨l, n, m, c', rfl, ih.1 _ _ h1, h2, h3, h4, ih.2.2 _ _ _ h5⟩
+  case stepPath_SLICE_ctx2 ih =>
+    refine ⟨fun e w _ => .other rfl, id, fun e c w h => ?_⟩
+    obtain ⟨l, n, m, c', rfl, h1, h2, h3, h4, h5⟩ := ud_slice.mp h
+    exact ud_slice.mpr ⟨l, n, m, c', rfl, h1, ih _ h2, h3, h4, h5⟩
+  case stepPath_SLICE_ctx3 ih =>
+    refine ⟨fun e w _ => .other rfl, id, fun e c w h => ?_⟩
+    obtain ⟨l, n, m, c', rfl, h1, h2, h3, h4, h5⟩ := ud_slice.mp h
+    exact ud_slice.mpr ⟨l, n, m, c', rfl, h1, h2, ih _ h3, h4, h5⟩
   case stepPath_DOT_ctx ih =>
-    intro e w h; cases h with
-    | other h => simp [known] at h
-    | dot h hn ha => exact .dot (ih _ _ h) hn ha
+    refine ⟨fun e w h => ?_, ih.2.1, fun e c w h => ?_⟩
+    · cases h with
+      | other h => simp [known] at h
+      | dot h hn ha => exact .dot (ih.1 _ _ h) hn ha
+    · obtain ⟨t, fs, k, f, h1, h2, h3, h4⟩ := ud_dot.mp h
+      exact ud_dot.mpr ⟨t, fs, k, f, ih.1 _ _ h1, h2, h3, ih.2.2 _ _ _ h4⟩
   case stepPath_PROJ_ctx ih =>
-    intro e w h; cases h with
-    | other h => simp [known] at h
-    | proj h => exact .proj (ih _ _ h)
+    refine ⟨fun e w h => ?_, by simp [okPath], fun e c w h => ?_⟩
+    · cases h with
+      | other h => simp [known] at h
+      | proj h => exact .proj (ih.1 _ _ h)
+    · obtain ⟨_, _, _, _, _, _, h⟩ := h; simp [Rb] at h
 
 /-- A reduction step adds no denotations. -/
 theorem den_step (h : Holds Fresh Bi (.stepExp S e (some e'))) (hD : Den Fresh Bi S L ρ e' w) : Den Fresh Bi S L ρ e w :=
@@ -884,9 +1154,10 @@ def DenS (Fresh : Id → Prop) (Bi : Builtins) (S : Store) (L L' : List Id) (ρ'
   | .exp s e e' => SubOk L L' s →
       (core e = true → core e' = true) ∧
       ∀ w, Den Fresh Bi S L' ρ' e' w → Den Fresh Bi S L (pull Fresh Bi S L' s ρ') e w
-  | .path s p p' => SubOk L L' s → ∀ e e',
+  | .path s p p' => SubOk L L' s → (okPath p = true → okPath p' = true) ∧ ∀ e e',
       (∀ w, Den Fresh Bi S L' ρ' e' w → Den Fresh Bi S L (pull Fresh Bi S L' s ρ') e w) →
-      ∀ w, Den Fresh Bi S L' ρ' (.acc e' p') w → Den Fresh Bi S L (pull Fresh Bi S L' s ρ') (.acc e p) w
+      (∀ w, Den Fresh Bi S L' ρ' (.acc e' p') w → Den Fresh Bi S L (pull Fresh Bi S L' s ρ') (.acc e p) w) ∧
+      ∀ c w, UD Fresh Bi S L' ρ' e' p' c w → UD Fresh Bi S L (pull Fresh Bi S L' s ρ') e p c w
   | .expfield s f f' => SubOk L L' s → f'.a = f.a ∧ (isData f.e = true → isData f'.e = true) ∧
       ∀ w, Den Fresh Bi S L' ρ' f'.e w → Den Fresh Bi S L (pull Fresh Bi S L' s ρ') f.e w
   | .exppull s f f' => SubOk L L' s → f'.x = f.x ∧ (core f.e = true → core f'.e = true) ∧
@@ -1081,7 +1352,23 @@ theorem den_substS {j : SJ} (h : SubstR Fresh j) : DenS Fresh Bi S L L' ρ' j :=
     cases h with
     | other h => simp [known] at h
     | cat h₁ h₂ h => exact .cat ((ih₁ hs).2 _ h₁) ((ih₂ hs).2 _ h₂) h
-  case exp_ACC ih₁ ih₂ => intro hs; exact ⟨by simp [core, isData], ih₂ hs _ _ (ih₁ hs).2⟩
+  case exp_ACC ih₁ ih₂ => intro hs; exact ⟨by simp [core, isData], ((ih₂ hs).2 _ _ (ih₁ hs).2).1⟩
+  case exp_UPD ih₁ ih₂ ih₃ =>
+    intro hs
+    refine ⟨by simp [core, isData], fun w h => den_known fun hk => ?_⟩
+    simp only [known] at hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff ((ih₂ hs).1 hk)).mp h
+    exact (den_upd_iff hk).mpr ⟨c, (ih₃ hs).2 _ h1, ((ih₂ hs).2 _ _ (ih₁ hs).2).2 _ _ h2⟩
+  case exp_EXT ih₁ ih₂ ih₃ =>
+    intro hs
+    refine ⟨by simp [core, isData], fun w h => den_known fun hk => ?_⟩
+    simp only [known] at hk
+    have hk' := (ih₂ hs).1 hk
+    obtain ⟨c, h1, h2⟩ := (den_upd_iff hk').mp ((den_ext_iff hk').mp h)
+    refine (den_ext_iff hk).mpr ((den_upd_iff hk).mpr ⟨c, ?_, ((ih₂ hs).2 _ _ (ih₁ hs).2).2 _ _ h2⟩)
+    cases h1 with
+    | other h => simp [known] at h
+    | cat h3 h4 h5 => exact .cat (((ih₂ hs).2 _ _ (ih₁ hs).2).1 _ h3) ((ih₃ hs).2 _ h4) h5
   case exp_SUB h₁ h₂ ih _ _ =>
     intro hs
     refine ⟨by simp [core, isData], fun w h => ?_⟩
@@ -1139,31 +1426,46 @@ theorem den_substS {j : SJ} (h : SubstR Fresh j) : DenS Fresh Bi S L L' ρ' j :=
   case iter_PLUS => intro _; exact .inl ⟨trivial, by simp⟩
   case iter_SUP ih => intro hs; exact .inr ⟨_, _, _, rfl, rfl, (ih hs).2⟩
   case path_ROOT =>
-    intro hs e e' h w h'
+    intro hs
+    refine ⟨id, fun e e' h => ⟨fun w h' => ?_, fun c w h' => ud_root.mpr (ud_root.mp h')⟩⟩
     cases h' with
     | other h => simp [known] at h
     | root h' => exact .root (h _ h')
   case path_THE ih =>
-    intro hs e e' h w h'
-    cases h' with
-    | other h => simp [known] at h
-    | the h' => exact .the (ih hs _ _ h _ h')
+    intro hs
+    refine ⟨by simp [okPath], fun e e' h => ⟨fun w h' => ?_, fun c w h' => ?_⟩⟩
+    · cases h' with
+      | other h => simp [known] at h
+      | the h' => exact .the (((ih hs).2 _ _ h).1 _ h')
+    · obtain ⟨_, _, _, _, _, _, h⟩ := h'; simp [Rb] at h
   case path_IDX ih₁ ih₂ =>
-    intro hs e e' h w h'
-    cases h' with
-    | other h => simp [known] at h
-    | idx h' hi hn => exact .idx (ih₁ hs _ _ h _ h') ((ih₂ hs).2 _ hi) hn
-  case path_SLICE => intro hs e e' h w h'; exact .other rfl
+    intro hs
+    refine ⟨(ih₁ hs).1, fun e e' h => ⟨fun w h' => ?_, fun c w h' => ?_⟩⟩
+    · cases h' with
+      | other h => simp [known] at h
+      | idx h' hi hn => exact .idx (((ih₁ hs).2 _ _ h).1 _ h') ((ih₂ hs).2 _ hi) hn
+    · obtain ⟨l, n, h1, h2, h3, h4⟩ := ud_idx.mp h'
+      exact ud_idx.mpr ⟨l, n, ((ih₁ hs).2 _ _ h).1 _ h1, (ih₂ hs).2 _ h2, h3, ((ih₁ hs).2 _ _ h).2 _ _ h4⟩
+  case path_SLICE ih₁ ih₂ ih₃ =>
+    intro hs
+    refine ⟨(ih₁ hs).1, fun e e' h => ⟨fun w h' => .other rfl, fun c w h' => ?_⟩⟩
+    obtain ⟨l, n, m, c', rfl, h1, h2, h3, h4, h5⟩ := ud_slice.mp h'
+    exact ud_slice.mpr ⟨l, n, m, c', rfl, ((ih₁ hs).2 _ _ h).1 _ h1, (ih₂ hs).2 _ h2, (ih₃ hs).2 _ h3, h4, ((ih₁ hs).2 _ _ h).2 _ _ h5⟩
   case path_DOT ih =>
-    intro hs e e' h w h'
-    cases h' with
-    | other h => simp [known] at h
-    | dot h' hn ha => exact .dot (ih hs _ _ h _ h') hn ha
+    intro hs
+    refine ⟨(ih hs).1, fun e e' h => ⟨fun w h' => ?_, fun c w h' => ?_⟩⟩
+    · cases h' with
+      | other h => simp [known] at h
+      | dot h' hn ha => exact .dot (((ih hs).2 _ _ h).1 _ h') hn ha
+    · obtain ⟨t, fs, k, f, h1, h2, h3, h4⟩ := ud_dot.mp h'
+      exact ud_dot.mpr ⟨t, fs, k, f, ((ih hs).2 _ _ h).1 _ h1, h2, h3, ((ih hs).2 _ _ h).2 _ _ h4⟩
   case path_PROJ ih =>
-    intro hs e e' h w h'
-    cases h' with
-    | other h => simp [known] at h
-    | proj h' => exact .proj (ih hs _ _ h _ h')
+    intro hs
+    refine ⟨by simp [okPath], fun e e' h => ⟨fun w h' => ?_, fun c w h' => ?_⟩⟩
+    · cases h' with
+      | other h => simp [known] at h
+      | proj h' => exact .proj (((ih hs).2 _ _ h).1 _ h')
+    · obtain ⟨_, _, _, _, _, _, h⟩ := h'; simp [Rb] at h
   all_goals intro _; exact ⟨by simp [core, isData], fun w _ => .other rfl⟩
 
 /-- A denotation of the instance is a denotation of the pattern. -/
@@ -1201,6 +1503,8 @@ theorem Den.mono (h : Den Fresh Bi S L ρ e w) (hρ : ∀ x w, ρ x w → ρ' x 
   | quest1 _ h ih => exact .quest1 ih h
   | star hi _ hl hb ih => exact .star hi ih hl hb
   | sup _ _ hl hb ih₁ ih₂ => exact .sup ih₁ ih₂ hl hb
+  | upd hp _ hl hl' _ _ hr ih₂ ih ihi => exact .upd hp ih₂ hl hl' ih ihi hr
+  | ext hp _ ih => exact .ext hp ih
 
 /-- A value reached by reduction is a denotation. -/
 theorem den_reduce {j : J} (h : Holds Fresh Bi j) : ∀ e v, j = .reduceExp S e (some v) →

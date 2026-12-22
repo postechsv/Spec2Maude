@@ -372,7 +372,14 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
      (`il/eval.ml`, `match_exp'`). A guessed value also has the declared shape of the
      variable's type (`ht`): `Step_expmatch_plain/STR` ignores the order of record fields, so
      without `ht` a guess for `s` in `$store(s; f) = s` with the fields of the argument in another
-     order would match, and `$store` would return it. -/
+     order would match, and `$store` would return it.
+     GAP G11: the README of the formal semantics says that guessing only stands for pattern matching
+     and for the witnesses of premises. But with `MATCH-match-fail` a wrong guess skips the clause:
+     for `$min(i, j) = i -- if i <= j`, `$min(i, j) = j -- otherwise`, guessing `i = j = 5` made
+     `$min(1, 2)` equal to `2`. SpecTec's evaluator (`il/eval.ml`, `reduce_exp_call`) matches the
+     arguments, and goes to the next clause only if they do not match or a premise is false. So a
+     guess has to make the clause apply: its patterns equal the arguments (`hm`), its premises
+     hold (`hpr`). A clause that does not apply is skipped by `MATCH-match-fail`/`MATCH-false`. -/
   | stepExp_MATCH_guess (h₁ : Holds Fresh Bi (.okSubst (storeenv S) s qs))
       (hv : ∀ x e, (x, e) ∈ s.exp → IsVal e ∧ ∃ t, Param.exp x t ∈ qs)
       (hn : (s.exp.map Prod.fst).Nodup)
@@ -382,9 +389,13 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
         (∀ x y, (x, y) ∈ s.fun_ → ∃ ps t, Param.fun_ x ps t ∈ qs) ∧
         (∀ x g, (x, g) ∈ s.gram → ∃ ps t, Param.gram x ps t ∈ qs))
       (hl : as'.length = as''.length) (h₂ : All2 (fun a b => SubstR Fresh (.arg s a b)) as' as'')
-      (h₃ : SubstR Fresh (.expprems s (.mk e prs) epr')) :
+      (h₃ : SubstR Fresh (.expprems s (.mk e prs) (.mk e' prs')))
+      (hb : bs.length = as.length ∧ bs'.length = as''.length)
+      (hr : ∀ i (h : i < as.length) (h' : i < bs.length), Holds Fresh Bi (.reduceArg S as[i] (some bs[i])))
+      (hr' : ∀ i (h : i < as''.length) (h' : i < bs'.length), Holds Fresh Bi (.reduceArg S as''[i] (some bs'[i])))
+      (hm : All2 SameArg bs bs') (hpr : Holds Fresh Bi (.reducePrems S prs' (some []))) :
       Holds Fresh Bi (.stepExp S (.match_ as (.mk qs as' (.mk e prs) :: cls))
-        (some (.match_ as (.mk [] as'' epr' :: cls))))
+        (some (.match_ as (.mk [] as'' (.mk e' prs') :: cls))))
   | stepExp_MATCH_true : Holds Fresh Bi (.stepExp S (.match_ [] (.mk [] [] (.mk e []) :: cls)) (some e))
   | stepExp_MATCH_false :
       Holds Fresh Bi (.stepExp S (.match_ [] (.mk [] [] (.mk e (.if_ (.bool false) :: prs)) :: cls))

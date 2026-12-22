@@ -76,7 +76,7 @@ theorem dead_stepJ {j : J} (h : Holds Fresh Bi j) : DeadJ j := by
     · exact expprems_dead h₂ hd' _ _
     · exact ⟨dead_iff.mpr fun c hc => hd c (.tail _ hc)⟩
   case stepExp_MATCH_match_fail => intro hd; rw [dead_iff] at hd ⊢; exact fun c hc => hd c (.tail _ hc)
-  case stepExp_MATCH_guess h₃ _ =>
+  case stepExp_MATCH_guess h₃ _ _ _ _ _ _ _ _ _ =>
     intro hd; rw [dead_iff] at hd ⊢
     obtain ⟨hd'⟩ := hd _ (.head _)
     intro c hc
@@ -255,9 +255,10 @@ theorem gd_step (hg : Gd Fresh Bi S Q e) (h : Holds Fresh Bi (.stepExp S e (some
       · obtain ⟨a, b, c⟩ := hd.pp.1 p h; exact ⟨a, b, c.mono hd.qv⟩
       · obtain rfl := List.mem_singleton.mp hc; exact ⟨hdead _⟩
     | stepExp_MATCH_match_fail => exact .dead (hdead _)
-    | @stepExp_MATCH_guess _ s _ as' as'' _ _ _ _ _ h₁ hv hn ht hd hl h₂ h₃ =>
+    | @stepExp_MATCH_guess _ s _ as' as'' _ _ _ _ _ _ _ _ h₁ hv hn ht hd hl h₂ h₃ _ _ _ _ _ =>
       subst hA hB
-      obtain ⟨b', rfl, hb⟩ := expprems_flat h₃
+      obtain ⟨b', he, hb⟩ := expprems_flat h₃
+      cases he
       have hst : s.typ = [] := by
         rw [List.eq_nil_iff_forall_not_mem]; rintro ⟨x, t⟩ h
         have := hq _ (hd.1 x t h); simp [isExpParam] at this

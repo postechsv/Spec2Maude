@@ -939,7 +939,7 @@ theorem good_stepJ {j : J} (h : Holds Fresh Bi j) : GoodJ Res j := by
     | res h' => exact absurd (hR h') (by simp [isData])
     | mtch hb hc => exact .mtch hb fun c hc' => hc c (List.mem_cons_of_mem _ hc')
   case stepExp_MATCH_guess =>
-    rename_i _ hl h₂ h₃ _
+    rename_i _ hl h₂ h₃ _ _ _ _ _ _ _ _ _
     simp only [GoodJ]
     intro _ hg
     cases hg with
@@ -950,11 +950,11 @@ theorem good_stepJ {j : J} (h : Holds Fresh Bi j) : GoodJ Res j := by
       · cases hc _ (List.mem_cons_self ..) with
         | uncond hl₀ hp hgr =>
           obtain ⟨hp', hs⟩ := args_subst hl h₂ hp argD_subst
-          obtain ⟨r', rfl, hr⟩ := expprems_nil hR hR' h₃
+          obtain ⟨r', he, hr⟩ := expprems_nil hR hR' h₃; cases he
           exact .uncond (by simpa [← hl] using hl₀) hp' (hr hgr)
         | cond hl₀ hp hgr =>
           obtain ⟨hp', hs⟩ := args_subst hl h₂ hp argP_subst
-          obtain ⟨r', rfl, hr⟩ := expprems_nil hR hR' h₃
+          obtain ⟨r', he, hr⟩ := expprems_nil hR hR' h₃; cases he
           exact .cond (by simpa [← hl] using hl₀) hp' (fun h' => hr (hgr (h'.trans hs)))
       · exact hc c (List.mem_cons_of_mem _ hc')
   case stepExp_MATCH_true =>

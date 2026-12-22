@@ -261,4 +261,10 @@ inductive SameVal : Exp → Exp → Prop where
       (h : ∀ i (h₁ : i < fs.length) (h₂ : i < gs.length), SameVal fs[i].e gs[i].e) :
       SameVal (.str t fs) (.str t' gs)
 
+/-- Equal arguments: values up to annotations, and equal types, functions and symbols. -/
+def SameArg : Arg → Arg → Prop
+  | .exp v, .exp w => IsVal v ∧ IsVal w ∧ SameVal v w
+  | a, b => a = b
+
+
 end Formal
