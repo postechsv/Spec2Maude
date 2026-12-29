@@ -73,6 +73,12 @@ import Spec2MaudeLean.FunLm
 import Spec2MaudeLean.FunLn
 import Spec2MaudeLean.FunSu
 import Spec2MaudeLean.FunMn
+import Spec2MaudeLean.FunCo
+import Spec2MaudeLean.FunSg
+import Spec2MaudeLean.FunSh
+import Spec2MaudeLean.FunKn
+import Spec2MaudeLean.FunRg
+import Spec2MaudeLean.FunRc
 import Spec2MaudeLean.FunFn
 import Spec2MaudeLean.FunCb
 import Spec2MaudeLean.Maude.Obs
@@ -88,6 +94,7 @@ import Spec2MaudeLean.Formal.ValOf
 import Spec2MaudeLean.Formal.Semantics
 import Spec2MaudeLean.Formal.FromIL
 import Spec2MaudeLean.Formal.Examples
+import Spec2MaudeLean.FunIt
 
 /-!
 # Spec2MaudeLean

@@ -71,10 +71,15 @@ def natBool : Typ → Bool
 def clAt : Clause → Bool
   | .mk _ as _ => as.all fun | .exp e => isAt e | _ => false
 
+/-- Both truth values have a clause. -/
+def totC (d : FunDef) : Bool := (match Goal.paramTypes d.ps with | [τ] => tyB τ boolT | _ => false) && [true, false].all fun b => d.cls.any fun
+  | .mk _ [.exp (.bool b')] _ => b' == b
+  | _ => false
+
 /-- The closed definition `$x` with the operator `g`, called from another definition. -/
 def calC (v : Ev) (x : Id) (g : Name) : Option (List Typ × Typ) :=
   match Check.closedEntry v.S v.M v.R x, lookupFun v.S x with
-  | some f, some d => if f.1 == g && freeOpB v.M g (fun _ => false) && d.cls.all clAt && (paramTypes d.ps).all (fun τ => natBool τ || alNatB v.R 8 τ) && !(paramTypes d.ps).isEmpty && (v.M.ops.all fun o => o.name != g || isKind o.range) then
+  | some f, some d => if f.1 == g && freeOpB v.M g (fun _ => false) && d.cls.all clAt && (paramTypes d.ps).all (fun τ => natBool τ || alNatB v.R 8 τ) && !(paramTypes d.ps).isEmpty && ((v.M.ops.all fun o => o.name != g || isKind o.range) || totC d) then
       some (paramTypes d.ps, d.t) else none
   | _, _ => none
 
@@ -87,21 +92,47 @@ def boC (v : Ev) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Bool :=
     | _, _ => false)
   | _, _ => false
 
+/-- `P` is `i.0` for a variable `i` of `O`. -/
+def ixnC (R : Rep) (O : List VE) (y : Id) (m : Mixop) (X s : Name) : Bool := ixV R O (ixE y m) (.var X s)
+
+/-- The test for a number that always has a value. -/
+def toC (R : Rep) (O : List VE) : ℕ → Exp → Term → Bool
+  | 0, _, _ => false
+  | n + 1, e, P => (match accC R O e P with | some τ => alNatB R 8 τ | none => false) || match e, P with
+      | .num (.nat m), P => tEq P (natLit m)
+      | .sel (.acc (.var y) (.proj .root m)) 0, .var X s => ixnC R O y m X s
+      | .bin (.num .pow) e₁ e₂, .app f [P₁, P₂] => f == "_^_" && toC R O n e₁ P₁ && toC R O n e₂ P₂
+      | .bin (.num .add) e₁ e₂, .app f [P₁, P₂] => f == "_+_" && ((toC R O n e₁ P₁ && toC R O n e₂ P₂) || (toC R O n e₁ P₂ && toC R O n e₂ P₁))
+      | .bin (.num .mul) e₁ e₂, .app f [P₁, P₂] => f == "_*_" && ((toC R O n e₁ P₁ && toC R O n e₂ P₂) || (toC R O n e₁ P₂ && toC R O n e₂ P₁))
+      | _, _ => false
+
+/-- The test for an argument of a call. -/
+def arC (R : Rep) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Bool :=
+  (match accC R O e P with | some τ₁ => tyB τ₁ τ | none => false) || (alNatB R 8 τ && toC R O 12 e P)
+
 /-- The test for a number: an integer (`i`) or a natural number. -/
-def nuC (v : Ev) (O : List VE) : ℕ → Bool → Exp → Term → Bool
+def nuD (v : Ev) (cc : Id → Name → Option (List Typ × Typ)) (O : List VE) : ℕ → Bool → Exp → Term → Bool
   | 0, _, _, _ => false
   | n + 1, i, e, P => (!i && (match e with | .num (.nat m) => tEq P (natLit m) | _ => false)) ||
-      (!i && (match accC v.R O e P with | some τ => alNatB v.R 8 τ | none => false)) ||
+      (i && (match e with | .cvt (.num (.nat m)) .nat .int => tEq P (natLit m) | _ => false)) || (!i && toC v.R O 12 e P) ||
+      (match accC v.R O e P with | some τ => if i then tyB τ intT else alNatB v.R 8 τ | none => false) ||
       match e, P with
-      | .call x as, .app g Ps => !i && g != "_/_" && (match calC v x g, as.mapM Check.expArg? with
-        | some (τs, τ), some es => alNatB v.R 8 τ && es.length == τs.length && Ps.length == τs.length &&
-            (τs.zip (es.zip Ps)).all fun p => match accC v.R O p.2.1 p.2.2 with | some τ₁ => tyB τ₁ p.1 | none => false
+      | .call x as, .app g Ps => !gone.contains g && (match cc x g, as.mapM Check.expArg? with
+        | some (τs, τ), some es => (if i then tyB τ intT else alNatB v.R 8 τ) && es.length == τs.length && Ps.length == τs.length &&
+            (τs.zip (es.zip Ps)).all fun p => arC v.R O p.1 p.2.1 p.2.2
         | _, _ => false)
-      | .cvt e .nat .int, .app f [P, a, b] => i && f == convN && tEq a (tyT .nat) && tEq b (tyT .int) && nuC v O n false e P
-      | .cvt e .int .nat, .app f [P, a, b] => !i && f == convN && tEq a (tyT .int) && tEq b (tyT .nat) && nuC v O n true e P
-      | .bin (.num .sub) e₁ e₂, .app f [P₁, P₂] => i && f == "_-_" && nuC v O n true e₁ P₁ && nuC v O n true e₂ P₂
-      | .bin (.num .pow) e₁ e₂, .app f [P₁, P₂] => !i && f == "_^_" && nuC v O n false e₁ P₁ && nuC v O n false e₂ P₂
+      | .cvt e .nat .int, .app f [P, a, b] => i && f == convN && tEq a (tyT .nat) && tEq b (tyT .int) && nuD v cc O n false e P
+      | .cvt e .int .nat, .app f [P, a, b] => !i && f == convN && tEq a (tyT .int) && tEq b (tyT .nat) && nuD v cc O n true e P
+      | .bin (.num .sub) e₁ e₂, .app f [P₁, P₂] => i && f == "_-_" && nuD v cc O n true e₁ P₁ && nuD v cc O n true e₂ P₂
+      | .bin (.num .pow) e₁ e₂, .app f [P₁, P₂] => !i && f == "_^_" && nuD v cc O n false e₁ P₁ && nuD v cc O n false e₂ P₂
+      | .bin (.num .mod) e₁ (.bin (.num .pow) (.num (.nat (m + 1))) e₂), .app f [P₁, .app f' [K, P₂]] =>
+        !i && f == "_rem_" && f' == "_^_" && tEq K (natLit (m + 1)) && nuD v cc O n false e₁ P₁ && nuD v cc O n false e₂ P₂
+      | .bin (.num .mod) e₁ (.cvt (.bin (.num .pow) (.num (.nat (m + 1))) e₂) .nat .int), .app f [P₁, .app f'' [.app f' [K, P₂], a, b]] =>
+        i && f == "_rem_" && f' == "_^_" && f'' == convN && tEq K (natLit (m + 1)) && tEq a (tyT .nat) && tEq b (tyT .int) && nuD v cc O n true e₁ P₁ && nuD v cc O n false e₂ P₂
       | _, _ => false
+
+/-- Only closed definitions are called. -/
+abbrev nuC (v : Ev) := nuD v (calC v)
 
 def bnC (v : Ev) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Bool :=
   boC v O τ e P || (nuB v.M v.R && alNatB v.R 8 τ && nuC v O 12 false e P)
@@ -172,41 +203,86 @@ theorem alNat_enc {R : Rep} : ∀ {n τ}, alNatB R n τ = true → ∀ m, Enc R 
       · cases h
     · cases h
 
-theorem nuC_sound {O : List VE} : ∀ {n i e P}, nuC v O n i e P = true → NuT v.R O (fun x g τs τ => calC v x g = some (τs, τ)) (if i then .int else .nat) e P := by
+theorem alNatB_enc {R : Rep} {τ : Typ} (h : alNatB R 8 τ = true) : ∀ n, Enc R .own τ (.num (.nat n)) (natLit n) := alNat_enc h
+
+theorem toC_sound {R : Rep} {O : List VE} : ∀ {n e P}, toC R O n e P = true → ToT R O e P := by
+  intro n
+  induction n with
+  | zero => intro e P h; cases h
+  | succ n ih =>
+    intro e P h
+    unfold toC at h
+    rw [Bool.or_eq_true] at h
+    rcases h with h | h
+    · split at h
+      · rename_i τ h1; exact .acc (accC_sound h1) (alNatB_sound h)
+      · cases h
+    · split at h
+      · rw [(tEq_iff _ _).mp h]; exact .lit _
+      · obtain ⟨v, h1, m', h2, h3, h4⟩ := ixV_sound h
+        simp only [ixE, Exp.sel.injEq, Exp.acc.injEq, Exp.var.injEq, Path.proj.injEq, true_and, and_true] at h3
+        simp only [Term.var.injEq] at h4
+        obtain ⟨rfl, rfl⟩ := h3; obtain ⟨rfl, rfl⟩ := h4
+        exact .ix h1 h2
+      · simp only [Bool.and_eq_true, beq_iff_eq] at h
+        obtain ⟨⟨rfl, h1⟩, h2⟩ := h; exact .pow (ih h1) (ih h2)
+      · simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at h
+        obtain ⟨rfl, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ := h
+        exacts [.add (ih h1) (ih h2) (.inl rfl), .add (ih h1) (ih h2) (.inr rfl)]
+      · simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at h
+        obtain ⟨rfl, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ := h
+        exacts [.mul (ih h1) (ih h2) (.inl rfl), .mul (ih h1) (ih h2) (.inr rfl)]
+      · cases h
+
+theorem arC_sound {R : Rep} {O : List VE} (h : arC R O τ e P = true) : ArT R O τ e P := by
+  unfold arC at h; rw [Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with h | h
+  · split at h
+    · rename_i τ₁ h1; exact .inl (tyB_eq h ▸ accC_sound h1)
+    · cases h
+  · exact .inr ⟨alNat_enc h.1, toC_sound h.2⟩
+
+theorem nuD_sound {cc : Id → Name → Option (List Typ × Typ)} {O : List VE} : ∀ {n i e P}, nuD v cc O n i e P = true → NuT v.R O (fun x g τs τ => cc x g = some (τs, τ)) (if i then .int else .nat) e P := by
   intro n
   induction n with
   | zero => intro i e P h; cases h
   | succ n ih =>
     intro i e P h
-    unfold nuC at h
-    rw [Bool.or_eq_true, Bool.or_eq_true] at h
-    rcases h with (h | h) | h
+    unfold nuD at h
+    rw [Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true] at h
+    rcases h with (((h | h) | h) | h) | h
     · simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
       obtain ⟨rfl, h⟩ := h
       split at h
       · rw [(tEq_iff _ _).mp h]; exact .lit _
       · cases h
-    · simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+    · simp only [Bool.and_eq_true] at h
       obtain ⟨rfl, h⟩ := h
       split at h
-      · rename_i τ h1; exact .acc (accC_sound h1) (alNatB_sound h)
+      · rw [(tEq_iff _ _).mp h]; exact .liti _
+      · cases h
+    · simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+      obtain ⟨rfl, h⟩ := h; exact .tot (toC_sound h)
+    · split at h
+      · rename_i τ h1
+        cases i with
+        | true => simp only [if_true] at h ⊢; exact .acci (tyB_eq h ▸ accC_sound h1)
+        | false => simp only [Bool.false_eq_true, if_false] at h ⊢; exact .acc (accC_sound h1) (alNatB_sound h)
       · cases h
     · split at h
       · rename_i x as g Ps
-        simp only [Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at h
-        obtain ⟨⟨rfl, h0⟩, h⟩ := h
+        simp only [Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at h
+        obtain ⟨h0, h⟩ := h
         split at h
         · rename_i _ _ τs τ' es h1 h2
           simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
           obtain ⟨⟨⟨h3, h4⟩, h5⟩, h6⟩ := h
           obtain rfl := Check.mapM_expArg h2
-          refine .call h1 h0 (alNatB_sound h3) h4 h5 fun i a b c => ?_
-          have := h6 (τs[i], es[i], Ps[i]) (List.mem_iff_getElem.mpr ⟨i, by simp; omega, by simp⟩)
-          simp only at this
-          split at this
-          · rename_i τ₁ h7
-            rw [← tyB_eq this]; exact accC_sound h7
-          · cases this
+          have hA : ∀ i (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), ArT v.R O τs[i] es[i] Ps[i] := fun i a b c =>
+            arC_sound (h6 (τs[i], es[i], Ps[i]) (List.mem_iff_getElem.mpr ⟨i, by simp; omega, by simp⟩))
+          cases i with
+          | true => simp only [if_true] at h3 ⊢; exact .calli (tyB_eq h3 ▸ h1) h0 h4 h5 hA
+          | false => simp only [Bool.false_eq_true, if_false] at h3 ⊢; exact .call h1 h0 (alNatB_sound h3) h4 h5 hA
         · cases h
       · simp only [Bool.and_eq_true, beq_iff_eq] at h
         obtain ⟨⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩, h3⟩ := h
@@ -220,7 +296,15 @@ theorem nuC_sound {O : List VE} : ∀ {n i e P}, nuC v O n i e P = true → NuT 
       · simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
         obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := h
         exact .pow (ih h1) (ih h2)
+      · simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
+        obtain ⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, h0⟩, h1⟩, h2⟩ := h
+        rw [(tEq_iff _ _).mp h0]; exact .remP (ih h1) (ih h2)
+      · simp only [Bool.and_eq_true, beq_iff_eq] at h
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, h0⟩, h3⟩, h4⟩, h1⟩, h2⟩ := h
+        rw [(tEq_iff _ _).mp h0, (tEq_iff _ _).mp h3, (tEq_iff _ _).mp h4]; exact .remI (ih h1) (ih h2)
       · cases h
+
+theorem nuC_sound {O : List VE} {n i e P} (h : nuC v O n i e P = true) : NuT v.R O (fun x g τs τ => calC v x g = some (τs, τ)) (if i then .int else .nat) e P := nuD_sound h
 
 theorem bnC_sound (hel : ∀ x as w t, x ∈ v.A → Enc v.R .elem (.var x as) w t → Maude.Atom v.M STs v.R.nilT (freeB v.M v.K "__" · = true) t)
     (hsem : ∀ x cs, x ∈ v.B → v.R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → SemiOp v.M STs "__" op ∧
@@ -244,8 +328,32 @@ theorem calC_sound (hE : E.Sound v.M) (hf : Check.ModuleFacts v.M) (hR : RepWF v
     obtain ⟨ps, t, ents, hok⟩ := Check.closedEntry_sound h1
     have h8 := hok.hl
     rw [h2] at h8; cases h8
+    rw [Bool.or_eq_true] at h9
+    have hkr : (∀ d ∈ v.M.ops, d.name = f.1 → isKind d.range = true) ∨ ∀ (vs : List Exp) (ts : List Term), vs.length = (paramTypes ps).length → ts.length = (paramTypes ps).length →
+        (∀ i (h₁ : i < (paramTypes ps).length) (h₂ : i < vs.length) (h₃ : i < ts.length), Enc v.R .own (paramTypes ps)[i] vs[i] ts[i]) → ∃ e ∈ ents, vs = e.ps := by
+      refine h9.imp (fun h9 d hd hn => by have := List.all_eq_true.mp h9 d hd; simpa [hn] using this) fun h9 vs ts hl₁ hl₂ henc => ?_
+      simp only [totC, Bool.and_eq_true, List.all_eq_true] at h9
+      obtain ⟨h10, h11⟩ := h9
+      split at h10
+      · rename_i τ hτ
+        simp only [hτ, tyB_eq h10, List.length_singleton] at hl₁ hl₂ henc
+        match vs, ts, hl₁, hl₂ with
+        | [w], [t], _, _ =>
+          have h12 := henc 0 (by simp) (by simp) (by simp)
+          simp only [List.getElem_cons_zero] at h12
+          cases h12 with | bool b =>
+          obtain ⟨cl, hcl, h13⟩ := List.any_eq_true.mp (h11 b (by cases b <;> simp))
+          obtain ⟨e, he, rfl⟩ := List.mem_map.mp hcl
+          refine ⟨e, he, ?_⟩
+          unfold Ent.clause at h13; split at h13
+          · rename_i h14
+            simp only [Clause.mk.injEq] at h14
+            obtain rfl := beq_iff_eq.mp h13
+            exact (map_exp_inj (as := e.ps) (by simpa using h14.2.1)).symm
+          · cases h13
+      · cases h10
     refine cal_closed hE hf.eqPos hf.eqRooted hR hMo hh hok (fun e he p hp => ?_) (fun τ hτ w t he => ?_) h7 (freeOpB_sound h4 (fun _ _ _ _ => trivial) (fun _ _ h => by cases h))
-      (fun d hd hn => by have := h9 d hd; simpa [hn] using this)
+      hkr
     · have := h5 _ (List.mem_map_of_mem he)
       simp only [Ent.clause, clAt, List.all_eq_true] at this
       exact this _ (List.mem_map_of_mem hp)

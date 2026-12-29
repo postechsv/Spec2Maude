@@ -31,7 +31,7 @@ def CalOk (fr : Id → Prop) (bi : Builtins) (S : Store) (M : Module) (E : Engin
         (∀ L ρ u, Den fr bi S L ρ (.call x (vs'.map .exp)) u → u = strip w) ∧ ∃ r, CallEval fr bi S x (vs'.map .exp) r ∧ strip r = strip w) ∨
       ((∀ vs' : List Exp, (∀ v ∈ vs', IsVal v) → vs'.map strip = vs.map strip → ∀ L ρ u, ¬ Den fr bi S L ρ (.call x (vs'.map .exp)) u) ∧ StkW M E R (.app g ts) ∧
         Canonical M E (.app g ts) ∧ (∀ s, isKind s = false → ¬ HasSort M (.app g ts) s) ∧ (∀ h, RlHead M h → cnt (ind h) (.app g ts) = 0) ∧
-        (g ≠ "_/_" → R.encName "_/_" = false → cnt (ind "_/_") (.app g ts) = 0))
+        (∀ h, g ≠ h → R.encName h = false → cnt (ind h) (.app g ts) = 0))
 
 def isAt : Exp → Bool
   | .num _ | .bool _ | .text _ => true
@@ -108,7 +108,8 @@ theorem cntL_enc (hMo : ModOk M R) {τs : List Typ} {vs : List Exp} {ts : List T
 theorem cal_closed (hE : E.Sound M) (hp : ∀ g, EqHead M g → PosOk M g) (hr : ∀ st ∈ M.eqs, topOp st.lhs ≠ none) (hR : RepWF R) (hMo : ModOk M R)
     (hh : ∀ g, EqHead M g → g ≠ "-_" → R.encName g = false) {inputs : List Typ} {ps : List Param} {t : Typ} {ents : List Ent} (h : ClosedOk S M R inputs x f ps t ents)
     (hat : ∀ e ∈ ents, ∀ p ∈ e.ps, isAt p = true) (hty : ∀ τ ∈ paramTypes ps, ∀ v t, Enc R .own τ v t → isAt v = true) (hpos : paramTypes ps ≠ []) (hfr : FreeOp M f.1 fun _ => True)
-    (hkr : ∀ d ∈ M.ops, d.name = f.1 → isKind d.range = true) :
+    (hkr : (∀ d ∈ M.ops, d.name = f.1 → isKind d.range = true) ∨ ∀ (vs : List Exp) (ts : List Term), vs.length = (paramTypes ps).length → ts.length = (paramTypes ps).length →
+      (∀ i (h₁ : i < (paramTypes ps).length) (h₂ : i < vs.length) (h₃ : i < ts.length), Enc R .own (paramTypes ps)[i] vs[i] ts[i]) → ∃ e ∈ ents, vs = e.ps) :
     CalOk fr bi S M E R x f.1 (paramTypes ps) t := by
   obtain ⟨hl, hne, hexp, hin, hent, hnodup, hfeq, hplain, hneg, hspec, hrl, hrlenc⟩ := h
   intro vs ts hlv hlt henc
@@ -166,7 +167,8 @@ theorem cal_closed (hE : E.Sound M) (hp : ∀ g, EqHead M g → PosOk M g) (hr :
           obtain rfl := map_exp_inj h1
           obtain ⟨g1, g2⟩ := map_getElem_eq hmatch
           rw [hu e' he' (List.ext_getElem g1 fun i a b => strip_at (g2 i a b) (hat e' he' _ (List.getElem_mem _)))]
-  · obtain ⟨e₀, he₀⟩ := List.exists_mem_of_ne_nil _ hne
+  · have hkr := hkr.resolve_right fun h => hex (h vs ts hlv hlt henc)
+    obtain ⟨e₀, he₀⟩ := List.exists_mem_of_ne_nil _ hne
     obtain ⟨_, _, _, _, _, _, _, q₀, hq₀, hql₀, _⟩ := hent e₀ he₀
     have hfEq : EqHead M f.1 := .inl ⟨q₀, hq₀, by rw [hql₀, hcal (hPs e₀ he₀)]; rfl⟩
     have hcan : Canonical M E (.app f.1 ts) := by
@@ -187,7 +189,7 @@ theorem cal_closed (hE : E.Sound M) (hp : ∀ g, EqHead M g → PosOk M g) (hr :
     have hcz : ∀ g, f.1 ≠ g → R.encName g = false → cnt (ind g) (.app f.1 ts) = 0 := fun g hgf hg => by
       simp only [cnt, ind, ite_eq_right_iff.mpr (fun h => absurd h hgf), cntL_enc hMo hlv hlt henc hg]
     have hrz : ∀ g, RlHead M g → cnt (ind g) (.app f.1 ts) = 0 := fun g hg => hcz g (fun he => hrl (he ▸ hg)) (hrlenc g hg)
-    refine .inr ⟨fun vs' _ hs L ρ u hD => ?_, ⟨_, .ax .refl, hcan, hrz, f.1, hp _ hfEq, hh _ hfEq hneg, pos_app_self _ _⟩, hcan, fun s hs h => ?_, hrz, fun h1 h2 => hcz _ h1 h2⟩
+    refine .inr ⟨fun vs' _ hs L ρ u hD => ?_, ⟨_, .ax .refl, hcan, hrz, f.1, hp _ hfEq, hh _ hfEq hneg, pos_app_self _ _⟩, hcan, fun s hs h => ?_, hrz, hcz⟩
     · obtain rfl := hstr hs
       obtain ⟨e, he, h1, -⟩ := hden hD; exact hex ⟨e, he, h1⟩
     · exact hfr.toFreeOpN.noSort (fun _ _ d hd hn hk => by rw [hkr d hd hn] at hk; cases hk) h hs _ rfl trivial
@@ -219,17 +221,13 @@ theorem call_args_red : ∀ {es rs : List Exp}, es.length = rs.length → All2 (
     · have := call_args_red (x := x) (by simpa using hl) (fun i a b => h (i + 1) (by simpa using a) (by simpa using b)) (pre ++ [r])
       simpa using this
 
-/-- A call for readings of the arguments. -/
-theorem call_eval (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ) {es : List Exp} {τs : List Typ} {Ps : List Term}
+/-- A call whose arguments have values. -/
+theorem call_eval' {es : List Exp} {τs : List Typ} {Ps : List Term}
     (hc : CalOk fr bi S M E R x g τs τ) (hl : es.length = τs.length) (hl' : Ps.length = τs.length)
-    (h : ∀ i (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), AccT R O τs[i] es[i] Ps[i]) :
+    (hA : ∀ i, i < τs.length → ∃ v : Exp × Term, ∀ (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), Enc R .own τs[i] v.1 v.2 ∧ EqStar M E (Ps[i].subst σ) v.2 ∧ EV fr bi S L η es[i] (strip v.1)) :
     (∃ v t, Enc R .own τ v t ∧ EqStar M E (Term.subst σ (.app g Ps)) t ∧ EV fr bi S L η (.call x (es.map .exp)) (strip v)) ∨ (NoV fr bi S L η (.call x (es.map .exp)) ∧
       ∃ ts, EqStar M E (Term.subst σ (.app g Ps)) (.app g ts) ∧ StkW M E R (.app g ts) ∧ Canonical M E (.app g ts) ∧ (∀ s, isKind s = false → ¬ HasSort M (.app g ts) s) ∧
-        (∀ h, RlHead M h → cnt (ind h) (.app g ts) = 0) ∧ (g ≠ "_/_" → R.encName "_/_" = false → cnt (ind "_/_") (.app g ts) = 0)) := by
-  have hA : ∀ i, i < τs.length → ∃ v : Exp × Term, ∀ (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), Enc R .own τs[i] v.1 v.2 ∧ EqStar M E (Ps[i].subst σ) v.2 ∧ EV fr bi S L η es[i] (strip v.1) := by
-    intro i hi
-    obtain ⟨v, t, h1, h2, h3⟩ := acc_eval (Fresh := fr) (Bi := bi) (S := S) hM.bd hη hO (h i hi (by omega) (by omega))
-    exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩
+        (∀ h, RlHead M h → cnt (ind h) (.app g ts) = 0) ∧ (∀ h, g ≠ h → R.encName h = false → cnt (ind h) (.app g ts) = 0)) := by
   obtain ⟨vt, hlv, hvt⟩ := Encode.choose_list hA
   have g1 : ∀ i (h₁ : i < vt.length), _ := fun i h₁ => hvt i h₁ (by omega) (by omega) (by omega)
   have hstar : EqStar M E (Term.subst σ (.app g Ps)) (.app g (vt.map (·.2))) := by
@@ -281,6 +279,19 @@ theorem call_eval (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO :
   · refine .inr ⟨fun ρ hρ w hD => ?_, _, hstar, h2⟩
     obtain ⟨vs', a, b, L', ρ', hD'⟩ := hden ρ hρ w hD
     exact h1 vs' a b _ _ _ hD'
+
+/-- A call for readings of the arguments. -/
+theorem call_eval (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ) {es : List Exp} {τs : List Typ} {Ps : List Term}
+    (hc : CalOk fr bi S M E R x g τs τ) (hl : es.length = τs.length) (hl' : Ps.length = τs.length)
+    (h : ∀ i (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), AccT R O τs[i] es[i] Ps[i]) :
+    (∃ v t, Enc R .own τ v t ∧ EqStar M E (Term.subst σ (.app g Ps)) t ∧ EV fr bi S L η (.call x (es.map .exp)) (strip v)) ∨ (NoV fr bi S L η (.call x (es.map .exp)) ∧
+      ∃ ts, EqStar M E (Term.subst σ (.app g Ps)) (.app g ts) ∧ StkW M E R (.app g ts) ∧ Canonical M E (.app g ts) ∧ (∀ s, isKind s = false → ¬ HasSort M (.app g ts) s) ∧
+        (∀ h, RlHead M h → cnt (ind h) (.app g ts) = 0) ∧ (∀ h, g ≠ h → R.encName h = false → cnt (ind h) (.app g ts) = 0)) := by
+  have hA : ∀ i, i < τs.length → ∃ v : Exp × Term, ∀ (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), Enc R .own τs[i] v.1 v.2 ∧ EqStar M E (Ps[i].subst σ) v.2 ∧ EV fr bi S L η es[i] (strip v.1) := by
+    intro i hi
+    obtain ⟨v, t, h1, h2, h3⟩ := acc_eval (Fresh := fr) (Bi := bi) (S := S) hM.bd hη hO (h i hi (by omega) (by omega))
+    exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩
+  exact call_eval' hc hl hl' hA
 
 theorem bo_eval (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hro : ∀ y ∈ L, RecOk fr bi S (η y)) (hO : Vars M R L O η σ)
     (hC : ∀ {x g τs τ}, C x g τs τ → CalOk fr bi S M E R x g τs τ) (hK : ∀ {P}, StkK M E R P → StkW M E R P) (h : BoT S M R K A O C τ e P) :

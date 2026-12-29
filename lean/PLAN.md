@@ -382,7 +382,14 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   - `FunSu.lean`(`checked_su`): 숫자 목록을 도는 재귀. `FunMn.lean`(`checked_mn`): `if`와 `otherwise`, Maude의 조건 있는 식과 `owise`.
   - 다시 쓸 부품: `bind2`(변수 두 개인 절에 들어가기, premise가 거짓이어도 됨), `run_if`, `run_else`, `nat2_correct`(숫자 두 개를 받는 함수).
   - 음성 검사: `sum-mutation.lean`, `min-mutation.lean`. 보고: `tv-check-*-36-functions.txt`.
-- H7에서 남은 것 (1.0, builtin 제외 45개, 모두 아직 증명하지 않음. 아래 분류의 `M E canon_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `sum min`은 끝남):
+- H7 정수 함수 (2026-12-29): `signed_ memarg0 iadd_ imul_ isub_ ieqz_ inez_ ieq_ ine_ ilt_ igt_ ile_ ige_`. 합계 49/81.
+  - `signed_`: `FunCo FunSg FunSh.lean` (`checked_sg`). `memarg0`: `FunKn FunRg FunRc.lean` (`checked_kn`, `checked_rc`).
+  - 나머지 11개: `FunBo FunIg FunIh FunIt.lean` (`checked_ig`). 상수(`U`, `S`)로 절을 고르고 결과가 `uN(N)` 범위 안의 수인 정의.
+  - 이 11개의 문장은 `DefSameD`다. 인자 타입이 `iN(N)`이라 `inputTypes`에 없으므로, 대신 "그 타입의 모든 값에 Maude 표현이 있다"를 증명한다. 나머지는 `DefSame`과 같다.
+  - 새 가정 없음. 공리 `propext Classical.choice Quot.sound`만 사용. 틀리게 바꾼 Maude 식 8가지(`+`→`*`, `<=`→`<`, 조건 삭제, `U`→`S` 등)는 모두 거부된다.
+  - `inv_signed_`는 가정이 하나 더 필요하다 (승인 전): `-_ [a]`의 내장 계산은 `a`가 숫자일 때만 일어난다. `Hooks.num_only`는 인자가 둘인 연산만 다룬다.
+    Maude 3.5.1에서 숫자가 아닌 인자 6가지로 확인했고 모두 그대로 남았다. `idiv_ irem_`도 이것과 builtin `truncz`에 의존한다.
+- H7에서 남은 것 (1.0, builtin 제외, 32개. 아래 분류의 `M E canon_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `sum min`과 위의 13개는 끝남):
   - 절에 반복이 있는 30개: `sum concat_ disjoint_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `with_mem growtable instexport
     initelem initdata instantiate invoke`, `allocglobal`을 뺀 `alloc*` 8.
   - 새로 추가한 연산이 필요한 15개: `canon_ signed_ inv_signed_ iadd_ isub_ imul_ idiv_ irem_ ige_ igt_ ile_ ilt_ binop_ relop_ growmemory`.

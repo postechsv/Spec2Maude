@@ -44,7 +44,9 @@ def i2nB (q : Stmt) : Bool := match q.lhs with
 def convEqB (q : Stmt) : Bool := match q.lhs with
   | .app _ [.var _ s, .const c₁ _, .const c₂ _] => !isKind s && s != "Universal" && ((c₁ != "int" || c₂ != "nat") || i2nB q)
   | _ => false
-def arOps : List Name := ["_-_", "_^_"]
+def arOps : List Name := ["_-_", "_^_", "_<_", "_<=_", "_rem_", "_>_", "_>=_"]
+/-- Operators that occur in no value and in no stuck number. -/
+def gone : List Name := ["_/_", "_xor_", "_and_"]
 
 def nuTests (M : Module) (R : Rep) : List (String × Bool) :=
   [("ar", arOps.all fun f => freeOpNB M f (fun _ => false) && Check.posOkB M f && !R.encName f && !(Check.rlHeads M).contains f &&
@@ -52,7 +54,7 @@ def nuTests (M : Module) (R : Rep) : List (String × Bool) :=
       M.eqs.all fun q => decide (topOp q.lhs ≠ some f) || match q.lhs with | .app _ [p, q] => isDivT p || isDivT q | _ => false),
    ("conv", freeOpB M convN (fun _ => false) && Check.posOkB M convN && !R.encName convN && !(Check.rlHeads M).contains convN &&
       (M.ops.all fun d => d.name != convN || isKind d.range) && M.eqs.all fun q => decide (topOp q.lhs ≠ some convN) || convEqB q),
-   ("eqs", M.eqs.any n2iB && M.eqs.any i2nB), ("div", Check.posOkB M "_/_" && !R.encName "_/_"), ("names", ["int", "nat"].all (Check.posOkB M) && ["int", "nat"].all fun c => !(Check.rlHeads M).contains c && !(Check.eqHeads M).contains c),
+   ("eqs", M.eqs.any n2iB && M.eqs.any i2nB), ("div", gone.all fun g => Check.posOkB M g && !R.encName g), ("names", ["int", "nat"].all (Check.posOkB M) && ["int", "nat"].all fun c => !(Check.rlHeads M).contains c && !(Check.eqHeads M).contains c),
    ("Int", Maude.subB M 8 "Nat" "Int" && !isKind "Int" && !isKind "Nat")]
 def nuB (M : Module) (R : Rep) : Bool := (nuTests M R).all (·.2)
 
@@ -62,7 +64,7 @@ structure NSt (M : Module) (E : Engine) (R : Rep) (u : Term) : Prop where
   ns : ∀ s, isKind s = false → ¬ HasSort M u s
   nr : ∀ g, RlHead M g → cnt (ind g) u = 0
   mark : ∃ g, PosOk M g ∧ R.encName g = false ∧ 0 < cnt (ind g) u
-  nd : cnt (ind "_/_") u = 0
+  nd : ∀ g ∈ gone, cnt (ind g) u = 0
 
 theorem NSt.w {M : Module} {E : Engine} {R : Rep} {P : Term} (h : EqStar M E P u) (h' : NSt M E R u) : StkW M E R P := ⟨u, h, h'.can, h'.nr, h'.mark⟩
 
@@ -113,12 +115,15 @@ theorem conv : FreeOp M convN (fun _ => True) ∧ PosOk M convN ∧ R.encName co
   · have := List.all_eq_true.mp e d hd; simpa [hn] using this
   · have := List.all_eq_true.mp g q hq; simpa [ht] using this
 
-theorem rest : (∃ q ∈ M.eqs, n2iB q = true) ∧ (∃ q ∈ M.eqs, i2nB q = true) ∧ PosOk M "_/_" ∧ R.encName "_/_" = false ∧ (∀ c ∈ ["int", "nat"], PosOk M c ∧ ¬ RlHead M c ∧ ¬ EqHead M c) ∧
+theorem rest : (∃ q ∈ M.eqs, n2iB q = true) ∧ (∃ q ∈ M.eqs, i2nB q = true) ∧ (∀ g ∈ gone, PosOk M g ∧ R.encName g = false) ∧ (∀ c ∈ ["int", "nat"], PosOk M c ∧ ¬ RlHead M c ∧ ¬ EqHead M c) ∧
     SubsortStar M "Nat" "Int" ∧ isKind "Int" = false ∧ isKind "Nat" = false := by
   have hb := h.hb
   simp only [nuB, nuTests, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_true, List.contains_eq_mem, decide_eq_false_iff_not] at hb
-  obtain ⟨-, -, ⟨a, b⟩, ⟨c, d⟩, ⟨⟨e1, e2⟩, ⟨e3, e3'⟩, e4, e4'⟩, ⟨f, g⟩, i⟩ := hb
-  refine ⟨a, b, Check.posOkB_sound c, d, ?_, Maude.subB_sound f, g, i⟩
+  obtain ⟨-, -, ⟨a, b⟩, c, ⟨⟨e1, e2⟩, ⟨e3, e3'⟩, e4, e4'⟩, ⟨f, g⟩, i⟩ := hb
+  refine ⟨a, b, fun g hg => by
+    have := List.all_eq_true.mp c g hg
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at this
+    exact ⟨Check.posOkB_sound this.1, this.2⟩, ?_, Maude.subB_sound f, g, i⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   exact ⟨⟨Check.posOkB_sound e1, fun h => e3 (Check.rlHead_mem h), fun h => e3' (Check.eqHead_mem h)⟩, Check.posOkB_sound e2, fun h => e4 (Check.rlHead_mem h), fun h => e4' (Check.eqHead_mem h)⟩
 
@@ -129,17 +134,17 @@ theorem intZ {g : Name} (hg : R.encName g = false) (i : ℤ) : cnt (ind g) (intL
 structure Ar (M : Module) (E : Engine) (R : Rep) (u : Term) : Prop where
   can : Canonical M E u
   nr : ∀ g, RlHead M g → cnt (ind g) u = 0
-  nd : cnt (ind "_/_") u = 0
+  nd : ∀ g ∈ gone, cnt (ind g) u = 0
 
-theorem arI (i : ℤ) : Ar M E R (intLit i) := ⟨h.intC i, fun g hg => h.intZ (h.hrl g hg) i, h.intZ h.rest.2.2.2.1 i⟩
+theorem arI (i : ℤ) : Ar M E R (intLit i) := ⟨h.intC i, fun g hg => h.intZ (h.hrl g hg) i, fun g hg => h.intZ (h.rest.2.2.1 g hg).2 i⟩
 omit h in
 theorem _root_.RuleTr.NSt.ar {u : Term} (h : NSt M E R u) : Ar M E R u := ⟨h.can, h.nr, h.nd⟩
 
 /-- An operator with a stuck argument is stuck. -/
 theorem stuck {f : Name} (hf : f ∈ arOps) {a b : Term} (ha : Ar M E R a) (hb : Ar M E R b) (hs : NSt M E R a ∨ NSt M E R b) : NSt M E R (.app f [a, b]) := by
   obtain ⟨g1, g2, g3, g4, g5, g6⟩ := h.ar hf
-  have hdiv := h.rest.2.2.1
-  have hfd : f ≠ "_/_" := by rintro rfl; simp [arOps] at hf
+  have hdiv := (h.rest.2.2.1 "_/_" (by simp [gone])).1
+  have hfd : ∀ g ∈ gone, f ≠ g := by intro g hg; simp [arOps] at hf; simp [gone] at hg; rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases hg with rfl | rfl | rfl <;> decide
   have hno : ∀ {u a' : Term}, NSt M E R u → AxEq M u a' → ¬ IsLit M a' := fun hu hx hi => by
     rcases hi with ⟨i, hi⟩ | ⟨c, s, hs, hi⟩
     swap
@@ -159,13 +164,13 @@ theorem stuck {f : Name} (hf : f ∈ arOps) {a b : Term} (ha : Ar M E R a) (hb :
       · cases hp
     cases hfm with
     | cons x1 x2 => cases x2 with
-      | cons x2 _ => rcases hd with hd | hd; exacts [key hd x1 ha.nd, key hd x2 hb.nd]
+      | cons x2 _ => rcases hd with hd | hd; exacts [key hd x1 (ha.nd _ (by simp [gone])), key hd x2 (hb.nd _ (by simp [gone]))]
   · intro bs u hbs hbi
     cases hbs with
     | cons x1 x2 => cases x2 with
       | cons x2 x3 =>
         cases x3
-        obtain ⟨hi, hj⟩ := h.hN.hk.num_only (by simp [arOps] at hf; rcases hf with rfl | rfl <;> simp [numOps]) hbi
+        obtain ⟨hi, hj⟩ := h.hN.hk.num_only (by simp [arOps] at hf; rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [numOps]) hbi
         rcases hs with hs | hs
         exacts [hno hs x1 hi, hno hs x2 hj]
   · let P : List Term → Prop := fun as => ∃ a ∈ as, ∀ s, isKind s = false → ¬ HasSort M a s
@@ -186,24 +191,24 @@ theorem stuck {f : Name} (hf : f ∈ arOps) {a b : Term} (ha : Ar M E R a) (hb :
     | universal => exact k2 rfl
   · have : f ≠ g := fun he => g4 (he ▸ hg)
     simp [cnt, cntL, ind, this, ha.nr g hg, hb.nr g hg]
-  · simp [cnt, cntL, ind, hfd, ha.nd, hb.nd]
+  · intro g hg; simp [cnt, cntL, ind, hfd g hg, ha.nd g hg, hb.nd g hg]
 
 theorem tyA (k : NumTyp) (hk : k = .nat ∨ k = .int) : Ar M E R (tyT k) := by
-  obtain ⟨-, -, -, -, h5, -⟩ := h.rest
+  obtain ⟨-, -, -, h5, -⟩ := h.rest
   refine ⟨fun u hu => ?_, fun g hg => ?_, ?_⟩
   · obtain ⟨g, hg, hc⟩ := eqStep_head h.hN.hE h.hN.hf.eqPos h.hN.hf.eqRooted hu
     have : ∀ c ∈ ["int", "nat"], c ≠ g := fun c hc he => (h5 c hc).2.2 (he ▸ hg)
     simp at this; rcases hk with rfl | rfl <;> simp [tyT, cnt, ind, this] at hc
   · have : ∀ c ∈ ["int", "nat"], c ≠ g := fun c hc he => (h5 c hc).2.1 (he ▸ hg)
     simp at this; rcases hk with rfl | rfl <;> simp [tyT, cnt, ind, this]
-  · rcases hk with rfl | rfl <;> simp [tyT, cnt, ind]
+  · intro g hg; simp [gone] at hg; rcases hg with rfl | rfl | rfl <;> rcases hk with rfl | rfl <;> simp [tyT, cnt, ind]
 
 theorem intLit_nn {z : ℤ} (hz : 0 ≤ z) : intLit z = natLit z.toNat := by cases z with
   | ofNat n => rfl
   | negSucc n => exact absurd hz (by simp)
 
 theorem conv_n2i {z : ℤ} (hz : 0 ≤ z) : EqStar M E (.app convN [intLit z, tyT .nat, tyT .int]) (intLit z) := by
-  obtain ⟨⟨q, hq, hb⟩, -, -, -, -, -, -, hk⟩ := h.rest
+  obtain ⟨⟨q, hq, hb⟩, -, -, -, -, -, hk⟩ := h.rest
   unfold n2iB at hb; split at hb
   · rename_i f X s a b hl
     simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, Bool.not_eq_true'] at hb
@@ -247,7 +252,7 @@ theorem i2nB_eq {q : Stmt} (hb : i2nB q = true) : ∃ X, q.lhs = .app convN [.va
   · cases hb
 
 theorem conv_i2n {z : ℤ} (hz : 0 ≤ z) : EqStar M E (.app convN [intLit z, tyT .int, tyT .nat]) (intLit z) := by
-  obtain ⟨-, ⟨q, hq, hb⟩, -, -, -, hs, hk, -⟩ := h.rest
+  obtain ⟨-, ⟨q, hq, hb⟩, -, -, hs, hk, -⟩ := h.rest
   obtain ⟨X, hl, hr, hc, ho⟩ := h.i2nB_eq hb
   have hx : Term.subst [((X, "Int"), intLit z)] (.var X "Int") = intLit z := by simp [Term.subst, Subst.lookup]
   have := EqTop.ordinary (E := E) (t := .app convN [intLit z, tyT .int, tyT .nat]) (σ := [((X, "Int"), intLit z)]) (σ' := [((X, "Int"), intLit z)]) hq ho
@@ -292,12 +297,13 @@ theorem conv_nst {a : Term} (ha : Ar M E R a) {k k' : NumTyp} (hk : k = .nat ∨
   · exact g1.toFreeOpN.noSort (fun _ _ d hd hn hk => by rw [g5 d hd hn] at hk; cases hk) hh hs _ rfl trivial
   · have : convN ≠ g := fun he => g4 (he ▸ hg)
     simp [cnt, cntL, ind, this, ha.nr g hg, a1.nr g hg, a2.nr g hg]
-  · have : convN ≠ "_/_" := by decide
-    simp [cnt, cntL, ind, this, ha.nd, a1.nd, a2.nd]
+  · intro g hg
+    have : convN ≠ g := by simp [gone] at hg; rcases hg with rfl | rfl | rfl <;> decide
+    simp [cnt, cntL, ind, this, ha.nd g hg, a1.nd g hg, a2.nd g hg]
 
 theorem conv_neg {z : ℤ} (hz : z < 0) : NSt M E R (.app convN [intLit z, tyT .int, tyT .nat]) := by
   refine h.conv_nst (h.arI z) (.inr rfl) (.inl rfl) fun q hq X s c₁ c₂ s₁ s₂ σ σ' he _ _ hd _ _ x1 x2 x3 hc => ?_
-  have h5 := h.rest.2.2.2.2.1
+  have h5 := h.rest.2.2.2.1
   have e1 : c₁ = "int" := h.const_eq (h5 "int" (by simp)).1 x2
   have e2 : c₂ = "nat" := h.const_eq (h5 "nat" (by simp)).1 x3
   obtain ⟨Y, hl, -, hcq, -⟩ := h.i2nB_eq (hd.resolve_left (by simp [e1, e2]))
@@ -324,16 +330,42 @@ def numE : NumTyp → ℤ → Exp
   | .nat, z => .num (.nat z.toNat)
   | _, z => .num (.int z)
 
+/-- `i.0` for a variable `i` whose values are numbers `m(n)`. -/
+def ixE (y : Id) (m : Mixop) : Exp := .sel (.acc (.var y) (.proj .root m)) 0
+
+/-- A natural number that always has a value. Only here the operators `_+_` and `_*_` occur: they are commutative. -/
+inductive ToT (R : Rep) (O : List VE) : Exp → Term → Prop
+  | lit (n : ℕ) : ToT R O (.num (.nat n)) (natLit n)
+  | acc (h : AccT R O τ e P) (hn : AlNat R τ) : ToT R O e P
+  | ix {v : VE} (h : v ∈ O) (hm : IxV R v.τ m) : ToT R O (ixE v.y m) (.var v.X v.s)
+  | pow (h₁ : ToT R O e₁ P₁) (h₂ : ToT R O e₂ P₂) : ToT R O (.bin (.num .pow) e₁ e₂) (.app "_^_" [P₁, P₂])
+  | add (h₁ : ToT R O e₁ P₁) (h₂ : ToT R O e₂ P₂) (ho : Q = [P₁, P₂] ∨ Q = [P₂, P₁]) : ToT R O (.bin (.num .add) e₁ e₂) (.app "_+_" Q)
+  | mul (h₁ : ToT R O e₁ P₁) (h₂ : ToT R O e₂ P₂) (ho : Q = [P₁, P₂] ∨ Q = [P₂, P₁]) : ToT R O (.bin (.num .mul) e₁ e₂) (.app "_*_" Q)
+
+/-- An argument of a call: a reading, or the number of a variable. -/
+def ArT (R : Rep) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Prop :=
+  AccT R O τ e P ∨ ((∀ n, Enc R .own τ (.num (.nat n)) (natLit n)) ∧ ToT R O e P)
+
 inductive NuT (R : Rep) (O : List VE) (C : Id → Name → List Typ → Typ → Prop) : NumTyp → Exp → Term → Prop
   | lit (n : ℕ) : NuT R O C .nat (.num (.nat n)) (natLit n)
+  | liti (n : ℕ) : NuT R O C .int (.cvt (.num (.nat n)) .nat .int) (natLit n)
+  | tot (h : ToT R O e P) : NuT R O C .nat e P
   | acc (h : AccT R O τ e P) (hn : AlNat R τ) : NuT R O C .nat e P
-  | call {es : List Exp} {τs : List Typ} {Ps : List Term} (hc : C x g τs τ) (hg : g ≠ "_/_") (hn : AlNat R τ) (hl : es.length = τs.length) (hl' : Ps.length = τs.length)
-      (h : ∀ i (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), AccT R O τs[i] es[i] Ps[i]) :
+  | acci (h : AccT R O intT e P) : NuT R O C .int e P
+  | call {es : List Exp} {τs : List Typ} {Ps : List Term} (hc : C x g τs τ) (hg : g ∉ gone) (hn : AlNat R τ) (hl : es.length = τs.length) (hl' : Ps.length = τs.length)
+      (h : ∀ i (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), ArT R O τs[i] es[i] Ps[i]) :
       NuT R O C .nat (.call x (es.map .exp)) (.app g Ps)
+  | calli {es : List Exp} {τs : List Typ} {Ps : List Term} (hc : C x g τs intT) (hg : g ∉ gone) (hl : es.length = τs.length) (hl' : Ps.length = τs.length)
+      (h : ∀ i (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), ArT R O τs[i] es[i] Ps[i]) :
+      NuT R O C .int (.call x (es.map .exp)) (.app g Ps)
   | n2i (h : NuT R O C .nat e P) : NuT R O C .int (.cvt e .nat .int) (.app convN [P, tyT .nat, tyT .int])
   | i2n (h : NuT R O C .int e P) : NuT R O C .nat (.cvt e .int .nat) (.app convN [P, tyT .int, tyT .nat])
   | sub (h₁ : NuT R O C .int e₁ P₁) (h₂ : NuT R O C .int e₂ P₂) : NuT R O C .int (.bin (.num .sub) e₁ e₂) (.app "_-_" [P₁, P₂])
   | pow (h₁ : NuT R O C .nat e₁ P₁) (h₂ : NuT R O C .nat e₂ P₂) : NuT R O C .nat (.bin (.num .pow) e₁ e₂) (.app "_^_" [P₁, P₂])
+  | remP {m : ℕ} (h₁ : NuT R O C .nat e₁ P₁) (h₂ : NuT R O C .nat e₂ P₂) :
+      NuT R O C .nat (.bin (.num .mod) e₁ (.bin (.num .pow) (.num (.nat (m + 1))) e₂)) (.app "_rem_" [P₁, .app "_^_" [natLit (m + 1), P₂]])
+  | remI {m : ℕ} (h₁ : NuT R O C .int e₁ P₁) (h₂ : NuT R O C .nat e₂ P₂) :
+      NuT R O C .int (.bin (.num .mod) e₁ (.cvt (.bin (.num .pow) (.num (.nat (m + 1))) e₂) .nat .int)) (.app "_rem_" [P₁, .app convN [.app "_^_" [natLit (m + 1), P₂], tyT .nat, tyT .int]])
 
 section
 variable {fr : Id → Prop} {bi : Builtins} {S : Store} {L : List Id} {η : Id → Exp} {K : List Name} {T : SrtT} {A : List Id} {O : List VE} {σ : Maude.Subst}
@@ -363,11 +395,89 @@ theorem NoV.bin₂ {e₁ e₂ : Exp} {op : NumBinop} (h : NoV fr bi S L η e₂)
   | other h => simp [known] at h
   | binNum _ hD _ => exact h ρ hρ _ hD
 
-/-- **Numbers.** -/
-theorem nu_eval (hU : NuM M E R F) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ)
+/-- The parts of `e` that may have no value although their own parts have one. -/
+def hz : Exp → List Exp
+  | .cvt e .int .nat => .cvt e .int .nat :: hz e
+  | .cvt e _ _ => hz e
+  | .bin _ a b | .cmp _ a b => hz a ++ hz b
+  | .call x as => [.call x as]
+  | _ => []
+
+theorem hz_nov {h : Exp} (hn : NoV fr bi S L η h) : ∀ {e : Exp}, h ∈ hz e → NoV fr bi S L η e := by
+  intro e
+  have cv : ∀ {e nt₁ nt₂}, (h ∈ hz e → NoV fr bi S L η e) → h ∈ hz e → NoV fr bi S L η (.cvt e nt₁ nt₂) := fun ih hm => (ih hm).cvt
+  fun_induction hz e with
+  | case1 e ih =>
+    intro hm; rcases List.mem_cons.mp hm with rfl | hm
+    exacts [hn, (ih hm).cvt]
+  | case2 e _ _ _ ih => exact fun hm => (ih hm).cvt
+  | case3 op a b ih₁ ih₂ =>
+    intro hm ρ hρ w hD
+    have : (∃ w, Den fr bi S L ρ a w) ∧ ∃ w, Den fr bi S L ρ b w := by
+      cases hD with
+      | other h => simp [known] at h
+      | binNum h1 h2 _ => exact ⟨⟨_, h1⟩, _, h2⟩
+      | binBool h1 h2 => exact ⟨⟨_, h1⟩, _, h2⟩
+    rcases List.mem_append.mp hm with hm | hm
+    exacts [ih₁ hm ρ hρ _ this.1.choose_spec, ih₂ hm ρ hρ _ this.2.choose_spec]
+  | case4 op a b ih₁ ih₂ =>
+    intro hm ρ hρ w hD
+    have : (∃ w, Den fr bi S L ρ a w) ∧ ∃ w, Den fr bi S L ρ b w := by
+      cases hD with
+      | other h => simp [known] at h
+      | cmpNum h1 h2 _ => exact ⟨⟨_, h1⟩, _, h2⟩
+      | eq h1 h2 _ => exact ⟨⟨_, h1⟩, _, h2⟩
+      | ne h1 h2 _ => exact ⟨⟨_, h1⟩, _, h2⟩
+    rcases List.mem_append.mp hm with hm | hm
+    exacts [ih₁ hm ρ hρ _ this.1.choose_spec, ih₂ hm ρ hρ _ this.2.choose_spec]
+  | case5 x as => intro hm; rw [List.mem_singleton.mp hm] at hn; exact hn
+  | case6 => intro hm; cases hm
+
+theorem ixn_eval (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ) {v : VE} (h : v ∈ O) (hm : IxV R v.τ m) :
+    ∃ n : ℕ, EqStar M E (Term.subst σ (.var v.X v.s)) (natLit n) ∧ EV fr bi S L η (ixE v.y m) (.num (.nat n)) := by
+  obtain ⟨-, t, h1, h2⟩ := hO _ h
+  obtain ⟨n, t₀, h3, rfl⟩ := hm _ _ h1
+  exact ⟨n, .ax h2, .proj0 hη h3⟩
+
+theorem to_eval (hk : Hooks M E) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ) (h : ToT R O e P) :
+    ∃ n : ℕ, EqStar M E (P.subst σ) (natLit n) ∧ EV fr bi S L η e (.num (.nat n)) := by
+  induction h with
+  | lit n => exact ⟨n, by rw [subst_natLit]; exact .ax .refl, .num _⟩
+  | acc h hn =>
+    obtain ⟨v, t, h1, h2, h3⟩ := acc_eval (Fresh := fr) (Bi := bi) (S := S) hM.bd hη hO h
+    obtain ⟨n, rfl, rfl⟩ := hn _ _ h1
+    exact ⟨n, h2, by simpa [strip] using h3⟩
+  | ix h hm => exact ixn_eval hη hO h hm
+  | pow _ _ ih₁ ih₂ =>
+    obtain ⟨a, h1, h2⟩ := ih₁; obtain ⟨b, h3, h4⟩ := ih₂
+    refine ⟨a ^ b, ?_, .binNum h2 h4 rfl⟩
+    simp only [Term.subst, Term.substs]
+    exact (star2 h1 h3).trans' (by have := star_bi (M := M) (hk.int_pow a b); rwa [← Nat.cast_pow] at this)
+  | add _ _ ho ih₁ ih₂ =>
+    obtain ⟨a, h1, h2⟩ := ih₁; obtain ⟨b, h3, h4⟩ := ih₂
+    refine ⟨a + b, ?_, .binNum h2 h4 rfl⟩
+    rcases ho with rfl | rfl <;> simp only [Term.subst, Term.substs]
+    · exact (star2 h1 h3).trans' (by have := star_bi (M := M) (hk.int_add a b); rwa [← Nat.cast_add] at this)
+    · exact (star2 h3 h1).trans' (by have := star_bi (M := M) (hk.int_add b a); rwa [← Nat.cast_add, Nat.add_comm] at this)
+  | mul _ _ ho ih₁ ih₂ =>
+    obtain ⟨a, h1, h2⟩ := ih₁; obtain ⟨b, h3, h4⟩ := ih₂
+    refine ⟨a * b, ?_, .binNum h2 h4 rfl⟩
+    rcases ho with rfl | rfl <;> simp only [Term.subst, Term.substs]
+    · exact (star2 h1 h3).trans' (by have := star_bi (M := M) (hk.int_mul a b); rwa [← Nat.cast_mul] at this)
+    · exact (star2 h3 h1).trans' (by have := star_bi (M := M) (hk.int_mul b a); rwa [← Nat.cast_mul, Nat.mul_comm] at this)
+
+theorem ar_eval (hk : Hooks M E) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ) (h : ArT R O τ e P) :
+    ∃ v t, Enc R .own τ v t ∧ EqStar M E (P.subst σ) t ∧ EV fr bi S L η e (strip v) := by
+  rcases h with h | ⟨h1, h⟩
+  · exact acc_eval hM.bd hη hO h
+  · obtain ⟨n, h2, h3⟩ := to_eval (fr := fr) (bi := bi) (S := S) hk hM hη hO h
+    exact ⟨_, _, h1 n, h2, by simpa [strip] using h3⟩
+
+/-- **Numbers.** If `e` has no value, one of the parts `hz e` has none. -/
+theorem nu_eval' (hU : NuM M E R F) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ)
     (hC : ∀ {x g τs τ}, C x g τs τ → CalOk fr bi S M E R x g τs τ) (h : NuT R O C k e P) :
     (∃ z, (k = .nat → 0 ≤ z) ∧ EqStar M E (P.subst σ) (intLit z) ∧ EV fr bi S L η e (numE k z)) ∨
-      (NoV fr bi S L η e ∧ ∃ u, EqStar M E (P.subst σ) u ∧ NSt M E R u) := by
+      ((∃ h ∈ hz e, NoV fr bi S L η h) ∧ ∃ u, EqStar M E (P.subst σ) u ∧ NSt M E R u) := by
   have hal : ∀ {τ : Typ} {e : Exp} {P : Term}, AlNat R τ → (∃ v t, Enc R .own τ v t ∧ EqStar M E (P.subst σ) t ∧ EV fr bi S L η e (strip v)) →
       ∃ z, (NumTyp.nat = .nat → 0 ≤ z) ∧ EqStar M E (P.subst σ) (intLit z) ∧ EV fr bi S L η e (numE .nat z) := by
     rintro τ e P hn ⟨v, t, h1, h2, h3⟩
@@ -376,46 +486,107 @@ theorem nu_eval (hU : NuM M E R F) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, Is
   have hty : ∀ k, Term.subst σ (tyT k) = tyT k := fun k => by cases k <;> rfl
   induction h with
   | lit n => exact .inl ⟨n, fun _ => by omega, by rw [subst_natLit]; exact .ax .refl, by simpa [numE] using EV.num _⟩
+  | liti n => exact .inl ⟨n, fun h => (by cases h), by rw [subst_natLit]; exact .ax .refl, (EV.num _).cvt (by simp [numcvt, numcvtInt])⟩
+  | tot h =>
+    obtain ⟨n, h1, h2⟩ := to_eval (fr := fr) (bi := bi) (S := S) hU.hN.hk hM hη hO h
+    exact .inl ⟨n, fun _ => by omega, h1, by simpa [numE] using h2⟩
   | acc h hn => exact .inl (hal hn (acc_eval hM.bd hη hO h))
+  | acci h =>
+    obtain ⟨v, t, h1, h2, h3⟩ := acc_eval (Fresh := fr) (Bi := bi) (S := S) hM.bd hη hO h
+    cases h1; exact .inl ⟨_, fun h => (by cases h), h2, by simpa [numE, strip] using h3⟩
   | call hc hg hn hl hl' h =>
-    rcases call_eval (fr := fr) (bi := bi) (S := S) hM hη hO (hC hc) hl hl' h with h1 | ⟨h1, ts, h2, ⟨u, h8, -, -, g', p1, p2, p3⟩, h4, h5, h6, h7⟩
+    rcases call_eval' (fr := fr) (bi := bi) (S := S) (hC hc) hl hl' (fun i hi => by
+      obtain ⟨v, t, h1, h2, h3⟩ := ar_eval (fr := fr) (bi := bi) (S := S) hU.hN.hk hM hη hO (h i hi (by omega) (by omega))
+      exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩) with h1 | ⟨h1, ts, h2, ⟨u, h8, -, -, g', p1, p2, p3⟩, h4, h5, h6, h7⟩
     · exact .inl (hal hn h1)
-    · exact .inr ⟨h1, _, h2, h4, h5, h6, ⟨g', p1, p2, (axEq_pos p1 (h8.of_canonical h4)).mpr p3⟩, h7 hg hU.rest.2.2.2.1⟩
+    · exact .inr ⟨⟨_, by simp [hz], h1⟩, _, h2, h4, h5, h6, ⟨g', p1, p2, (axEq_pos p1 (h8.of_canonical h4)).mpr p3⟩, fun g' hg' => h7 g' (fun he => hg (he ▸ hg')) (hU.rest.2.2.1 g' hg').2⟩
+  | calli hc hg hl hl' h =>
+    rcases call_eval' (fr := fr) (bi := bi) (S := S) (hC hc) hl hl' (fun i hi => by
+      obtain ⟨v, t, h1, h2, h3⟩ := ar_eval (fr := fr) (bi := bi) (S := S) hU.hN.hk hM hη hO (h i hi (by omega) (by omega))
+      exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩) with ⟨v, t, h1, h2, h3⟩ | ⟨h1, ts, h2, ⟨u, h8, -, -, g', p1, p2, p3⟩, h4, h5, h6, h7⟩
+    · cases h1; exact .inl ⟨_, fun h => (by cases h), h2, by simpa [numE, strip] using h3⟩
+    · exact .inr ⟨⟨_, by simp [hz], h1⟩, _, h2, h4, h5, h6, ⟨g', p1, p2, (axEq_pos p1 (h8.of_canonical h4)).mpr p3⟩, fun g' hg' => h7 g' (fun he => hg (he ▸ hg')) (hU.rest.2.2.1 g' hg').2⟩
   | n2i h ih =>
     simp only [Term.subst, Term.substs, hty]
-    rcases ih with ⟨z, h1, h2, h3⟩ | ⟨h1, u, h2, h3⟩
+    rcases ih with ⟨z, h1, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩
     · refine .inl ⟨z, fun h => (by cases h), (EqStar.cong (xs := []) (ys := [tyT .nat, tyT .int]) h2).trans' (hU.conv_n2i (h1 rfl)), h3.cvt ?_⟩
       simp [numcvt, numcvtInt, h1 rfl]
-    · exact .inr ⟨h1.cvt, _, EqStar.cong (xs := []) (ys := [tyT .nat, tyT .int]) h2, hU.conv_stuck h3 (.inl rfl) (.inr rfl)⟩
+    · exact .inr ⟨⟨x, by simpa [hz] using hx, h1⟩, _, EqStar.cong (xs := []) (ys := [tyT .nat, tyT .int]) h2, hU.conv_stuck h3 (.inl rfl) (.inr rfl)⟩
   | i2n h ih =>
     simp only [Term.subst, Term.substs, hty]
-    rcases ih with ⟨z, -, h2, h3⟩ | ⟨h1, u, h2, h3⟩
+    rcases ih with ⟨z, -, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩
     · have hs := EqStar.cong (f := convN) (xs := []) (ys := [tyT .int, tyT .nat]) h2
       by_cases hz : 0 ≤ z
       · exact .inl ⟨z, fun _ => hz, hs.trans' (hU.conv_i2n hz), h3.cvt (by simp [numcvt, numcvtNat, hz])⟩
-      · refine .inr ⟨fun ρ hρ w hD => ?_, _, hs, hU.conv_neg (by omega)⟩
+      · refine .inr ⟨⟨_, .head _, fun ρ hρ w hD => ?_⟩, _, hs, hU.conv_neg (by omega)⟩
         cases hD with
         | other h => simp [known] at h
         | cvt hD hb => have h4 := h3.1 ρ hρ _ hD; cases h4; simp [numcvt, numcvtNat, hz] at hb
-    · exact .inr ⟨h1.cvt, _, EqStar.cong (xs := []) (ys := [tyT .int, tyT .nat]) h2, hU.conv_stuck h3 (.inr rfl) (.inl rfl)⟩
+    · exact .inr ⟨⟨x, .tail _ hx, h1⟩, _, EqStar.cong (xs := []) (ys := [tyT .int, tyT .nat]) h2, hU.conv_stuck h3 (.inr rfl) (.inl rfl)⟩
   | sub _ _ ih₁ ih₂ =>
     simp only [Term.subst, Term.substs]
-    rcases ih₁ with ⟨z, -, h2, h3⟩ | ⟨h1, u, h2, h3⟩ <;> rcases ih₂ with ⟨z', -, h2', h3'⟩ | ⟨h1', u', h2', h3'⟩
+    rcases ih₁ with ⟨z, -, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩ <;> rcases ih₂ with ⟨z', -, h2', h3'⟩ | ⟨⟨x', hx', h1'⟩, u', h2', h3'⟩
     · exact .inl ⟨z - z', fun h => (by cases h), (star2 h2 h2').trans' (star_bi (hU.hN.hk.int_sub z z')), .binNum h3 h3' rfl⟩
-    · exact .inr ⟨h1'.bin₂, _, star2 h2 h2', hU.stuck (by simp [arOps]) (hU.arI z) h3'.ar (.inr h3')⟩
-    · exact .inr ⟨h1.bin₁, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar (hU.arI z') (.inl h3)⟩
-    · exact .inr ⟨h1.bin₁, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar h3'.ar (.inl h3)⟩
+    · exact .inr ⟨⟨x', List.mem_append_right _ hx', h1'⟩, _, star2 h2 h2', hU.stuck (by simp [arOps]) (hU.arI z) h3'.ar (.inr h3')⟩
+    · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar (hU.arI z') (.inl h3)⟩
+    · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar h3'.ar (.inl h3)⟩
   | pow _ _ ih₁ ih₂ =>
     simp only [Term.subst, Term.substs]
-    rcases ih₁ with ⟨z, h1, h2, h3⟩ | ⟨h1, u, h2, h3⟩ <;> rcases ih₂ with ⟨z', h1', h2', h3'⟩ | ⟨h1', u', h2', h3'⟩
+    rcases ih₁ with ⟨z, h1, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩ <;> rcases ih₂ with ⟨z', h1', h2', h3'⟩ | ⟨⟨x', hx', h1'⟩, u', h2', h3'⟩
     · refine .inl ⟨z ^ z'.toNat, fun _ => pow_nonneg (h1 rfl) _, (star2 h2 h2').trans' ?_, ?_⟩
       · rw [hU.intLit_nn (h1' rfl)]; exact star_bi (hU.hN.hk.int_pow z _)
       · refine .binNum h3 h3' ?_
         simp only [numbin, Option.some.injEq, Num.nat.injEq]
         zify; rw [Int.toNat_of_nonneg (h1 rfl), Int.toNat_of_nonneg (pow_nonneg (h1 rfl) _)]
-    · exact .inr ⟨h1'.bin₂, _, star2 h2 h2', hU.stuck (by simp [arOps]) (hU.arI z) h3'.ar (.inr h3')⟩
-    · exact .inr ⟨h1.bin₁, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar (hU.arI z') (.inl h3)⟩
-    · exact .inr ⟨h1.bin₁, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar h3'.ar (.inl h3)⟩
+    · exact .inr ⟨⟨x', List.mem_append_right _ hx', h1'⟩, _, star2 h2 h2', hU.stuck (by simp [arOps]) (hU.arI z) h3'.ar (.inr h3')⟩
+    · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar (hU.arI z') (.inl h3)⟩
+    · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 h2', hU.stuck (by simp [arOps]) h3.ar h3'.ar (.inl h3)⟩
+
+  | @remP e₁ P₁ e₂ P₂ m _ _ ih₁ ih₂ =>
+    simp only [Term.subst, Term.substs, subst_natLit]
+    have hr : (("_rem_" : Name) ∈ arOps) := by simp [arOps]
+    have hp : (("_^_" : Name) ∈ arOps) := by simp [arOps]
+    have p2 : ∀ {u}, EqStar M E (P₂.subst σ) u → EqStar M E (.app "_^_" [natLit (m + 1), P₂.subst σ]) (.app "_^_" [natLit (m + 1), u]) := fun h => star2 (.ax .refl) h
+    rcases ih₂ with ⟨z', h1', h2', h3'⟩ | ⟨⟨x', hx', h1'⟩, u', h2', h3'⟩
+    · have hv := (p2 h2').trans' (by rw [hU.intLit_nn (h1' rfl)]; exact star_bi (hU.hN.hk.int_pow (m + 1 : ℕ) _))
+      have hpos : (0 : ℤ) < ((m + 1 : ℕ) : ℤ) ^ z'.toNat := pow_pos (by omega) _
+      rcases ih₁ with ⟨z, h1, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩
+      · refine .inl ⟨z.tmod (((m + 1 : ℕ) : ℤ) ^ z'.toNat), fun _ => Int.tmod_nonneg _ (h1 rfl), (star2 h2 hv).trans' (star_bi (hU.hN.hk.int_rem _ _ (by omega))), ?_⟩
+        refine .binNum h3 (.binNum (c := .nat ((m + 1) ^ z'.toNat)) (.num _) h3' rfl) ?_
+        have h0 := h1 rfl
+        have : (m + 1) ^ z'.toNat ≠ 0 := by positivity
+        simp only [numbin, if_pos this, Option.some.injEq, Num.nat.injEq]
+        rw [Int.tmod_eq_emod_of_nonneg h0]
+        zify; rw [Int.toNat_of_nonneg h0, Int.toNat_of_nonneg (Int.emod_nonneg _ (ne_of_gt (by simpa using hpos)))]
+      · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 hv, hU.stuck hr h3.ar (hU.arI _) (.inl h3)⟩
+    · have hs := hU.stuck hp (a := natLit (m + 1)) (hU.arI (m + 1 : ℕ)) h3'.ar (.inr h3')
+      rcases ih₁ with ⟨z, h1, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩
+      · exact .inr ⟨⟨x', List.mem_append_right _ (List.mem_append_right _ hx'), h1'⟩, _, star2 h2 (p2 h2'), hU.stuck hr (hU.arI z) hs.ar (.inr hs)⟩
+      · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 (p2 h2'), hU.stuck hr h3.ar hs.ar (.inl h3)⟩
+  | @remI e₁ P₁ e₂ P₂ m _ _ ih₁ ih₂ =>
+    simp only [Term.subst, Term.substs, subst_natLit, hty]
+    have hr : (("_rem_" : Name) ∈ arOps) := by simp [arOps]
+    have hp : (("_^_" : Name) ∈ arOps) := by simp [arOps]
+    have p2 : ∀ {u}, EqStar M E (P₂.subst σ) u → EqStar M E (.app "_^_" [natLit (m + 1), P₂.subst σ]) (.app "_^_" [natLit (m + 1), u]) := fun h => star2 (.ax .refl) h
+    have cg : ∀ {a u}, EqStar M E a u → EqStar M E (.app convN [a, tyT .nat, tyT .int]) (.app convN [u, tyT .nat, tyT .int]) := fun h => EqStar.cong (xs := []) (ys := [tyT .nat, tyT .int]) h
+    rcases ih₂ with ⟨z', h1', h2', h3'⟩ | ⟨⟨x', hx', h1'⟩, u', h2', h3'⟩
+    · have hpos : (0 : ℤ) < ((m + 1 : ℕ) : ℤ) ^ z'.toNat := pow_pos (by omega) _
+      have hv := (cg ((p2 h2').trans' (by rw [hU.intLit_nn (h1' rfl)]; exact star_bi (hU.hN.hk.int_pow (m + 1 : ℕ) _)))).trans' (hU.conv_n2i hpos.le)
+      rcases ih₁ with ⟨z, h1, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩
+      · refine .inl ⟨z.tmod (((m + 1 : ℕ) : ℤ) ^ z'.toNat), fun h => (by cases h), (star2 h2 hv).trans' (star_bi (hU.hN.hk.int_rem _ _ (by omega))), ?_⟩
+        refine .binNum h3 ((EV.binNum (c := .nat ((m + 1) ^ z'.toNat)) (.num _) h3' rfl).cvt (b := .int (((m + 1 : ℕ) : ℤ) ^ z'.toNat)) (by simp [numcvt, numcvtInt])) ?_
+        simp only [numbin, if_pos (ne_of_gt hpos)]
+      · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 hv, hU.stuck hr h3.ar (hU.arI _) (.inl h3)⟩
+    · have hs := hU.conv_stuck (hU.stuck hp (a := natLit (m + 1)) (hU.arI (m + 1 : ℕ)) h3'.ar (.inr h3')) (k := .nat) (k' := .int) (.inl rfl) (.inr rfl)
+      rcases ih₁ with ⟨z, h1, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩
+      · exact .inr ⟨⟨x', List.mem_append_right _ (by simp only [hz]; exact List.mem_append_right _ hx'), h1'⟩, _, star2 h2 (cg (p2 h2')), hU.stuck hr (hU.arI z) hs.ar (.inr hs)⟩
+      · exact .inr ⟨⟨x, List.mem_append_left _ hx, h1⟩, _, star2 h2 (cg (p2 h2')), hU.stuck hr h3.ar hs.ar (.inl h3)⟩
+
+theorem nu_eval (hU : NuM M E R F) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : Vars M R L O η σ)
+    (hC : ∀ {x g τs τ}, C x g τs τ → CalOk fr bi S M E R x g τs τ) (h : NuT R O C k e P) :
+    (∃ z, (k = .nat → 0 ≤ z) ∧ EqStar M E (P.subst σ) (intLit z) ∧ EV fr bi S L η e (numE k z)) ∨
+      (NoV fr bi S L η e ∧ ∃ u, EqStar M E (P.subst σ) u ∧ NSt M E R u) :=
+  (nu_eval' hU hM hη hO hC h).imp id fun ⟨⟨_, h1, h2⟩, h3⟩ => ⟨hz_nov h2 h1, h3⟩
 
 /-- A body, or a number. -/
 inductive BoN (S : Store) (M : Module) (R : Rep) (K : List Name) (A : List Id) (O : List VE) (C : Id → Name → List Typ → Typ → Prop) : Typ → Exp → Term → Prop
