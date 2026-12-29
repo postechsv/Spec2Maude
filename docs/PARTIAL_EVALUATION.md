@@ -2,12 +2,6 @@
 
 대상: Wasm 3.0 번역 결과 (`k_heatcool_proper` 힌트만 사용, `substitution_partition` 힌트 제외)
 
-> **코드 읽는 법**
-> - "SpecTec 원본"은 `4.3-execution.instructions.spectec`에서 가져왔다. 번역용 `hint(...)` 줄만 뺐다. `~>`는 "왼쪽이 오른쪽으로 실행된다", `-- if`는 조건, `eps`는 빈 것이다.
-> - "실제 rule"은 번역 결과 `output.maude`에서 가져왔다. 옆의 숫자는 줄 번호다. 읽기 쉽게 **변수 이름만** 바꿨다(`C-3` → `C`, `X-4` → `X`).
-> - "바꾼 rule"은 조건을 없앤 뒤의 모습이다. `NE-VAL*`의 `NE`는 비어 있지 않다(non-empty)는 뜻이다.
-> - 실행 결과는 Maude 3.5.1로 돌린 것이다.
-
 ## 0. 요약
 
 - **목표:** 번역된 Maude rule에 붙은 조건을 실행 전에 미리 계산해서 없앤다. 손이 아니라 Maude의 narrowing과 variant로 한다.
@@ -65,7 +59,7 @@ crl Step-pure(CONST(I32, # C) BR-IF(L)) => BR(L)
 
 ## 2. 조건을 없애는 방법
 
-### 2.1 조건을 왼쪽 모양으로 바꾼다
+### 2.1 조건을 LHS로 바꾼다
 
 실제 rule 하나로 보자. `BR_IF`는 앞의 숫자가 0이 아니면 점프하는 명령어다.
 
@@ -112,7 +106,7 @@ variant로 조건을 없애려면 세 가지가 필요하다.
 
 1. **variant용 식이 있다.** 조건에 쓰인 함수의 식이 `[variant]`여야 한다. 조건 있는 식(`ceq`), `owise`, `=/=` 같은 내장 연산은 쓸 수 없다. 식이 없으면 Maude는 경고 없이 틀린 답을 낸다(7장).
 2. **답이 유한하다.** Maude가 `No more unifiers.`를 출력하면 유한하다는 것이 확인된 것이다.
-3. **답을 넣을 변수가 rule 왼쪽에 있다.** `VAL ? := spectec-local(Z, X)`의 `VAL`처럼 조건 안에서 정해지는 변수는 왼쪽에 없다.
+3. **조건을 풀어서 나온 답을 rule의 LHS에 적을 수 있어야 한다.**
 
 반대로 **답이 계속 나온다는 것만으로는 무한하다는 증명이 아니다.** 오래 걸리는 것일 수도 있기 때문이다. 무한하다는 것은 따로 이유를 대야 한다. E와 F에 그 이유를 적었다.
 
@@ -135,68 +129,64 @@ narrowing은 `=>` 조건에 쓴다. rule을 한 번 적용하는 답만 구하�
 | G | 지금 상태가 어떤가? | 89 | 77 | 판단 못 함 (variant용 식이 없음) | X |
 | H | 결과가 있나? | 174 | 99 | 판단 못 함 (variant용 식이 없음) | X |
 
-**직접 돌려 보기:** 터미널에서 `try/` 폴더로 가서 파일 하나를 돌리면 된다. 1초 안에 끝난다.
-
-```bash
-cd ~/Dev/projects/WasmSuiteTest/spec2maude-results/20261222-pe-conditions/try
-maude a.maude
-```
-
-| 파일 | 묻는 것 |
-|---|---|
-| `a.maude`, `b.maude`, `trap.maude` | A, B, C: 답이 유한하게 끝남 |
-| `trap-rule.maude` | C: 바뀐 rule 2개를 자동으로 출력 |
-| `e.maude`, `f.maude` | E, F: 답이 끝없이 나와서 앞의 20개만 |
-| `g.maude`, `h.maude`, `asis.maude` | G, H, 그리고 번역된 `typecheck`를 그대로 쓴 경우: `No unifiers.`라는 **틀린 답**이 나옴 |
-
-아래에서 유형마다 **명령어 → SpecTec 원본 → 실제 rule → 조건의 뜻 → 바꾼 rule(또는 못 없애는 이유) → 실행 결과** 순서로 설명한다. 실행 기록은 `try/a.log`(A)와 `examples/ex.log`(나머지)다. 예시에 나오는 상태 `z`에는 참조 2개가 든 테이블 0번, 값이 5인 지역 변수 0번, 값이 없는 지역 변수 1번이 있다.
-
-**조건은 어디서 왔나?** 원본과 비교하면 두 가지다.
-
-- **원본에 있는 조건:** `-- if`로 적힌 것이다. B, C, D, F, G, H의 예시가 그렇다.
-- **번역하면서 생긴 조건:** 원본에서는 변수 이름이 타입을 정한다. 예를 들어 `at`은 주소 타입만, `val`은 올바른 값만 뜻한다. Maude 변수는 더 넓은 것을 받으므로, 이 제한을 `typecheck` 조건으로 적는다. A와 E가 그렇다. 결과 식에 붙는 `RESULT := ...`도 번역기가 넣은 것이다.
-
 ### A. 정해진 종류 중 하나인가? — 없앨 수 있음
 
-이 유형의 조건 **하나만** 가진 rule은 모두 `identifyFocus` rule이라 길다. 그래서 조건 모양이 같고 훨씬 짧은 함수 `lunpack`으로 설명한다. rule 예시는 5.3절에 있다.
-
-**함수:** `lunpack`은 작은 정수 타입(`I8`, `I16`)을 계산할 때 쓰는 타입 `I32`로 바꾼다.
+**명령어:** `TABLE.GET X`는 X번 테이블에서 `I`번째 칸을 읽는다. 범위를 벗어나면 중단(`TRAP`)한다.
 
 **SpecTec 원본**
 
 ```
-syntax packtype = I8 | I16
+syntax addrtype = I32 | I64
 
-def $lunpack(packtype) = I32
+rule Step_read/table.get-oob:
+  z; (CONST at i) (TABLE.GET x)  ~>  TRAP
+  -- if i >= |$table(z, x).REFS|
 ```
 
-**실제 식** (3001)
+`at`의 타입이 `addrtype`이다. 이 타입 검사가 번역되면 `typecheck` 조건이 된다.
+
+**실제 rule** (6872)
 
 ```maude
-ceq lunpack(PACKTYPE) = I32
-  if typecheck(PACKTYPE, packtype) .
+crl Step-read(Z ; (CONST(AT, # I) TABLE.GET(X))) => TRAP
+  if typecheck(AT, addrtype)                          --- A: AT가 I32나 I64인가?
+    /\ I >= map-size(spectec-table(Z, X) . 'REFS) .   --- G: 테이블을 벗어났나?
 ```
 
-**조건의 뜻:** "`PACKTYPE`이 `I8`이나 `I16`인가?"다.
+여기서는 첫째 조건만 본다.
 
-**Maude에 묻기** (`try/a.maude`)
+**Maude에 묻기** (`try/a-rule.maude`): `typecheck`의 식 중 `addrtype`에 관한 것만 `tc`라는 이름으로 `[variant]`를 붙여 적고 물었다.
 
 ```
-variant unify in TRY : tc(P, packtype) =? true .
+variant unify in TRY : tc(AT, addrtype) =? true .
 
-Unifier 1   P --> I8
-Unifier 2   P --> I16
+Unifier 1   AT --> I32
+Unifier 2   AT --> I64
 No more unifiers.
 ```
 
-**바꾼 식:** `PACKTYPE` 자리에 두 답을 넣는다. 조건이 없어진다.
+**바꾼 rule:** `AT` 자리에 두 답을 넣는다. 첫째 조건이 없어진다.
 
 ```maude
-eq lunpack(I8) = I32 .
-eq lunpack(I16) = I32 .
+crl Step-read(Z ; (CONST(I32, # I) TABLE.GET(X))) => TRAP
+  if I >= map-size(spectec-table(Z, X) . 'REFS) .
+
+crl Step-read(Z ; (CONST(I64, # I) TABLE.GET(X))) => TRAP
+  if I >= map-size(spectec-table(Z, X) . 'REFS) .
 ```
 
-rule에는 주소 타입(`addrtype`, 2개: `I32`, `I64`), 숫자 타입(`numtype`, 4개), 압축 타입(`packtype`, 2개) 검사가 나온다. 방법은 같다.
+남은 조건은 G라서 없앨 수 없다. 그래서 아직 `crl`이다. A 조건만 가진 rule은 이렇게 하면 `rl`이 된다. 그 예는 5.3절에 있다.
+
+**실행 결과** (테이블 0번에 칸이 2개 있을 때)
+
+| 입력 | 실제 rule | 바꾼 rule |
+|---|---|---|
+| `z ; CONST(I32, # 9) TABLE.GET(0)` | `TRAP` | `TRAP` |
+| `z ; CONST(I64, # 9) TABLE.GET(0)` | `TRAP` | `TRAP` |
+| `z ; CONST(I32, # 0) TABLE.GET(0)` | 실행 안 됨 (범위 안) | 실행 안 됨 |
+| `z ; CONST(F32, # 9) TABLE.GET(0)` | 실행 안 됨 (`F32`는 주소 타입이 아님) | 실행 안 됨 |
+
+이 유형에는 숫자 타입(`numtype`, 4개)과 압축 타입(`packtype`, 2개) 검사도 있다. 방법은 같다.
 
 ### B. 0인가? — 없앨 수 있음
 
