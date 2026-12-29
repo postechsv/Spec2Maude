@@ -387,7 +387,9 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   - 나머지 11개: `FunBo FunIg FunIh FunIt.lean` (`checked_ig`). 상수(`U`, `S`)로 절을 고르고 결과가 `uN(N)` 범위 안의 수인 정의.
   - 이 11개의 문장은 `DefSameD`다. 인자 타입이 `iN(N)`이라 `inputTypes`에 없으므로, 대신 "그 타입의 모든 값에 Maude 표현이 있다"를 증명한다. 나머지는 `DefSame`과 같다.
   - 새 가정 없음. 공리 `propext Classical.choice Quot.sound`만 사용. 틀리게 바꾼 Maude 식 8가지(`+`→`*`, `<=`→`<`, 조건 삭제, `U`→`S` 등)는 모두 거부된다.
-  - `inv_signed_`는 가정이 하나 더 필요하다 (승인 전): `-_ [a]`의 내장 계산은 `a`가 숫자일 때만 일어난다. `Hooks.num_only`는 인자가 둘인 연산만 다룬다.
+  - `inv_signed_` (2026-12-29, 합계 50/81): `-_ [a]`의 내장 계산은 `a`가 숫자일 때만 일어난다는 사실을 `Hooks.neg_only`로 추가했다 (사용자 승인 2026-12-29). Lean 안에서 증명한 것이 아니라 Maude 3.5.1에서 여섯 경우를 확인한 가정이다.
+    IL 의미 `Den`에 `UnE`(숫자 단항 연산)를, 숫자 번역 `NuT`에 `neg`와 `addT`를 넣었다. `checked_sg`의 결론은 `DefSameD`다 (`int` 인자가 `inputTypes`에 없어서).
+  - 다음은 `fzero fone default_`: 생성자에 붙은 조건을 `Den`이 버리므로, 값이 나왔다면 그 조건이 참이었다는 정리가 먼저 필요하다. 타입 펼치기는 상태 모양이 셋뿐이라 직접 따라갈 수 있다 (미착수).
     Maude 3.5.1에서 숫자가 아닌 인자 6가지로 확인했고 모두 그대로 남았다. `idiv_ irem_`도 이것과 builtin `truncz`에 의존한다.
 - H7에서 남은 것 (1.0, builtin 제외, 32개. 아래 분류의 `M E canon_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `sum min`과 위의 13개는 끝남):
   - 절에 반복이 있는 30개: `sum concat_ disjoint_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `with_mem growtable instexport

@@ -36,6 +36,7 @@ def cal : Exp → Bool
   | .num _ | .var _ | .bool _ => true
   | .cvt e _ _ | .acc e (.proj .root _) => cal e
   | .bin _ a b | .cmp _ a b => cal a && cal b
+  | .un (.num _) e => cal e
   | _ => false
 
 theorem cal_flat : ∀ {e : Exp}, cal e = true → flat e = true := by
@@ -45,7 +46,8 @@ theorem cal_flat : ∀ {e : Exp}, cal e = true → flat e = true := by
   | case4 _ _ _ ih => simpa [flat] using ih
   | case5 _ _ ih => intro h; simp [flat, flatP, ih h]
   | case6 _ _ _ ih₁ ih₂ | case7 _ _ _ ih₁ ih₂ => intro h; rw [Bool.and_eq_true] at h; simp [flat, ih₁ h.1, ih₂ h.2]
-  | case8 => intro h; cases h
+  | case8 _ _ ih => simpa [flat] using ih
+  | case9 => intro h; cases h
 
 theorem ins_cal (h : Ins L₀ L V e e') (hf : cal e = true) (L' : List Id) : Ins L₀ L' V e e' := by
   induction h with
@@ -53,6 +55,7 @@ theorem ins_cal (h : Ins L₀ L V e e') (hf : cal e = true) (L' : List Id) : Ins
   | num => exact .num
   | bool => exact .bool
   | cvt _ ih => exact .cvt (ih (by simpa [cal] using hf))
+  | un _ ih => exact .un (ih (by simpa [cal] using hf))
   | proj _ ih => exact .proj (ih (by simpa [cal] using hf))
   | cmp _ _ ih₁ ih₂ => simp only [cal, Bool.and_eq_true] at hf; exact .cmp (ih₁ hf.1) (ih₂ hf.2)
   | bin _ _ ih₁ ih₂ => simp only [cal, Bool.and_eq_true] at hf; exact .bin (ih₁ hf.1) (ih₂ hf.2)
@@ -65,6 +68,7 @@ theorem ins_sz (h : Ins L₀ L V e e') (hf : cal e = true) (hV : ∀ y a, V y a 
   | num => rfl
   | bool => rfl
   | cvt _ ih => simp only [szE]; rw [ih (by simpa [cal] using hf)]
+  | un _ ih => simp only [szE]; rw [ih (by simpa [cal] using hf)]
   | proj _ ih => simp only [szE]; rw [ih (by simpa [cal] using hf)]
   | cmp _ _ ih₁ ih₂ => simp only [cal, Bool.and_eq_true] at hf; simp only [szE]; rw [ih₁ hf.1, ih₂ hf.2]
   | bin _ _ ih₁ ih₂ => simp only [cal, Bool.and_eq_true] at hf; simp only [szE]; rw [ih₁ hf.1, ih₂ hf.2]
@@ -218,7 +222,8 @@ theorem cal_inst (hf : cal e = true) (hi : insB L e = true) : ∃ e', Ins L [] (
   | case7 _ _ _ ih₁ ih₂ =>
     rw [Bool.and_eq_true] at hf; simp only [insB, Bool.and_eq_true] at hi
     obtain ⟨_, h⟩ := ih₁ hf.1 hi.1; obtain ⟨_, h'⟩ := ih₂ hf.2 hi.2; exact ⟨_, .cmp h h'⟩
-  | case8 => cases hf
+  | case8 _ _ ih => obtain ⟨_, h⟩ := ih hf (by simpa [insB] using hi); exact ⟨_, .un h⟩
+  | case9 => cases hf
 
 theorem ins_calV (h : Ins L₀ L V e e') (hf : cal e = true) (hV : ∀ y a, V y a → V' y a) : Ins L₀ L V' e e' := by
   induction h with
@@ -226,6 +231,7 @@ theorem ins_calV (h : Ins L₀ L V e e') (hf : cal e = true) (hV : ∀ y a, V y 
   | num => exact .num
   | bool => exact .bool
   | cvt _ ih => exact .cvt (ih (by simpa [cal] using hf))
+  | un _ ih => exact .un (ih (by simpa [cal] using hf))
   | proj _ ih => exact .proj (ih (by simpa [cal] using hf))
   | cmp _ _ ih₁ ih₂ => simp only [cal, Bool.and_eq_true] at hf; exact .cmp (ih₁ hf.1) (ih₂ hf.2)
   | bin _ _ ih₁ ih₂ => simp only [cal, Bool.and_eq_true] at hf; exact .bin (ih₁ hf.1) (ih₂ hf.2)

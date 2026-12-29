@@ -77,6 +77,10 @@ declare some of the same names (`2.0 ^ 3.0`, `"a" < "b"`), so an argument is an 
 sort (`IsLit`). The manual excepts the associative and commutative operators (`1 + b + 2` gives `b + 3`), so `_+_` and
 `_*_` are not listed. Compared with Maude 3.5.1 on these operators with an argument that is no literal.
 
+`neg_only` (user approval 2026-12-29) is the same fact for `-_` with one argument (prelude `INT`, `special (id-hook
+MinusSymbol)`; its equation on fractions in `RAT` is an equation of the module). Compared with Maude 3.5.1 on six
+arguments that are no literals: all stay as they are.
+
 As for all of these fields, limits of the machine are not modelled (`2 ^ (2 ^ 40)` ends Maude). -/
 structure Hooks (M : Module) (E : Engine) : Prop where
   nat_add : ∀ a b, E.builtin (.app "_+_" [natLit a, natLit b]) (natLit (a + b))
@@ -110,6 +114,7 @@ structure Hooks (M : Module) (E : Engine) : Prop where
     E.builtin (.app "_/_" [intLit a, natLit n]) (ratLit (mkRat a n))
   /-- No arithmetic on arguments that are no literals. -/
   num_only : ∀ {f a b u}, f ∈ numOps → E.builtin (.app f [a, b]) u → IsLit M a ∧ IsLit M b
+  neg_only : ∀ {a u}, E.builtin (.app "-_" [a]) u → IsLit M a
   if_true : ∀ a b, E.builtin (.app "if_then_else_fi" [trueT, a, b]) a
   if_false : ∀ a b, E.builtin (.app "if_then_else_fi" [falseT, a, b]) b
 

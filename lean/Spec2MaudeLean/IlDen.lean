@@ -122,13 +122,15 @@ def Rb : Path → List Exp → List ℕ → Exp → Exp → Prop
 the quantified variables; an iteration binds another name. -/
 def known (L : List Id) : Exp → Bool
   | .num _ | .bool _ | .text _ | .var _ | .tup _ | .list _ | .opt _ | .inj .. | .str .. | .cat .. | .cmp .. |
-    .len _ | .sel .. | .bin .. | .cvt .. | .call .. | .match_ .. => true
+    .len _ | .sel .. | .bin .. | .cvt .. | .call .. | .match_ .. | .un (.num _) _ => true
   | .acc _ (.slice ..) => false
   | .acc .. => true
   | .upd _ p _ | .ext _ p _ => okPath p
   | .sub e _ _ => core e
   | .iter b it [.mk x _ e] => bodyB x b && supNe x it && core e
   | _ => false
+
+theorem known_un {L L' : List Id} {op : Unop} {e e' : Exp} : known L (.un op e) = known L' (.un op e') := by cases op <;> rfl
 
 def CatW : Exp → Exp → Exp → Prop
   | .list a, .list b, w => w = .list (a ++ b)
@@ -166,6 +168,7 @@ inductive Den : List Id → (Id → Exp → Prop) → Exp → Exp → Prop
       Den L ρ (.bin (.bool op) e₁ e₂) (.bool (boolbin op b₁ b₂))
   | len (h : Den L ρ e (.list ws)) : Den L ρ (.len e) (.num (.nat ws.length))
   | cvt (h : Den L ρ e (.num n)) (h' : numcvt nt₂ n = some n') : Den L ρ (.cvt e nt₁ nt₂) (.num n')
+  | un (h : Den L ρ e (.num n)) (h' : numun op n = some n') : Den L ρ (.un (.num op) e) (.num n')
   | sel {n : ℕ} (h : Den L ρ e (.tup ws)) (hn : ws[n]? = some w) : Den L ρ (.sel e n) w
   | root (h : Den L ρ e w) : Den L ρ (.acc e .root) w
   | the (h : Den L ρ (.acc e p) (.opt (some w))) : Den L ρ (.acc e (.the p)) w
@@ -740,6 +743,7 @@ theorem den_stepJ {j : J} (h : Holds Fresh Bi j) : DenJ Fresh Bi L ρ j := by
   case stepExppull_ctx1 => exact ⟨rfl, id, fun _ h => h⟩
   case stepExppull_ctx2 h ih => exact ⟨rfl, fun hc => core_step hc h, ih⟩
   case stepExp_BIN_BOOL => intro w h; cases h with | other h => simp [known] at h | bool => exact .binBool .bool .bool
+  case stepExp_UN_NUM h => intro w h'; cases h' with | other h => simp [known] at h | num => exact .un .num h
   case stepExp_CVT_NUM_good h => intro w h'; cases h' with | other h => simp [known] at h | num => exact .cvt .num h
   case stepExp_BIN_NUM h => intro w h'; cases h' with | other h => simp [known] at h | num => exact .binNum .num .num h
   case stepExp_CMP_EQ_true h₁ h₂ h =>
@@ -1106,6 +1110,10 @@ theorem den_stepJ {j : J} (h : Holds Fresh Bi j) : DenJ Fresh Bi L ρ j := by
     intro w h; cases h with
     | other h => simp [known] at h
     | cvt h h' => exact .cvt (ih _ h) h'
+  case stepExp_UN_ctx ih =>
+    intro w h; cases h with
+    | other h => exact .other (known_un.trans h)
+    | un h h' => exact .un (ih _ h) h'
   case stepExp_LEN_ctx ih =>
     intro w h; cases h with
     | other h => simp [known] at h
@@ -1327,7 +1335,7 @@ mutual
 def nom : Exp → Bool
   | .match_ .. => false
   | .tup es | .list es => nomL es
-  | .inj _ _ e _ | .opt (some e) | .len e | .sel e _ | .cvt e _ _ | .sub e _ _ => nom e
+  | .un _ e | .inj _ _ e _ | .opt (some e) | .len e | .sel e _ | .cvt e _ _ | .sub e _ _ => nom e
   | .bin _ a b | .cmp _ a b | .cat a b => nom a && nom b
   | .str _ fs => nomF fs
   | .acc e p => nom e && nomP p
@@ -1577,6 +1585,12 @@ theorem den_substS {j : SJ} (h : SubstR Fresh j) : DenS Fresh Bi S L L' ρ' j :=
     cases h with
     | other h => simp [known] at h
     | cvt h h' => exact .cvt ((ih hs).2 (by simpa only [nom] using hn) _ h) h'
+  case exp_UN ih =>
+    intro hs
+    refine ⟨by simp [core], fun hn w h => ?_⟩
+    cases h with
+    | other h => exact .other (known_un.trans h)
+    | un h h' => exact .un ((ih hs).2 (by simpa only [nom] using hn) _ h) h'
   case exp_LEN ih =>
     intro hs
     refine ⟨by simp [core], fun hn w h => ?_⟩
@@ -1743,6 +1757,7 @@ theorem Den.mono (h : Den Fresh Bi S L ρ e w) (hρ : ∀ x w, ρ x w → ρ' x 
   | binBool _ _ ih₁ ih₂ => exact .binBool (ih₁ hρ) (ih₂ hρ)
   | len _ ih => exact .len (ih hρ)
   | cvt _ h ih => exact .cvt (ih hρ) h
+  | un _ h ih => exact .un (ih hρ) h
   | sel _ h ih => exact .sel (ih hρ) h
   | root _ ih => exact .root (ih hρ)
   | the _ ih => exact .the (ih hρ)
@@ -1782,6 +1797,7 @@ theorem Den.anyL (h : Den Fresh Bi S L ρ e w) (L' : List Id) : Den Fresh Bi S L
   | binBool _ _ ih₁ ih₂ => exact .binBool ih₁ ih₂
   | len _ ih => exact .len ih
   | cvt _ h ih => exact .cvt ih h
+  | un _ h ih => exact .un ih h
   | sel _ h ih => exact .sel ih h
   | root _ ih => exact .root ih
   | the _ ih => exact .the ih
@@ -2124,7 +2140,7 @@ theorem noc_nom : ∀ (n : ℕ) {e : Exp}, sizeOf e ≤ n → noc e = true → n
     | tup es | list es =>
       simp only [noc, nocL_iff] at h; simp only [nom, nomL_iff]; simp at hn
       intro e he; have := List.sizeOf_lt_of_mem he; exact ih (by omega) (h e he)
-    | inj | len | sel | cvt | sub => simp only [noc] at h; simp only [nom]; simp at hn; exact ih (by omega) h
+    | un | inj | len | sel | cvt | sub => simp only [noc] at h; simp only [nom]; simp at hn; exact ih (by omega) h
     | opt o => cases o with
       | none => rfl
       | some e => simp only [noc] at h; simp only [nom]; simp at hn; exact ih (by omega) h

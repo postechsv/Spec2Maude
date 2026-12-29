@@ -58,6 +58,7 @@ theorem ins_cl (h : Ins L [] (VOf L η) e e') (hf : flat e = true) (hη : ∀ y 
     exact .arg_EXP (ih i (by omega) hi (hf _ (List.getElem_mem _)))
   | some _ ih => exact .exp_OPT rfl (fun a b h h' => by cases h; cases h'; exact ih (by simpa [flat] using hf))
   | cvt _ ih => exact .exp_CVT (ih (by simpa [flat] using hf))
+  | un _ ih => exact .exp_UN (ih (by simpa [flat] using hf))
   | @str _ fs fs' hl ha _ ih =>
     simp only [flat, flatF_iff] at hf
     refine .exp_STR (subst_var_nil _) rfl (all2_refl fun f hm => ?_)

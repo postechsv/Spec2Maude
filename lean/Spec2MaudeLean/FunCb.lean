@@ -110,6 +110,12 @@ def toC (R : Rep) (O : List VE) : ℕ → Exp → Term → Bool
 def arC (R : Rep) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Bool :=
   (match accC R O e P with | some τ₁ => tyB τ₁ τ | none => false) || (alNatB R 8 τ && toC R O 12 e P)
 
+/-- An integer that is read, and the integer of a number that always has a value. -/
+def iaC (R : Rep) (O : List VE) (e : Exp) (P : Term) : Bool := match accC R O e P with | some τ => tyB τ intT | none => false
+def itC (R : Rep) (O : List VE) (e : Exp) : Term → Bool
+  | .app f [P, a, b] => f == convN && tEq a (tyT .nat) && tEq b (tyT .int) && toC R O 12 e P
+  | _ => false
+
 /-- The test for a number: an integer (`i`) or a natural number. -/
 def nuD (v : Ev) (cc : Id → Name → Option (List Typ × Typ)) (O : List VE) : ℕ → Bool → Exp → Term → Bool
   | 0, _, _, _ => false
@@ -124,6 +130,8 @@ def nuD (v : Ev) (cc : Id → Name → Option (List Typ × Typ)) (O : List VE) :
       | .cvt e .nat .int, .app f [P, a, b] => i && f == convN && tEq a (tyT .nat) && tEq b (tyT .int) && nuD v cc O n false e P
       | .cvt e .int .nat, .app f [P, a, b] => !i && f == convN && tEq a (tyT .int) && tEq b (tyT .nat) && nuD v cc O n true e P
       | .bin (.num .sub) e₁ e₂, .app f [P₁, P₂] => i && f == "_-_" && nuD v cc O n true e₁ P₁ && nuD v cc O n true e₂ P₂
+      | .un (.num .minus) e, .app f [P] => i && f == "-_" && nuD v cc O n true e P
+      | .bin (.num .add) e₁ (.cvt e₂ .nat .int), .app f [P₁, P₂] => i && f == "_+_" && ((iaC v.R O e₁ P₁ && itC v.R O e₂ P₂) || (iaC v.R O e₁ P₂ && itC v.R O e₂ P₁))
       | .bin (.num .pow) e₁ e₂, .app f [P₁, P₂] => !i && f == "_^_" && nuD v cc O n false e₁ P₁ && nuD v cc O n false e₂ P₂
       | .bin (.num .mod) e₁ (.bin (.num .pow) (.num (.nat (m + 1))) e₂), .app f [P₁, .app f' [K, P₂]] =>
         !i && f == "_rem_" && f' == "_^_" && tEq K (natLit (m + 1)) && nuD v cc O n false e₁ P₁ && nuD v cc O n false e₂ P₂
@@ -242,6 +250,17 @@ theorem arC_sound {R : Rep} {O : List VE} (h : arC R O τ e P = true) : ArT R O 
     · cases h
   · exact .inr ⟨alNat_enc h.1, toC_sound h.2⟩
 
+theorem iaC_sound {R : Rep} {O : List VE} (h : iaC R O e P = true) : AccT R O intT e P := by
+  unfold iaC at h; split at h
+  · rename_i τ h1; exact tyB_eq h ▸ accC_sound h1
+  · cases h
+theorem itC_sound {R : Rep} {O : List VE} (h : itC R O e P = true) : ∃ P', P = .app convN [P', tyT .nat, tyT .int] ∧ ToT R O e P' := by
+  unfold itC at h; split at h
+  · simp only [Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨⟨⟨rfl, h1⟩, h2⟩, h3⟩ := h
+    exact ⟨_, by rw [(tEq_iff _ _).mp h1, (tEq_iff _ _).mp h2], toC_sound h3⟩
+  · cases h
+
 theorem nuD_sound {cc : Id → Name → Option (List Typ × Typ)} {O : List VE} : ∀ {n i e P}, nuD v cc O n i e P = true → NuT v.R O (fun x g τs τ => cc x g = some (τs, τ)) (if i then .int else .nat) e P := by
   intro n
   induction n with
@@ -293,6 +312,12 @@ theorem nuD_sound {cc : Id → Name → Option (List Typ × Typ)} {O : List VE} 
       · simp only [Bool.and_eq_true, beq_iff_eq] at h
         obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := h
         exact .sub (ih h1) (ih h2)
+      · simp only [Bool.and_eq_true, beq_iff_eq] at h
+        obtain ⟨⟨rfl, rfl⟩, h1⟩ := h
+        exact .neg (ih h1)
+      · simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at h
+        obtain ⟨⟨rfl, rfl⟩, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ := h <;> obtain ⟨P', rfl, h3⟩ := itC_sound h2
+        exacts [.addT (iaC_sound h1) h3 (.inl rfl), .addT (iaC_sound h1) h3 (.inr rfl)]
       · simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
         obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := h
         exact .pow (ih h1) (ih h2)
@@ -463,6 +488,16 @@ def DefSame (S : Store) (M : Module) (E : Engine) (fr : Id → Prop) (bi : Built
     ∀ vs ts, vs.length = d.ps.length → EncAll c (paramTypes d.ps) vs ts → ∀ v,
       (ArgsWT S fr bi d.ps vs → (∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v') → MaudeResults M E c d.t (callTerm f ts) v) ∧
       (ArgsCl S fr bi d.ps vs → MaudeResults M E c d.t (callTerm f ts) v → ∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v')
+
+/-- `DefSame` for parameters whose type depends on an earlier one (`iN(N)`): every value of the type has a representation. -/
+def DefSameD (S : Store) (M : Module) (E : Engine) (fr : Id → Prop) (bi : Builtins) (c : Cert) (x : Id) (f : Name × Name) : Prop :=
+  ∃ d, lookupFun S x = some d ∧ (∀ p ∈ d.ps, isExpParam p = true) ∧ (∀ y t, .exp y t ∈ d.ps → t ∈ c.inputTypes ∨ ∀ v, ValOf S t v → ∃ u, c.enc t v u) ∧
+    ∀ vs ts, vs.length = d.ps.length → EncAll c (paramTypes d.ps) vs ts → ∀ v,
+      (ArgsWT S fr bi d.ps vs → (∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v') → MaudeResults M E c d.t (callTerm f ts) v) ∧
+      (ArgsCl S fr bi d.ps vs → MaudeResults M E c d.t (callTerm f ts) v → ∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v')
+
+theorem DefSame.d {S : Store} {M : Module} {E : Engine} {fr : Id → Prop} {bi : Builtins} {c : Cert} {x : Id} {f : Name × Name} (h : DefSame S M E fr bi c x f) : DefSameD S M E fr bi c x f := by
+  obtain ⟨d, h1, h2, h3, h4⟩ := h; exact ⟨d, h1, h2, fun y t h => .inl (h3 y t h), h4⟩
 
 /-- What `check` and the module tests establish. -/
 theorem env_ok {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Rep} {Ns : List Id}

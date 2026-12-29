@@ -21,16 +21,6 @@ open Formal Maude DefIL DefMaude Encode RelEv Goal
 set_option autoImplicit true
 set_option relaxedAutoImplicit true
 
-/-- `DefSame` for parameters whose type depends on an earlier one (`iN(N)`): every value of the type has a representation. -/
-def DefSameD (S : Store) (M : Module) (E : Engine) (fr : Id → Prop) (bi : Builtins) (c : Cert) (x : Id) (f : Name × Name) : Prop :=
-  ∃ d, lookupFun S x = some d ∧ (∀ p ∈ d.ps, isExpParam p = true) ∧ (∀ y t, .exp y t ∈ d.ps → t ∈ c.inputTypes ∨ ∀ v, ValOf S t v → ∃ u, c.enc t v u) ∧
-    ∀ vs ts, vs.length = d.ps.length → EncAll c (paramTypes d.ps) vs ts → ∀ v,
-      (ArgsWT S fr bi d.ps vs → (∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v') → MaudeResults M E c d.t (callTerm f ts) v) ∧
-      (ArgsCl S fr bi d.ps vs → MaudeResults M E c d.t (callTerm f ts) v → ∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v')
-
-theorem DefSame.d {S : Store} {M : Module} {E : Engine} {fr : Id → Prop} {bi : Builtins} {c : Cert} {x : Id} {f : Name × Name} (h : DefSame S M E fr bi c x f) : DefSameD S M E fr bi c x f := by
-  obtain ⟨d, h1, h2, h3, h4⟩ := h; exact ⟨d, h1, h2, fun y t h => .inl (h3 y t h), h4⟩
-
 /-! ## The range -/
 
 /-- `2^N - 1`, as the type `uN(N)` says it. -/

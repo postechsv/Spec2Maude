@@ -69,6 +69,7 @@ theorem ins_self : ∀ (n : ℕ) (e : Exp), sizeOf e ≤ n → flat e = true →
     · exact .none
     · exact .some (ih _ (by omega) hf hi)
     · exact .cvt (ih _ (by omega) hf hi)
+    · exact .un (ih _ (by omega) hf hi)
     · rw [flatF_iff] at hf
       refine .str rfl (fun i a _ => ?_) fun i a _ => ?_
       all_goals obtain ⟨h1, h2, h3⟩ := insFs_iff hi _ (List.getElem_mem a)

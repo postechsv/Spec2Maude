@@ -146,6 +146,7 @@ inductive Ins (L₀ L : List Id) (V : Id → Exp → Prop) : Exp → Exp → Pro
   | none : Ins L₀ L V (.opt none) (.opt none)
   | some (h : Ins L₀ L V e e') : Ins L₀ L V (.opt (some e)) (.opt (some e'))
   | cvt (h : Ins L₀ L V e e') : Ins L₀ L V (.cvt e nt₁ nt₂) (.cvt e' nt₁ nt₂)
+  | un (h : Ins L₀ L V e e') : Ins L₀ L V (.un (.num op) e) (.un (.num op) e')
   | str {fs fs' : List ExpField} (hl : fs.length = fs'.length)
       (ha : ∀ i (h₁ : i < fs.length) (h₂ : i < fs'.length), fs[i].a = fs'[i].a ∧ fs[i].qp = none ∧ fs'[i].qp = none)
       (h : ∀ i (h₁ : i < fs.length) (h₂ : i < fs'.length), Ins L₀ L V fs[i].e fs'[i].e) : Ins L₀ L V (.str (.var y []) fs) (.str (.var y []) fs')
@@ -191,6 +192,7 @@ def insB (L : List Id) : Exp → Bool
   | .opt none => true
   | .opt (some e) => insB L e
   | .cvt e _ _ => insB L e
+  | .un (.num _) e => insB L e
   | .str (.var _ []) fs => insFs L fs
   | .tup es | .list es => insBs L es
   | .inj (.var _ []) _ e none => insB L e
@@ -293,6 +295,7 @@ theorem ins_refl_aux {L : List Id} : ∀ (n : ℕ) (e : Exp), sizeOf e ≤ n →
     · exact .none
     · exact .some (ih _ (by simp at hn; omega) h)
     · exact .cvt (ih _ (by simp at hn; omega) h)
+    · exact .un (ih _ (by simp at hn; omega) h)
     · refine .str rfl (fun i a _ => ?_) fun i a _ => ?_
       all_goals obtain ⟨h1, h2, h3⟩ := insFs_iff h _ (List.getElem_mem a)
       · exact ⟨rfl, h2, h2⟩
@@ -369,6 +372,7 @@ theorem ins_step (h : Ins L₀ L V e e') : ∀ {s e''}, SubstR Fresh (.exp s e' 
     cases h' with
     | exp_OPT ho h => rename_i eo'; cases eo' with | none => simp at ho | some => exact .some (ih (h _ _ rfl rfl) hs hV)
   | cvt _ ih => intro s e'' h' hs hV; cases h' with | exp_CVT h => exact .cvt (ih h hs hV)
+  | un _ ih => intro s e'' h' hs hV; cases h' with | exp_UN h => exact .un (ih h hs hV)
   | @call _ es es' hl _ ih =>
     intro s e'' h' hs hV
     cases h' with
@@ -530,7 +534,7 @@ theorem ins_noc (h : Ins L₀ L V e e') (hV : ∀ y a, V y a → noc a = true) (
   | call => simp [noc] at he
   | var h => exact hV _ _ h
   | num | bool | none => rfl
-  | some _ ih | cvt _ ih | inj _ ih | sel _ ih | len _ ih => simp only [noc] at he ⊢; exact ih he
+  | some _ ih | cvt _ ih | un _ ih | inj _ ih | sel _ ih | len _ ih => simp only [noc] at he ⊢; exact ih he
   | sub h => simp only [noc]; exact hV _ _ h
   | tup hl _ ih | list hl _ ih =>
     simp only [noc, nocL_iff] at he ⊢; intro e hm; obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm; exact ih i (by omega) hi (he _ (List.getElem_mem _))
@@ -583,6 +587,9 @@ theorem ins_den {ρ ρ' : Id → Exp → Prop} (h : Ins L₀ L V e e') (hc : ∀
   | cvt _ ih => intro w hD; cases hD with
     | other h => simp [known] at h
     | cvt hD h => exact .cvt (ih _ hD) h
+  | un _ ih => intro w hD; cases hD with
+    | other h => simp [known] at h
+    | un hD h => exact .un (ih _ hD) h
   | @str _ fs fs' hl ha _ ih =>
     intro w hD
     cases hD with

@@ -289,7 +289,7 @@ theorem sg_core (hv : EnvOk S M E c R K T A Ns F' Q fr) (hC : ∀ {x g τs τ}, 
 /-- **The definition has the same results.** -/
 theorem sg_correct (hv : EnvOk S M E c R K T A Ns F' Q fr) (hC : ∀ {x g τs τ}, C x g τs τ → CalOk fr bi S M E R x g τs τ)
     {x p₀ p₁ : Id} {f : Name × Name} {b₁ c₁ b₂ c₂ : Exp} {k : ℕ} (hx : lookupFun S x = some ⟨[.exp p₀ τ₀, .exp p₁ τ₁], τ, [cl2 τ₀ τ₁ i j b₁ c₁, cl2 τ₀ τ₁ i j b₂ c₂]⟩)
-    (hin₀ : τ₀ ∈ c.inputTypes) (hin₁ : τ₁ ∈ c.inputTypes) (H : SgH S M R T C k f.1 τ₀ τ₁ τ i j b₁ c₁ b₂ c₂) : DefSame S M E fr bi c x f := by
+    (hin₀ : τ₀ ∈ c.inputTypes ∨ ∀ v, ValOf S τ₀ v → ∃ u, c.enc τ₀ v u) (hin₁ : τ₁ ∈ c.inputTypes ∨ ∀ v, ValOf S τ₁ v → ∃ u, c.enc τ₁ v u) (H : SgH S M R T C k f.1 τ₀ τ₁ τ i j b₁ c₁ b₂ c₂) : DefSameD S M E fr bi c x f := by
   refine ⟨_, hx, by simp [isExpParam], fun y' t ht => by simp at ht; rcases ht with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> assumption, fun vs ts hl henc v => ?_⟩
   obtain ⟨-, hlt, hall⟩ := henc
   match vs, ts, hl, hlt with
@@ -459,14 +459,16 @@ def numT (v : Ev) (τ : Typ) : Bool := tyB τ intT || alNatB v.R 8 τ
 def cdB (i j : Id) (b c : Exp) : Bool := cal b && cal c && insB [i, j] b && insB [i, j] c && decide (szE szK b < szK) && decide (szE szK c < szK)
 
 def sgTests (v : Ev) (inputs : List Typ) (g : Name) (d : SgD) : List (String × Bool) :=
-  [("params", inputs.any (tyB · d.τ₀) && inputs.any (tyB · d.τ₁) && tyOkB v.S 8 d.τ₀ && tyOkB v.S 8 d.τ₁ && numT v d.τ₀ && numT v d.τ₁ && d.i != d.j),
+  [("params", inB d.τ₀ && inB d.τ₁ && tyOkB v.S 8 d.τ₀ && tyOkB v.S 8 d.τ₁ && numT v d.τ₀ && numT v d.τ₁ && d.i != d.j),
    ("clauses", cdB d.i d.j d.b₁ d.c₁ && cdB d.i d.j d.b₂ d.c₂),
    ("conditions", dj d.c₁ d.c₂ && (hz d.c₁).all fun h => (hz d.c₂).any fun h' => hzB h h'),
-   ("module", nuB v.M v.R && pairB v.M "_and_"),
+   ("module", nuB v.M v.R && pairB v.M "_and_" && Check.encOkB v.M v.R (Check.cover v.R)),
    ("equations", v.M.eqs.any (sgEq v g d d.b₁ d.c₁) && v.M.eqs.any (sgEq v g d d.b₂ d.c₂)),
    ("no other", v.M.eqs.all fun q => decide (topOp q.lhs ≠ some g) || sgEq v g d d.b₁ d.c₁ q || sgEq v g d d.b₂ d.c₂ q),
    ("operator", freeOpB v.M g (fun _ => false) && Check.posOkB v.M g && !v.R.encName g && !(Check.rlHeads v.M).contains g)]
-where hzB : Exp → Exp → Bool := exB
+where
+  hzB : Exp → Exp → Bool := exB
+  inB (τ : Typ) : Bool := inputs.any (tyB · τ) || Check.typOkB (Check.cover v.R) τ
 def sgC (v : Ev) (inputs : List Typ) (x : Id) (g : Name) : Option SgD := (sgIL v.S x).bind fun d => if (sgTests v inputs g d).all (·.2) then some d else none
 
 theorem sgEq_sound {v : Ev} {g : Name} {d : SgD} {b c : Exp} {q : Stmt} (h : sgEq v g d b c q = true) :
@@ -502,9 +504,9 @@ theorem sgEq_sound {v : Ev} {g : Name} {d : SgD} {b c : Exp} {q : Stmt} (h : sgE
 
 /-- What the test says. -/
 theorem sgTests_sound {v : Ev} {inputs : List Typ} {g : Name} {d : SgD} (h3 : (sgTests v inputs g d).all (·.2) = true) :
-    (inputs.any (tyB · d.τ₀) = true ∧ inputs.any (tyB · d.τ₁) = true) ∧ SgH v.S v.M v.R v.T (fun x g τs τ => calC v x g = some (τs, τ)) szK g d.τ₀ d.τ₁ d.τ d.i d.j d.b₁ d.c₁ d.b₂ d.c₂ := by
+    (sgTests.inB v inputs d.τ₀ = true ∧ sgTests.inB v inputs d.τ₁ = true) ∧ Check.encOkB v.M v.R (Check.cover v.R) = true ∧ SgH v.S v.M v.R v.T (fun x g τs τ => calC v x g = some (τs, τ)) szK g d.τ₀ d.τ₁ d.τ d.i d.j d.b₁ d.c₁ d.b₂ d.c₂ := by
   simp only [sgTests, sgTests.hzB, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq, List.contains_eq_mem, decide_eq_false_iff_not] at h3
-  obtain ⟨⟨⟨⟨⟨⟨⟨a1, a2⟩, a3⟩, a4⟩, a5⟩, a6⟩, a7⟩, ⟨b1, b2⟩, ⟨c1, c2⟩, ⟨d1, d2⟩, ⟨e1, e2⟩, u, ⟨⟨o1, o2⟩, o3⟩, o4⟩ := h3
+  obtain ⟨⟨⟨⟨⟨⟨⟨a1, a2⟩, a3⟩, a4⟩, a5⟩, a6⟩, a7⟩, ⟨b1, b2⟩, ⟨c1, c2⟩, ⟨⟨d1, d2⟩, d3⟩, ⟨e1, e2⟩, u, ⟨⟨o1, o2⟩, o3⟩, o4⟩ := h3
   have num : ∀ {τ}, numT v τ = true → ∀ w t, Enc v.R .own τ w t → ∃ n, w = .num n := fun h w t he => by
     unfold numT at h; rw [Bool.or_eq_true] at h
     rcases h with h | h
@@ -513,7 +515,7 @@ theorem sgTests_sound {v : Ev} {inputs : List Typ} {g : Name} {d : SgD} (h3 : (s
   have cl : ∀ {b c}, cdB d.i d.j b c = true → ClI d.i d.j szK b c := fun h => by
     simp only [cdB, Bool.and_eq_true, decide_eq_true_eq] at h
     exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
-  refine ⟨⟨a1, a2⟩, d1, d2, tyOkB_sound a3, tyOkB_sound a4, num a5, num a6, a7, cl b1, cl b2, c1, fun h hm => ?_, ?_, ?_, fun q hq ht => ?_,
+  refine ⟨⟨a1, a2⟩, d3, d1, d2, tyOkB_sound a3, tyOkB_sound a4, num a5, num a6, a7, cl b1, cl b2, c1, fun h hm => ?_, ?_, ?_, fun q hq ht => ?_,
     freeOpB_sound o1 (fun _ _ _ _ => trivial) (fun _ _ h => by cases h), Check.posOkB_sound o2, o3, fun h => o4 (Check.rlHead_mem h)⟩
   · obtain ⟨h', h4, h5⟩ := List.any_eq_true.mp (List.all_eq_true.mp c2 h hm); rw [exB_eq h5]; exact h4
   · obtain ⟨q, hq, h⟩ := List.any_eq_true.mp e1; exact ⟨q, hq, sgEq_sound h⟩
@@ -529,14 +531,18 @@ theorem checked_sg {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Rep
     (hck : Check.check S M = .ok c) (hFl : FromIL.script S = .ok F) (hR : Check.table S (FromIL.storeOf F) M = some R)
     (hv : evB (mkEv (FromIL.storeOf F) M R) = true) (hn : envB (mkEv (FromIL.storeOf F) M R) Ns = true)
     (hb : sgC (mkEv (FromIL.storeOf F) M R) c.inputTypes x f.1 = some d)
-    (hE : E.Sound M) (hk : Hooks M E) (hF : ∀ xs : List Id, ∃ x, fr x ∧ x ∉ xs) : DefSame (FromIL.storeOf F) M E fr bi c x f := by
+    (hE : E.Sound M) (hk : Hooks M E) (hF : ∀ xs : List Id, ∃ x, fr x ∧ x ∉ xs) : DefSameD (FromIL.storeOf F) M E fr bi c x f := by
   obtain ⟨rfl, henv, hcal, -⟩ := env_ok (bi := bi) (fr := fr) hck hFl hR hv hn hE hk hF
   obtain ⟨d', h1, h2⟩ := Option.bind_eq_some_iff.mp hb
   split_ifs at h2 with h3
   cases h2
-  have inp : ∀ {τ}, (Check.cert (FromIL.storeOf F) M R).inputTypes.any (tyB · τ) = true → τ ∈ (Check.cert (FromIL.storeOf F) M R).inputTypes := fun h => by
-    obtain ⟨τ', h4, h5⟩ := List.any_eq_true.mp h; rw [← tyB_eq h5]; exact h4
-  obtain ⟨⟨a1, a2⟩, H⟩ := sgTests_sound h3
+  obtain ⟨⟨a1, a2⟩, m, H⟩ := sgTests_sound h3
+  have inp : ∀ {τ}, sgTests.inB (mkEv (FromIL.storeOf F) M R) (Check.cert (FromIL.storeOf F) M R).inputTypes τ = true →
+      τ ∈ (Check.cert (FromIL.storeOf F) M R).inputTypes ∨ ∀ v, ValOf (FromIL.storeOf F) τ v → ∃ u, (Check.cert (FromIL.storeOf F) M R).enc τ v u := fun h => by
+    simp only [sgTests.inB, Bool.or_eq_true] at h
+    refine h.imp (fun h => ?_) fun h v hv => ?_
+    · obtain ⟨τ', h4, h5⟩ := List.any_eq_true.mp h; rw [← tyB_eq h5]; exact h4
+    · exact enc_total (Check.table_repOk (Check.table_spec hR).2.2.2 m) hv (Check.typOkB_sound _ h)
   exact sg_correct henv hcal (sgIL_sound h1) (inp a1) (inp a2) H
 
 end RuleTr

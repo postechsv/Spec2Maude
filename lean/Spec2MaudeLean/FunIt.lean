@@ -340,7 +340,7 @@ theorem calS_sound {S : Store} {M : Module} {c : Cert} {R : Rep} {Ns : List Id} 
     cases h2
     simp only [Bool.and_eq_true, List.isEmpty_iff] at h3
     obtain ⟨⟨⟨h4, h5⟩, h6⟩, h7⟩ := h3
-    exact sg_cal hv hC (sgIL_sound h1) (sgTests_sound h4).2 h5 h6 fun d hd hn => by have := List.all_eq_true.mp h7 d hd; simpa [hn] using this
+    exact sg_cal hv hC (sgIL_sound h1) (sgTests_sound h4).2.2 h5 h6 fun d hd hn => by have := List.all_eq_true.mp h7 d hd; simpa [hn] using this
 
 /-- **A definition that passes the test has the same results in Maude.** -/
 theorem checked_ig {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Rep} {x : Id} {f : Name × Name} {cs : List Cs} {Ns : List Id} {E : Engine} {fr : Id → Prop} {bi : Builtins}
