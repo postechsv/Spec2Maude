@@ -356,7 +356,7 @@ theorem sg_cal (hv : EnvOk S M E c R K T A Ns F' Q fr) (hC : ∀ {x g τs τ}, C
     · have hcz : ∀ h, g ≠ h → R.encName h = false → cnt (ind h) (.app g [t₀, t₁]) = 0 := fun h h1 h2 => by
         simp [cnt, cntL, ind, h1, enc_cnt hv.hMo h₀ h2, enc_cnt hv.hMo h₁ h2]
       have hrz : ∀ h, RlHead M h → cnt (ind h) (.app g [t₀, t₁]) = 0 := fun h hh => hcz h (fun he => H.rl (he ▸ hh)) (hv.hrl h hh)
-      refine .inr ⟨fun vs' _ h L ρ u hD => ?_, ⟨_, .ax .refl, hcan, hrz, g, H.po, H.en, pos_app_self _ _⟩, hcan, fun s hs h => ?_, hrz, hcz⟩
+      refine .inr ⟨fun vs' _ h L ρ u hD => ?_, _, .ax .refl, ⟨_, .ax .refl, hcan, hrz, g, H.po, H.en, pos_app_self _ _⟩, hcan, fun s hs h => ?_, hrz, fun h0 h hh => hcz h fun he => h0 (he ▸ hh)⟩
       · obtain rfl := hstr h; exact hn hD
       · exact H.fr.toFreeOpN.noSort (fun _ _ d hd hn hk => by rw [hkr d hd hn] at hk; cases hk) h hs _ rfl trivial
 

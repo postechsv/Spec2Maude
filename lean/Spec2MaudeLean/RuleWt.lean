@@ -190,6 +190,7 @@ theorem match_step {dt : DefTyp} (h : Holds Fresh Bi (.stepTyp S (.match_ x [] [
   | stepTyp_MATCH_alias => rfl
   | stepTyp_MATCH_match _ h => exact (argmatch_nil' h).elim
   | stepTyp_MATCH_match_fail _ h => exact (argmatch_nil' h).elim
+  | stepTyp_MATCH_guess _ _ _ _ _ _ _ _ _ _ _ _ hne => exact (hne rfl).elim
   | stepTyp_MATCH_ctx1 hn => simp at hn
   | stepTyp_MATCH_ctx2 hn h =>
     have h0 := List.mem_of_getElem? hn

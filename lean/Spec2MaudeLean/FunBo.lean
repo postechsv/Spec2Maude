@@ -146,12 +146,12 @@ theorem nb_eval (hU : NuM M E R F) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, Is
         cases b <;> exact this
       rcases call_eval' (fr := fr) (bi := bi) (S := S) (es := [c]) (Ps := [.app "#_" [P]]) (hC hg) rfl rfl (fun i hi => ⟨(.bool b, boolTerm b), fun _ _ _ => by
         obtain rfl : i = 0 := by simpa using hi
-        exact ⟨.bool b, hh, h2⟩⟩) with ⟨v, t, k1, k2, k3⟩ | ⟨k1, ts, k2, ⟨u, k8, -, -, g', p1, p2, p3⟩, k4, k5, k6, k7⟩
+        exact ⟨.bool b, hh, h2⟩⟩) with ⟨v, t, k1, k2, k3⟩ | ⟨k1, u₀, k2, ⟨u, k8, -, -, g', p1, p2, p3⟩, k4, k5, k6, k7⟩
       · cases k1; exact .inl ⟨_, k2, by simpa [strip] using k3⟩
       · have hng : ∀ g' ∈ gone, g ≠ g' := fun g' hg' he => by
           simp only [boB, boTests, List.all_cons, Bool.and_eq_true, Bool.not_eq_true', id] at hb
           have := hb.2.2.2.1; rw [he] at this; simp [hg'] at this
-        exact .inr ⟨k1, _, k2, k4, k5, k6, ⟨g', p1, p2, (axEq_pos p1 (k8.of_canonical k4)).mpr p3⟩, fun g' hg' => k7 g' (hng g' hg') (hU.rest.2.2.1 g' hg').2⟩
+        exact .inr ⟨k1, _, k2, k4, k5, k6, ⟨g', p1, p2, (axEq_pos p1 (k8.of_canonical k4)).mpr p3⟩, fun g' hg' => k7 (fun h => hng g h rfl) g' hg' (hU.rest.2.2.1 g' hg').2⟩
     · refine .inr ⟨nov_call1 (hz_nov hn hm), _, ?_, bo_stuck hU hb h3⟩
       simp only [Term.subst, Term.substs]
       exact EqStar.cong (xs := []) (ys := []) (EqStar.cong (xs := []) (ys := []) h2)

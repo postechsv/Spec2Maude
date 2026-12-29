@@ -132,6 +132,29 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   | stepTyp_MATCH_match_fail (hl : as.length = as'.length)
       (h : Holds Fresh Bi (.stepArgmatch S qs (as.zip as') s [] none)) :
       Holds Fresh Bi (.stepTyp S (.match_ x as (.mk qs as' dt :: insts)) (some (.match_ x as insts)))
+  /- GAP G20: upstream has `MATCH-guess` for expressions but no such rule for types, and no rule matches
+     a value with a pattern `x <: t`. So an instance `syntax val_(Inn) = iN($size(Inn))`, whose pattern
+     is `Inn <: valtype`, never applies: `val_(I32)` is stuck, and `$default_(I32) = CONST I32 0` has
+     no value. SpecTec matches the arguments of a type with the same function as those of a
+     definition (`il/eval.ml`, `reduce_typ_app`, `match_exp'`, case `SubE`). The conditions are those of
+     `MATCH-guess` for expressions (GAP G6, G11): the guess binds only the quantified variables, each at
+     most once, to values of the declared type, and the instance has to apply. -/
+  | stepTyp_MATCH_guess (h₁ : Holds Fresh Bi (.okSubst (storeenv S) s qs))
+      (hv : ∀ x e, (x, e) ∈ s.exp → IsVal e ∧ ∃ t, Param.exp x t ∈ qs)
+      (hn : (s.exp.map Prod.fst).Nodup)
+      (ht : ∀ x e t, (x, e) ∈ s.exp → Param.exp x t ∈ qs →
+        ∃ t', SubstR Fresh (.typ s t t') ∧ Goal.ValOf S t' e)
+      (hd : (∀ x t, (x, t) ∈ s.typ → Param.typ x ∈ qs) ∧
+        (∀ x y, (x, y) ∈ s.fun_ → ∃ ps t, Param.fun_ x ps t ∈ qs) ∧
+        (∀ x g, (x, g) ∈ s.gram → ∃ ps t, Param.gram x ps t ∈ qs))
+      (hl : as'.length = as''.length) (h₂ : All2 (fun a b => SubstR Fresh (.arg s a b)) as' as'')
+      (h₃ : SubstR Fresh (.deftyp s dt dt'))
+      (hb : bs.length = as.length ∧ bs'.length = as''.length)
+      (hr : ∀ i (h : i < as.length) (h' : i < bs.length), Holds Fresh Bi (.reduceArg S as[i] (some bs[i])))
+      (hr' : ∀ i (h : i < as''.length) (h' : i < bs'.length), Holds Fresh Bi (.reduceArg S as''[i] (some bs'[i])))
+      (hm : All2 SameArg bs bs') (hne : qs ≠ []) :
+      Holds Fresh Bi (.stepTyp S (.match_ x as (.mk qs as' dt :: insts))
+        (some (.match_ x as [.mk [] as'' dt'])))
   | stepTyp_VAR_ctx {n : ℕ} (hn : as[n]? = some a) (h : Holds Fresh Bi (.stepArg S a (some a'))) :
       Holds Fresh Bi (.stepTyp S (.var x as) (some (.var x (as.set n a'))))
   | stepTyp_VAR_ctx_fail {n : ℕ} (hn : as[n]? = some a) (h : Holds Fresh Bi (.stepArg S a none)) :
@@ -875,7 +898,17 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepPrems S [.iter pr it eps eqs] {} (some [.iter pr it eps (eqs.set n eq')]))
   | stepPrems_ITER_ctx_fail4 {n : ℕ} (hn : eqs[n]? = some eq) (h : Holds Fresh Bi (.stepExppush S eq none)) :
       Holds Fresh Bi (.stepPrems S [.iter pr it eps eqs] {} none)
+  /- GAP G19: as for `MATCH-guess` (GAP G6) and the rules of relations (GAP G9), `Ok_subst` does not
+     restrict the domain of the guess. A guess for `exp` in `SUBNORM m -- if m < 2^$M(N) -- if ... = exp`
+     could also rename `$M`, so that a case whose condition has no value (`$M(5)`) would be accepted.
+     In SpecTec a premise only gives values to variables (`il/eval.ml`, `reduce_prems`). The guess
+     binds only the quantified variables (`hq`), each at most once (`hn`), to values (`hv`). -/
   | stepQuantprems_guess (h₁ : Holds Fresh Bi (.okSubst (storeenv S) s qs))
+      (hv : ∀ x e, (x, e) ∈ s.exp → IsVal e ∧ ∃ t, Param.exp x t ∈ qs)
+      (hn : (s.exp.map Prod.fst).Nodup)
+      (hq : (∀ x t, (x, t) ∈ s.typ → Param.typ x ∈ qs) ∧
+        (∀ x y, (x, y) ∈ s.fun_ → ∃ ps t, Param.fun_ x ps t ∈ qs) ∧
+        (∀ x g, (x, g) ∈ s.gram → ∃ ps t, Param.gram x ps t ∈ qs))
       (h₂ : SubstR Fresh (.refreshPrems prs prs' s'))
       (hl : prs'.length = prs''.length) (h₃ : All2 (fun a b => SubstR Fresh (.prem s a b)) prs' prs'') :
       Holds Fresh Bi (.stepQuantprems S (.mk qs prs) (some (.mk [] prs'')))

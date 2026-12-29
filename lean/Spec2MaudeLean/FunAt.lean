@@ -47,8 +47,8 @@ theorem SeqMod.lhs_inv (hg : SeqMod M R h e F) (hq : SeqEq M h e) {q : Stmt} (hm
     · exact .inl ⟨f, ps, rfl, h4⟩
     · simp [topOp] at h2
 
-theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) (hq : SeqEq M h e) (hF : F g)
-    (hsp : ∀ d ∈ M.ops, d.name = g → ¬ IsSpecial d) (hc : ∀ a ∈ as, Canonical M E a) (hm : NoMatch M g as) : Canonical M E (.app g as) := by
+theorem SeqMod.canonicalAC {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) (hq : SeqEq M h e) (hF : F g)
+    (hsp : ∀ d ∈ M.ops, d.name = g → ¬ IsSpecial d) (hc : ∀ a ∈ as, Canonical M E a) (hm : ∀ st ∈ M.eqs, ∀ ps σ σ', st.lhs = .app g ps → SubstOk M σ → Binds σ st.lhs → List.Forall₂ (AxEq M) (Term.substs σ ps) as → CondE M E σ st.cond σ' → False) : Canonical M E (.app g as) := by
   have gh : g ≠ h := fun h' => hg.fh (h' ▸ hF)
   have atI : ∀ {bs cs : List Term}, List.Forall₂ (AtEq M F) [.app g bs] cs → ∃ bs', cs = [.app g bs'] ∧ List.Forall₂ (AxEq M) bs bs' := by
     intro bs cs h'
@@ -59,7 +59,7 @@ theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) 
     induction h' with
     | top h' =>
       cases h' with
-      | ordinary he _ hmt _ =>
+      | ordinary he _ hmt hcd =>
         refine ⟨fun hs => ?_, fun bs hs hb => ?_⟩
         · obtain ⟨us, h1, h2⟩ := (hg.keep hmt.2).2 _ hs
           cases h2
@@ -68,9 +68,9 @@ theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) 
           obtain ⟨cs, rfl, h2'⟩ := atI h2
           rcases hg.lhs_inv hq he h1 with ⟨f, ps, h3, h4⟩ | ⟨_, _, h3⟩
           · cases h4
-            exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (FreeOpN.canonical.forall₂_trans' hb h2')
+            exact hm _ he ps _ _ h3 hmt.1.1 hmt.1.2 (FreeOpN.canonical.forall₂_trans' hb h2') hcd
           · cases h3
-      | @owise _ f _ as' _ _ he _ htop hln hrd _ hmt _ =>
+      | @owise _ f _ as' _ _ he _ htop hln hrd _ hmt hcd =>
         have hfh : f ≠ h := fun h' => hq.cat _ he (h' ▸ htop)
         refine ⟨fun hs => ?_, fun bs hs hb => ?_⟩
         · rcases hs.app_inv hg with ⟨-, h1⟩ | ⟨h1, -⟩
@@ -91,7 +91,7 @@ theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) 
             obtain ⟨cs, rfl, h2'⟩ := atI h2
             rcases hg.lhs_inv hq he h1 with ⟨f, ps, h3, h4⟩ | ⟨_, _, h3⟩
             · cases h4
-              exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (FreeOpN.canonical.forall₂_trans' hb' h2')
+              exact hm _ he ps _ _ h3 hmt.1.1 hmt.1.2 (FreeOpN.canonical.forall₂_trans' hb' h2') hcd
             · cases h3
           · exact hfh h1
     | builtin h' =>
@@ -134,6 +134,11 @@ theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) 
         obtain ⟨cs, rfl, h3'⟩ := atI h3
         exact ih.2 cs h2 (forall₂_trans hb h3')
   exact fun u h' => (key h').2 as (.atom (.app hF)) (forall₂_refl M as)
+
+/-- The same when no left side matches. -/
+theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) (hq : SeqEq M h e) (hF : F g)
+    (hsp : ∀ d ∈ M.ops, d.name = g → ¬ IsSpecial d) (hc : ∀ a ∈ as, Canonical M E a) (hm : NoMatch M g as) : Canonical M E (.app g as) :=
+  hg.canonicalAC hE hq hF hsp hc fun q hq ps σ _ h1 h2 h3 h4 _ => hm q hq ps σ h1 h2 h3 h4
 
 
 /-- The tests for `SeqEq`. -/

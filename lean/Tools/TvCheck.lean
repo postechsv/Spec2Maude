@@ -4,6 +4,7 @@ import Spec2MaudeLean.FunCb
 import Spec2MaudeLean.FunLn
 import Spec2MaudeLean.FunSu
 import Spec2MaudeLean.FunIt
+import Spec2MaudeLean.FunPi
 import Spec2MaudeLean.IL.Json
 import Spec2MaudeLean.Maude.Import
 
@@ -124,7 +125,7 @@ def ruleReport (st : Store) (M : Module) (R : Rep) (x : Id) (g : Name) : Option 
     ({tc} if `typecheck` accepts typed values, {ty} for well-typed results only); size bound {Goal.sizeB 100000 ruls}, {reqLine}\
     {if bad.isEmpty then "" else s!", module tests fail: {bad.map (·.1)}"}"
 
-/-- The definitions that pass `RuleTr.fnC` (`checked_fun`), `RuleTr.lfC` (`checked_lf`), `RuleTr.suC` (`checked_su`), `RuleTr.mnC` (`checked_mn`), `RuleTr.sgC` (`checked_sg`), `RuleTr.knC` (`checked_kn`), `RuleTr.rcC` (`checked_rc`) or `RuleTr.igC` (`checked_ig`), and why the others do not. -/
+/-- The definitions that pass `RuleTr.fnC` (`checked_fun`), `RuleTr.lfC` (`checked_lf`), `RuleTr.suC` (`checked_su`), `RuleTr.mnC` (`checked_mn`), `RuleTr.sgC` (`checked_sg`), `RuleTr.knC` (`checked_kn`), `RuleTr.rcC` (`checked_rc`), `RuleTr.igC` (`checked_ig`) or `RuleTr.ccC` (`checked_cc`), and why the others do not. -/
 def funReport (st : Store) (M : Module) (R : Rep) (inputs : List Typ) (xs : List Id) : List String :=
   let v := RuleTr.mkEv st M R
   let Ns := RuleTr.recN st 10
@@ -148,6 +149,10 @@ def funReport (st : Store) (M : Module) (R : Rep) (inputs : List Typ) (xs : List
   let su := su ++ xs.filterMap fun x => (opNames x).findSome? fun g =>
     ((lookupFun st x).bind fun d => opOf M d.ps.length g).bind fun f => (RuleTr.sgIL st x).map fun d =>
       (x, f, ((RuleTr.sgTests v inputs f.1 d).filter fun (p : String × Bool) => !p.2).map (·.1))
+  -- a constructor with a condition
+  let su := su ++ xs.filterMap fun x => (opNames x).findSome? fun g =>
+    ((lookupFun st x).bind fun d => opOf M d.ps.length g).bind fun f => (RuleTr.ccIL st x).map fun d =>
+      (x, f, ((RuleTr.ccTests v inputs f.1 d.1 d.2).filter fun (p : String × Bool) => !p.2).map (·.1))
   -- constants
   let su := su ++ xs.filterMap fun x => (opNames x).findSome? fun g =>
     (opOf M 0 g).bind fun f => match RuleTr.rcIL st R x, RuleTr.knIL st x with

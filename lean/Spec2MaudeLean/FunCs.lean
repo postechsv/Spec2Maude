@@ -23,15 +23,18 @@ set_option relaxedAutoImplicit true
 def StkW (M : Module) (E : Engine) (R : Rep) (P : Term) : Prop :=
   ∃ u, EqStar M E P u ∧ Canonical M E u ∧ (∀ g, RlHead M g → cnt (ind g) u = 0) ∧ ∃ g, PosOk M g ∧ R.encName g = false ∧ 0 < cnt (ind g) u
 
+/-- Operators that occur in no value and in no stuck number. -/
+def gone : List Name := ["_/_", "_xor_", "_and_"]
+
 /-- The called definition `$x : τs → τ` and its operator `g`. -/
 def CalOk (fr : Id → Prop) (bi : Builtins) (S : Store) (M : Module) (E : Engine) (R : Rep) (x : Id) (g : Name) (τs : List Typ) (τ : Typ) : Prop :=
   ∀ (vs : List Exp) (ts : List Term), vs.length = τs.length → ts.length = τs.length →
     (∀ i (h₁ : i < τs.length) (h₂ : i < vs.length) (h₃ : i < ts.length), Enc R .own τs[i] vs[i] ts[i]) →
     (∃ w t, Enc R .own τ w t ∧ EqStar M E (.app g ts) t ∧ ∀ vs' : List Exp, (∀ v ∈ vs', IsVal v) → vs'.map strip = vs.map strip →
         (∀ L ρ u, Den fr bi S L ρ (.call x (vs'.map .exp)) u → u = strip w) ∧ ∃ r, CallEval fr bi S x (vs'.map .exp) r ∧ strip r = strip w) ∨
-      ((∀ vs' : List Exp, (∀ v ∈ vs', IsVal v) → vs'.map strip = vs.map strip → ∀ L ρ u, ¬ Den fr bi S L ρ (.call x (vs'.map .exp)) u) ∧ StkW M E R (.app g ts) ∧
-        Canonical M E (.app g ts) ∧ (∀ s, isKind s = false → ¬ HasSort M (.app g ts) s) ∧ (∀ h, RlHead M h → cnt (ind h) (.app g ts) = 0) ∧
-        (∀ h, g ≠ h → R.encName h = false → cnt (ind h) (.app g ts) = 0))
+      ((∀ vs' : List Exp, (∀ v ∈ vs', IsVal v) → vs'.map strip = vs.map strip → ∀ L ρ u, ¬ Den fr bi S L ρ (.call x (vs'.map .exp)) u) ∧ ∃ u, EqStar M E (.app g ts) u ∧ StkW M E R u ∧
+        Canonical M E u ∧ (∀ s, isKind s = false → ¬ HasSort M u s) ∧ (∀ h, RlHead M h → cnt (ind h) u = 0) ∧
+        (g ∉ gone → ∀ h ∈ gone, R.encName h = false → cnt (ind h) u = 0))
 
 def isAt : Exp → Bool
   | .num _ | .bool _ | .text _ => true
@@ -189,7 +192,7 @@ theorem cal_closed (hE : E.Sound M) (hp : ∀ g, EqHead M g → PosOk M g) (hr :
     have hcz : ∀ g, f.1 ≠ g → R.encName g = false → cnt (ind g) (.app f.1 ts) = 0 := fun g hgf hg => by
       simp only [cnt, ind, ite_eq_right_iff.mpr (fun h => absurd h hgf), cntL_enc hMo hlv hlt henc hg]
     have hrz : ∀ g, RlHead M g → cnt (ind g) (.app f.1 ts) = 0 := fun g hg => hcz g (fun he => hrl (he ▸ hg)) (hrlenc g hg)
-    refine .inr ⟨fun vs' _ hs L ρ u hD => ?_, ⟨_, .ax .refl, hcan, hrz, f.1, hp _ hfEq, hh _ hfEq hneg, pos_app_self _ _⟩, hcan, fun s hs h => ?_, hrz, hcz⟩
+    refine .inr ⟨fun vs' _ hs L ρ u hD => ?_, _, .ax .refl, ⟨_, .ax .refl, hcan, hrz, f.1, hp _ hfEq, hh _ hfEq hneg, pos_app_self _ _⟩, hcan, fun s hs h => ?_, hrz, fun h0 h hh => hcz h fun he => h0 (he ▸ hh)⟩
     · obtain rfl := hstr hs
       obtain ⟨e, he, h1, -⟩ := hden hD; exact hex ⟨e, he, h1⟩
     · exact hfr.toFreeOpN.noSort (fun _ _ d hd hn hk => by rw [hkr d hd hn] at hk; cases hk) h hs _ rfl trivial
@@ -226,8 +229,8 @@ theorem call_eval' {es : List Exp} {τs : List Typ} {Ps : List Term}
     (hc : CalOk fr bi S M E R x g τs τ) (hl : es.length = τs.length) (hl' : Ps.length = τs.length)
     (hA : ∀ i, i < τs.length → ∃ v : Exp × Term, ∀ (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), Enc R .own τs[i] v.1 v.2 ∧ EqStar M E (Ps[i].subst σ) v.2 ∧ EV fr bi S L η es[i] (strip v.1)) :
     (∃ v t, Enc R .own τ v t ∧ EqStar M E (Term.subst σ (.app g Ps)) t ∧ EV fr bi S L η (.call x (es.map .exp)) (strip v)) ∨ (NoV fr bi S L η (.call x (es.map .exp)) ∧
-      ∃ ts, EqStar M E (Term.subst σ (.app g Ps)) (.app g ts) ∧ StkW M E R (.app g ts) ∧ Canonical M E (.app g ts) ∧ (∀ s, isKind s = false → ¬ HasSort M (.app g ts) s) ∧
-        (∀ h, RlHead M h → cnt (ind h) (.app g ts) = 0) ∧ (∀ h, g ≠ h → R.encName h = false → cnt (ind h) (.app g ts) = 0)) := by
+      ∃ u, EqStar M E (Term.subst σ (.app g Ps)) u ∧ StkW M E R u ∧ Canonical M E u ∧ (∀ s, isKind s = false → ¬ HasSort M u s) ∧
+        (∀ h, RlHead M h → cnt (ind h) u = 0) ∧ (g ∉ gone → ∀ h ∈ gone, R.encName h = false → cnt (ind h) u = 0)) := by
   obtain ⟨vt, hlv, hvt⟩ := Encode.choose_list hA
   have g1 : ∀ i (h₁ : i < vt.length), _ := fun i h₁ => hvt i h₁ (by omega) (by omega) (by omega)
   have hstar : EqStar M E (Term.subst σ (.app g Ps)) (.app g (vt.map (·.2))) := by
@@ -260,7 +263,7 @@ theorem call_eval' {es : List Exp} {τs : List Typ} {Ps : List Term}
       obtain ⟨vs', rfl, h1, h2⟩ := key _ hl ha hd hvv
       exact ⟨vs', h1, h2, [], fun _ _ => False, .callB rfl (fun i a b e v g1 g2 => by rw [g1] at g2; cases g2; exact .data (isVal_data (hd _ (g1 ▸ List.getElem_mem _)))) hd (fun i _ _ h => h) hx hb hr⟩
   rcases hc (vt.map (·.1)) (vt.map (·.2)) (by simpa using hlv) (by simpa using hlv) (fun i a b c => by simpa using (g1 i (by simpa using b)).1) with
-    ⟨w, t, h1, h2, h3⟩ | ⟨h1, h2⟩
+    ⟨w, t, h1, h2, h3⟩ | ⟨h1, u, h2, h3⟩
   · refine .inl ⟨w, t, h1, hstar.trans' h2, fun ρ hρ w' hD => ?_, fun e' hi => ?_⟩
     · obtain ⟨vs', a, b, L', ρ', hD'⟩ := hden ρ hρ w' hD
       exact (h3 vs' a b).1 _ _ _ hD'
@@ -276,7 +279,7 @@ theorem call_eval' {es : List Exp} {τs : List Typ} {Ps : List Term}
         obtain ⟨r, hr, hs⟩ := (h3 rs (fun v hm => by obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm; exact (hrs i hi (by omega) (by omega)).1.1)
           (List.ext_getElem (by simp; omega) fun i a b => by simp only [List.length_map] at a b; simpa using (hrs i a (by omega) b).2)).2
         exact ⟨r, ⟨hr.2, reduce_trans (call_args_red hlr.symm (fun i a b => (hrs i b a (by omega)).1.2) []) hr.1⟩, hs⟩
-  · refine .inr ⟨fun ρ hρ w hD => ?_, _, hstar, h2⟩
+  · refine .inr ⟨fun ρ hρ w hD => ?_, u, hstar.trans' h2, h3⟩
     obtain ⟨vs', a, b, L', ρ', hD'⟩ := hden ρ hρ w hD
     exact h1 vs' a b _ _ _ hD'
 
@@ -285,8 +288,8 @@ theorem call_eval (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO :
     (hc : CalOk fr bi S M E R x g τs τ) (hl : es.length = τs.length) (hl' : Ps.length = τs.length)
     (h : ∀ i (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), AccT R O τs[i] es[i] Ps[i]) :
     (∃ v t, Enc R .own τ v t ∧ EqStar M E (Term.subst σ (.app g Ps)) t ∧ EV fr bi S L η (.call x (es.map .exp)) (strip v)) ∨ (NoV fr bi S L η (.call x (es.map .exp)) ∧
-      ∃ ts, EqStar M E (Term.subst σ (.app g Ps)) (.app g ts) ∧ StkW M E R (.app g ts) ∧ Canonical M E (.app g ts) ∧ (∀ s, isKind s = false → ¬ HasSort M (.app g ts) s) ∧
-        (∀ h, RlHead M h → cnt (ind h) (.app g ts) = 0) ∧ (∀ h, g ≠ h → R.encName h = false → cnt (ind h) (.app g ts) = 0)) := by
+      ∃ u, EqStar M E (Term.subst σ (.app g Ps)) u ∧ StkW M E R u ∧ Canonical M E u ∧ (∀ s, isKind s = false → ¬ HasSort M u s) ∧
+        (∀ h, RlHead M h → cnt (ind h) u = 0) ∧ (g ∉ gone → ∀ h ∈ gone, R.encName h = false → cnt (ind h) u = 0)) := by
   have hA : ∀ i, i < τs.length → ∃ v : Exp × Term, ∀ (h₁ : i < τs.length) (h₂ : i < es.length) (h₃ : i < Ps.length), Enc R .own τs[i] v.1 v.2 ∧ EqStar M E (Ps[i].subst σ) v.2 ∧ EV fr bi S L η es[i] (strip v.1) := by
     intro i hi
     obtain ⟨v, t, h1, h2, h3⟩ := acc_eval (Fresh := fr) (Bi := bi) (S := S) hM.bd hη hO (h i hi (by omega) (by omega))
@@ -299,7 +302,7 @@ theorem bo_eval (hM : WrM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hro : 
   cases h with
   | xt h => exact (xt_eval (Fresh := fr) (Bi := bi) (S := S) hM hη hro hO h).imp id fun ⟨a, b⟩ => ⟨a, hK b⟩
   | call hc hl hl' h =>
-    refine (call_eval (fr := fr) (bi := bi) (S := S) hM hη hO (hC hc) hl hl' h).imp id fun ⟨h1, ts, h2, ⟨u, h3, h4⟩, _⟩ => ⟨h1, u, h2.trans' h3, h4⟩
+    refine (call_eval (fr := fr) (bi := bi) (S := S) hM hη hO (hC hc) hl hl' h).imp id fun ⟨h1, _, h2, ⟨u, h3, h4⟩, _⟩ => ⟨h1, u, h2.trans' h3, h4⟩
 
 end
 

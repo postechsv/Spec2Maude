@@ -48,7 +48,7 @@ variable {Fresh : Id → Prop} {Bi : Builtins} {S : Store}
 
 theorem trueqpr_step {o : Option QuantPrems} (h : Holds Fresh Bi (.stepQuantprems S trueqpr o)) : o = some trueqpr := by
   cases h with
-  | stepQuantprems_guess _ h₂ hl h₃ => cases h₂; obtain rfl := List.length_eq_zero_iff.mp hl.symm; rfl
+  | stepQuantprems_guess _ _ _ _ h₂ hl h₃ => cases h₂; obtain rfl := List.length_eq_zero_iff.mp hl.symm; rfl
   | stepQuantprems_ctx h => exact (no_stepPrems_nil h rfl).elim
   | stepQuantprems_ctx_fail h => exact (no_stepPrems_nil h rfl).elim
 

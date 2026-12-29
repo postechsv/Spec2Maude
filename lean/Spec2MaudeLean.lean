@@ -95,6 +95,12 @@ import Spec2MaudeLean.Formal.Semantics
 import Spec2MaudeLean.Formal.FromIL
 import Spec2MaudeLean.Formal.Examples
 import Spec2MaudeLean.FunIt
+import Spec2MaudeLean.FunPm
+import Spec2MaudeLean.FunAn
+import Spec2MaudeLean.FunPe
+import Spec2MaudeLean.FunPf
+import Spec2MaudeLean.FunPh
+import Spec2MaudeLean.FunPi
 
 /-!
 # Spec2MaudeLean

@@ -426,6 +426,17 @@ theorem stepB (hG : GtS S) {j : J} (h : Holds Fresh Bi j) : StepB S j := by
     rintro rfl h
     simp only [gt, gtIs, Bool.and_eq_true] at h ⊢
     exact ⟨⟨h.1, h.2.2⟩, fun v hv => by obtain ⟨i, hi, h⟩ := vx_match hv; exact h _ _ _ (.tail _ hi)⟩
+  case stepTyp_MATCH_guess hd hl h₂ h₃ _ _ _ _ _ _ _ _ =>
+    rintro rfl h
+    simp only [gt, gtIs, Bool.and_eq_true] at h ⊢
+    have hq := h.2.1.1.1
+    simp only [List.all_eq_true] at hq
+    obtain ⟨d, e⟩ := subB h₃ (List.eq_nil_iff_forall_not_mem.mpr fun ⟨x, y⟩ h' => by have := hq _ (hd.1 x y h'); simp [isExpParam] at this) h.2.1.2
+    refine ⟨⟨h.1, ⟨⟨by simp, all_of_all2 hl (fun i a b => subB (S := {}) (h₂ i a b)) h.2.1.1.2⟩, d⟩, trivial⟩, fun v hv => ?_⟩
+    obtain ⟨i, hi, hv⟩ := vd_of hv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+    subst hi
+    exact of_vd (.head _) (e v hv)
   case stepTyp_VAR_ctx hn h _ =>
     rintro rfl h'
     simp only [gt, Bool.and_eq_true] at h' ⊢

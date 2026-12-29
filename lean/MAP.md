@@ -209,6 +209,8 @@ G1/G2가 없으면 `$f(0) = 1; $f(n) = n`의 `$f(2)`도 계산되지 않는다 (
 | G16 | `Step_clause/CLAUSE-ctx3`, `ctx4`가 인자를 맞추기 전에 절의 본문과 premise를 줄임. 적용되지 않을 절의 본문이 실패하면 호출 전체가 실패할 수 있음 | **H7에서 수정** (같은 지시): 본문은 `MATCH-true` 뒤에, premise는 남은 패턴이 없을 때만 줄인다 (`il/eval.ml:640`, `reduce_exp_call`) |
 | G17 | `Step_clause/CLAUSE-ctx4`가 절의 premise를 아무 순서로나 줄임. SpecTec은 왼쪽부터 차례로 계산함 (`il/eval.ml`, `reduce_prems`) | **H7에서 수정** (2026-12-23, "실제 SpecTec IL대로" 지시에 따름, 사용자에게 보고할 것): 함수의 절에서는 첫 premise만 줄인다. 관계 규칙의 premise는 바꾸지 않았다 |
 | G18 | `STR-ctx-fail1`, `INJ-ctx-fail1`, `exppull-ctx-fail1`: 값에 붙은 *타입* 표기를 줄이다 실패하면 식 전체가 실패함. 그래서 맞는 절도 건너뛸 수 있음. SpecTec은 이 타입을 줄이지 않음 (`il/eval.ml`, `reduce_exp`, `match_exp'`) | **H7에서 수정** (2026-12-29, "실제 SpecTec IL대로" 지시에 따름, 사용자에게 보고할 것): 세 규칙을 뺐다. 경우와 필드의 premise 검사가 실패하는 규칙은 SpecTec에도 있으므로 그대로 둔다 |
+| G19 | `Step_quantprems/guess`의 `Ok_subst`가 추측의 범위를 제한하지 않음. `SUBNORM m -- if m < 2^$M(N) -- if ... = exp`에서 `exp`를 추측할 때 함수 이름 `$M`까지 바꿀 수 있어서, 값이 없는 조건(`$M(5)`)도 통과할 수 있음 (G6, G9와 같은 문제). SpecTec의 premise는 변수에 값만 줌 (`il/eval.ml`, `reduce_prems`) | **H7에서 수정** (2026-12-29, "실제 SpecTec IL대로" 지시에 따름, 사용자에게 보고할 것): 추측은 양화된 변수에만, 한 번씩만, 값으로만 준다 (`hv`, `hn`, `hq`) |
+| G20 | 식에는 `MATCH-guess`가 있는데 타입에는 없음. 값과 패턴 `x <: t`를 맞추는 규칙도 없어서 `syntax val_(Inn)`의 인스턴스가 `val_(I32)`에 적용되지 않고, `$default_(I32)`의 값이 나오지 않음. SpecTec은 타입의 인자도 함수의 인자와 같은 `match_arg`로 맞춤 (`il/eval.ml`, `reduce_typ_app`, `match_exp'`의 `VarE`) | **H7에서 수정** (2026-12-29, "실제 SpecTec IL대로" 지시에 따름, 사용자에게 보고할 것): `stepTyp_MATCH_guess`를 넣었다. 추측의 조건은 식의 `MATCH-guess`(G6, G11)와 같다 |
 
 옮겨 적을 때 드러낸 조건: `stepExp_SUB_STR`의 `hla` (필드 이름과 식의 개수가 같다). `fieldsT ats es`가 `zip`이라서 upstream의 필드 나열을 옮기려면 필요하다.
 

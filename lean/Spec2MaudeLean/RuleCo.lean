@@ -194,6 +194,7 @@ theorem im_step (hN : ImOk S N Fr) (h : Im S N Fr k) : ∀ {τ t t'}, k = .t τ 
     | stepTyp_MATCH_alias => cases h with | alias_ h => exact .syn hx hl h
     | stepTyp_MATCH_match _ h => exact (argmatch_nil h).elim
     | stepTyp_MATCH_match_fail _ h => exact (argmatch_nil h).elim
+    | stepTyp_MATCH_guess _ _ _ _ _ _ _ _ _ _ _ _ hne => exact (hne rfl).elim
     | stepTyp_MATCH_ctx1 hn => simp at hn
     | stepTyp_MATCH_ctx2 hn h =>
       have h0 := List.mem_of_getElem? hn

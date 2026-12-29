@@ -45,8 +45,6 @@ def convEqB (q : Stmt) : Bool := match q.lhs with
   | .app _ [.var _ s, .const c₁ _, .const c₂ _] => !isKind s && s != "Universal" && ((c₁ != "int" || c₂ != "nat") || i2nB q)
   | _ => false
 def arOps : List Name := ["_-_", "_^_", "_<_", "_<=_", "_rem_", "_>_", "_>=_"]
-/-- Operators that occur in no value and in no stuck number. -/
-def gone : List Name := ["_/_", "_xor_", "_and_"]
 
 /-- `-_` stays when its argument is no literal and no fraction. -/
 def negB (M : Module) : Bool :=
@@ -599,15 +597,15 @@ theorem nu_eval' (hU : NuM M E R F) (hM : WrM M E R K T A) (hη : ∀ y ∈ L, I
   | call hc hg hn hl hl' h =>
     rcases call_eval' (fr := fr) (bi := bi) (S := S) (hC hc) hl hl' (fun i hi => by
       obtain ⟨v, t, h1, h2, h3⟩ := ar_eval (fr := fr) (bi := bi) (S := S) hU.hN.hk hM hη hO (h i hi (by omega) (by omega))
-      exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩) with h1 | ⟨h1, ts, h2, ⟨u, h8, -, -, g', p1, p2, p3⟩, h4, h5, h6, h7⟩
+      exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩) with h1 | ⟨h1, u₀, h2, ⟨u, h8, -, -, g', p1, p2, p3⟩, h4, h5, h6, h7⟩
     · exact .inl (hal hn h1)
-    · exact .inr ⟨⟨_, by simp [hz], h1⟩, _, h2, h4, h5, h6, ⟨g', p1, p2, (axEq_pos p1 (h8.of_canonical h4)).mpr p3⟩, fun g' hg' => h7 g' (fun he => hg (he ▸ hg')) (hU.rest.2.2.1 g' hg').2⟩
+    · exact .inr ⟨⟨_, by simp [hz], h1⟩, _, h2, h4, h5, h6, ⟨g', p1, p2, (axEq_pos p1 (h8.of_canonical h4)).mpr p3⟩, fun g' hg' => h7 hg g' hg' (hU.rest.2.2.1 g' hg').2⟩
   | calli hc hg hl hl' h =>
     rcases call_eval' (fr := fr) (bi := bi) (S := S) (hC hc) hl hl' (fun i hi => by
       obtain ⟨v, t, h1, h2, h3⟩ := ar_eval (fr := fr) (bi := bi) (S := S) hU.hN.hk hM hη hO (h i hi (by omega) (by omega))
-      exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩) with ⟨v, t, h1, h2, h3⟩ | ⟨h1, ts, h2, ⟨u, h8, -, -, g', p1, p2, p3⟩, h4, h5, h6, h7⟩
+      exact ⟨(v, t), fun _ _ _ => ⟨h1, h2, h3⟩⟩) with ⟨v, t, h1, h2, h3⟩ | ⟨h1, u₀, h2, ⟨u, h8, -, -, g', p1, p2, p3⟩, h4, h5, h6, h7⟩
     · cases h1; exact .inl ⟨_, fun h => (by cases h), h2, by simpa [numE, strip] using h3⟩
-    · exact .inr ⟨⟨_, by simp [hz], h1⟩, _, h2, h4, h5, h6, ⟨g', p1, p2, (axEq_pos p1 (h8.of_canonical h4)).mpr p3⟩, fun g' hg' => h7 g' (fun he => hg (he ▸ hg')) (hU.rest.2.2.1 g' hg').2⟩
+    · exact .inr ⟨⟨_, by simp [hz], h1⟩, _, h2, h4, h5, h6, ⟨g', p1, p2, (axEq_pos p1 (h8.of_canonical h4)).mpr p3⟩, fun g' hg' => h7 hg g' hg' (hU.rest.2.2.1 g' hg').2⟩
   | n2i h ih =>
     simp only [Term.subst, Term.substs, hty]
     rcases ih with ⟨z, h1, h2, h3⟩ | ⟨⟨x, hx, h1⟩, u, h2, h3⟩
