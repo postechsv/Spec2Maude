@@ -67,7 +67,8 @@ def gtD (S : Store) : DefTyp → Bool
   | .variant tcs => gtCs S tcs
 def gtFs (S : Store) : List TypField → Bool
   | [] => true
-  | .mk _ (.mk t _) :: l => gt S t && gtFs S l
+  | .mk _ (.mk t (.mk [] [])) :: l => gt S t && gtFs S l
+  | _ => false
 def gtCs (S : Store) : List TypCase → Bool
   | [] => true
   | .mk _ (.mk t _) :: l => gt S t && gtCs S l
@@ -81,9 +82,10 @@ theorem gtBs_iff : ∀ {l : List TypBind}, gtBs S l = true ↔ ∀ b ∈ l, gt S
 theorem gtIs_iff : ∀ {l : List Inst}, gtIs S l = true ↔ ∀ b ∈ l, gtI S b = true
   | [] => by simp [gtIs]
   | .mk _ _ t :: l => by simp [gtIs, gtIs_iff, gtI]
-theorem gtFs_iff : ∀ {l : List TypField}, gtFs S l = true ↔ ∀ b ∈ l, gt S b.tp.t = true
+theorem gtFs_iff : ∀ {l : List TypField}, gtFs S l = true ↔ ∀ b ∈ l, gt S b.tp.t = true ∧ b.tp.qp = trueqpr
   | [] => by simp [gtFs]
-  | .mk _ (.mk t _) :: l => by simp [gtFs, gtFs_iff, TypField.tp, TypPrems.t]
+  | .mk _ (.mk t (.mk [] [])) :: l => by simp [gtFs, gtFs_iff, TypField.tp, TypPrems.t, TypPrems.qp, trueqpr]
+  | .mk _ (.mk t (.mk (_ :: _) _)) :: l | .mk _ (.mk t (.mk [] (_ :: _))) :: l => by simp [gtFs, TypField.tp, TypPrems.qp, trueqpr]
 theorem gtCs_iff : ∀ {l : List TypCase}, gtCs S l = true ↔ ∀ b ∈ l, gt S b.tp.t = true
   | [] => by simp [gtCs]
   | .mk _ (.mk t _) :: l => by simp [gtCs, gtCs_iff, TypCase.tp, TypPrems.t]
@@ -129,9 +131,9 @@ def SubB (S : Store) : SJ → Prop
       ∀ i (h₁ : i < bs.length) (h₂ : i < bs'.length), gt S bs'[i].t = true ∧ ∀ v, VX S bs'[i].t v → VX S bs[i].t v
   | .typ s t t' => s.typ = [] → Bk S t t'
   | .deftyp s d d' => s.typ = [] → gtD S d = true → gtD S d' = true ∧ ∀ v, VD S d' v → VD S d v
-  | .typfield s f f' => s.typ = [] → f.a = f'.a ∧ Bk S f.tp.t f'.tp.t
+  | .typfield s f f' => s.typ = [] → f.a = f'.a ∧ Bk S f.tp.t f'.tp.t ∧ (f.tp.qp = trueqpr → f'.tp.qp = trueqpr)
   | .typcase s f f' => s.typ = [] → f.m = f'.m ∧ Bk S f.tp.t f'.tp.t
-  | .typprems s p p' => s.typ = [] → Bk S p.t p'.t
+  | .typprems s p p' => s.typ = [] → Bk S p.t p'.t ∧ (p.qp = trueqpr → p'.qp = trueqpr)
   | .typbind s b b' => s.typ = [] → Bk S b.t b'.t
   | .iter _ i i' => isQt i = isQt i' ∧ ∀ n, lsOk n i = lsOk n i'
   | .arg _ a a' => isExpArg a = isExpArg a'
@@ -248,7 +250,7 @@ theorem subB {j : SJ} (h : SubstR Fresh j) : SubB S j := by
     simp only [gtD, gtFs_iff] at h ⊢
     have h2 := fun i h₁ h₂ => ih i h₁ h₂ hs
     refine ⟨fun b hb => ?_, fun v hv => ?_⟩
-    · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hb; exact ((h2 i (hl ▸ hi) hi).2 (h _ (List.getElem_mem _))).1
+    · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hb; exact ⟨((h2 i (hl ▸ hi) hi).2.1 (h _ (List.getElem_mem _)).1).1, (h2 i (hl ▸ hi) hi).2.2 (h _ (List.getElem_mem _)).2⟩
     · unfold VD at hv ⊢
       cases hv with
       | mAl hi => simp at hi
@@ -256,7 +258,7 @@ theorem subB {j : SJ} (h : SubstR Fresh j) : SubB S j := by
       | mStr t hi hl' ha h' =>
         simp at hi; obtain ⟨-, -, rfl⟩ := hi
         exact .mStr t (.head _) (by omega) (fun i h₁ h₂ => (ha i h₁ (by omega)).trans (h2 i h₂ (by omega)).1.symm)
-          fun i h₁ h₂ => ((h2 i h₂ (by omega)).2 (h _ (List.getElem_mem _))).2 _ (h' i h₁ (by omega))
+          fun i h₁ h₂ => ((h2 i h₂ (by omega)).2.1 (h _ (List.getElem_mem _)).1).2 _ (h' i h₁ (by omega))
   case deftyp_VARIANT hl _ ih =>
     intro hs h
     simp only [gtD, gtCs_iff] at h ⊢
@@ -272,13 +274,20 @@ theorem subB {j : SJ} (h : SubstR Fresh j) : SubB S j := by
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
         rw [← (h2 i (hl ▸ hi) hi).1]
         exact .mVar t (.head _) (List.getElem_mem _) (((h2 i (hl ▸ hi) hi).2 (h _ (List.getElem_mem _))).2 _ h')
-  case typfield ih | typcase ih => exact fun hs => ⟨rfl, ih hs⟩
+  case typfield ih => exact fun hs => ⟨rfl, ih hs⟩
+  case typcase ih => exact fun hs => ⟨rfl, (ih hs).1⟩
   case typbind ih => exact fun hs => ih hs
   case iter_QUEST | iter_STAR | iter_PLUS | iter_SUP => exact ⟨rfl, fun _ => rfl⟩
   case arg_TYP | arg_EXP | arg_FUN | arg_GRAM => rfl
   case param_TYP | param_EXP | param_FUN | param_GRAM => rfl
-  case typprems ih₁ _ _ ih₄ _ _ =>
-    intro hs h
+  case typprems h₂ _ h₃ _ hl _ hl' _ ih₁ _ _ ih₄ _ _ =>
+    intro hs
+    refine ⟨fun h => ?_, fun h => ?_⟩
+    swap
+    · simp only [TypPrems.qp, trueqpr, QuantPrems.mk.injEq] at h ⊢
+      obtain ⟨rfl, rfl⟩ := h
+      cases h₂; cases h₃
+      exact ⟨List.eq_nil_of_length_eq_zero hl.symm, List.eq_nil_of_length_eq_zero hl'.symm⟩
     obtain ⟨a, b⟩ := ih₁.2 h
     obtain ⟨c, d⟩ := ih₄ hs a
     exact ⟨c, fun v hv => b v (d v hv)⟩
@@ -324,7 +333,7 @@ theorem am_app {a b : List ArgMatch} : AM (a ++ b) ↔ AM a ∧ AM b := by
 theorem argB {j : J} (h : Holds Fresh Bi j) : ArgB j := by
   induction h
   case stepArgmatch_plain ih => exact fun hq ha => ⟨rfl, hq, ih ha⟩
-  case stepArgmatch_ctx hl h₁ hl' h₂ h₃ ih =>
+  case stepArgmatch_ctx _ hl h₁ hl' h₂ h₃ ih =>
     intro hq ha
     simp only [expPs_app] at hq ⊢
     simp only [am_app, List.append_assoc] at ha ⊢
@@ -346,7 +355,7 @@ theorem argB {j : J} (h : Holds Fresh Bi j) : ArgB j := by
     intro ha; have := ha _ (.head _)
     simpa [AM, ← stepArg_exp h] using this
   case stepExpmatch_plain => exact fun hq => ⟨rfl, hq⟩
-  case stepExpmatch_ctx hl h₁ _ _ _ ih =>
+  case stepExpmatch_ctx _ hl h₁ _ _ _ ih =>
     intro hq
     simp only [expPs_app] at hq ⊢
     obtain ⟨a, b⟩ := ih hq.1.2
@@ -530,7 +539,7 @@ theorem wt_vx (hG : GtS S) (h : WT Fresh Bi S t v) : gt S t = true → VX S t v 
     | expandTyp_def hr =>
       obtain ⟨a, b⟩ := vx_reach hG (red_reach hr) h
       simp only [gt, gtIs, gtD, gtFs_iff, Bool.and_eq_true] at a
-      exact b _ (.mStr _ (.head _) hl (fun i h₁ h₂ => (ha i h₁ h₂).1) fun i h₁ h₂ => ih i h₁ h₂ (a.2.1.2 _ (List.getElem_mem _)))
+      exact b _ (.mStr _ (.head _) hl (fun i h₁ h₂ => (ha i h₁ h₂).1) fun i h₁ h₂ => ih i h₁ h₂ (a.2.1.2 _ (List.getElem_mem _)).1)
   | conv _ hr _ ih =>
     intro h
     obtain ⟨a, b⟩ := vx_reach hG (red_reach hr) h

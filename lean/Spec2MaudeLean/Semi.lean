@@ -18,7 +18,7 @@ set_option autoImplicit true
 set_option relaxedAutoImplicit true
 
 /-- All sorts of `a` are in the kind of `R`. -/
-def OnlyK (M : Module) (R : Name) (a : Term) : Prop := ∀ s, HasSort M a s → SameKind M R s
+def OnlyK (M : Module) (R : Name) (a : Term) : Prop := ∀ s, HasSort M a s → SameKind M R (baseSort s)
 
 /-- The axioms of `g` are at sorts of other kinds than `R`. -/
 structure SemiOp (M : Module) (R h g : Name) : Prop where
@@ -26,7 +26,7 @@ structure SemiOp (M : Module) (R h g : Name) : Prop where
   ax : ∀ d ∈ M.ops, d.name = g → Attr.assoc ∈ d.attrs ∨ Attr.comm ∈ d.attrs ∨
     (∃ e, Attr.id e ∈ d.attrs ∨ Attr.leftId e ∈ d.attrs ∨ Attr.rightId e ∈ d.attrs) → ¬ SameKind M R (baseSort (d.domain.headD ""))
   range : ∀ d ∈ M.ops, d.name = g → d.range ≠ "Universal" ∧
-    (SameKind M R d.range ∨ ∃ s ∈ d.domain, isKind s = false ∧ s ≠ "Universal" ∧ ¬ SameKind M R s)
+    (SameKind M R (baseSort d.range) ∨ ∃ s ∈ d.domain, isKind s = false ∧ s ≠ "Universal" ∧ ¬ SameKind M R s)
   iter : ∀ d ∈ M.ops, Attr.iter ∈ d.attrs → d.name ≠ g ∧ ∀ n, iterName d.name n ≠ g
   mbs : ∀ q ∈ M.mbs, q.AppOf (· ≠ g)
 
@@ -226,7 +226,7 @@ theorem SemiOp.keep (hs : SemiOp M R h g) (hg : SeqMod M R h e F) : AxEq M t u �
     subst hn
     constructor <;> intro as hS <;> rcases hS.app_inv hg with ⟨h', -⟩ | ⟨h', -⟩
     exacts [(h5 _ h').elim, ((h3 _).2 h').elim, (h4 h').elim, (h2 h').elim]
-theorem SemiOp.hasSort (hs : SemiOp M R h g) (hg : SeqMod M R h e F) : HasSort M t s → Sol M R h e F g t as → SameKind M R s
+theorem SemiOp.hasSort (hs : SemiOp M R h g) (hg : SeqMod M R h e F) : HasSort M t s → Sol M R h e F g t as → SameKind M R (baseSort s)
   | .const, hS => by cases hS
   | .app (d := d) (as := l) hd hn hl hfit _, hS => by
     rcases hS.app_inv hg with ⟨h1, -, hP⟩ | ⟨hfh, hl', hL⟩
@@ -234,7 +234,7 @@ theorem SemiOp.hasSort (hs : SemiOp M R h g) (hg : SeqMod M R h e F) : HasSort M
       · exact h2
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h2
         have hi' : i < l.length := hl ▸ hi
-        exact (h5 (hP _ (List.getElem_mem hi') _ ((hfit i _ _ (List.getElem?_eq_getElem hi') (List.getElem?_eq_getElem hi)).inv h3 h4))).elim
+        exact (h5 (by have := hP _ (List.getElem_mem hi') _ ((hfit i _ _ (List.getElem?_eq_getElem hi') (List.getElem?_eq_getElem hi)).inv h3 h4); rwa [baseSort_sort h3] at this)).elim
     · have hi : 0 < l.length := by omega
       have hi' : 0 < d.domain.length := hl ▸ hi
       obtain ⟨h2, h3, h4⟩ := (hg.hsorts _ hd (hn.trans hfh)).2 _ (List.getElem_mem hi')
@@ -244,13 +244,13 @@ theorem SemiOp.hasSort (hs : SemiOp M R h g) (hg : SeqMod M R h e F) : HasSort M
         | nil => simp at hi
         | cons a l => rcases solL_cons.mp hL with ⟨h, -⟩ | ⟨h, -⟩; exacts [.inr ⟨_, h⟩, .inl h]
       rcases this with h5 | ⟨bs, h5⟩
-      · exact (hg.fits (hfit 0 _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi')) h5 h2 h3).trans' h4
-      · exact (hs.fits hg (hfit 0 _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi')) h5 h2 h3).trans' h4
+      · exact hg.base ((hg.fits (hfit 0 _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi')) h5 h2 h3).trans' h4)
+      · exact hg.base ((hs.fits hg (hfit 0 _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi')) h5 h2 h3).trans' h4)
   | .poly hd hn _ _ _ hr, hS => by
     rcases hS.app_inv hg with ⟨h1, -⟩ | ⟨h1, -⟩
     · exact absurd hr (hs.range _ hd (hn.trans h1)).1
     · exact absurd hr (hg.hsorts _ hd (hn.trans h1)).1
-  | .sub h' hs', hS => (hs.hasSort hg h' hS).trans' (.up hs' .refl)
+  | .sub h' hs', hS => (hs.hasSort hg h' hS).trans' ((SameKind.up hs' .refl).base hg.nk)
   | .mb hq _, hS => by
     obtain ⟨f, l, ht, h1⟩ := hs.mbs _ hq
     obtain ⟨f', l', ht', -, h2⟩ := hg.mbs _ hq
@@ -264,7 +264,7 @@ theorem SemiOp.hasSort (hs : SemiOp M R h g) (hg : SeqMod M R h e F) : HasSort M
     exact hs.hasSort hg h'' h1
 theorem SemiOp.fits (hs : SemiOp M R h g) (hg : SeqMod M R h e F) :
     Fits M t s → Sol M R h e F g t as → isKind s = false → s ≠ "Universal" → SameKind M R s
-  | .sort _ _ h', hS, _, _ => hs.hasSort hg h' hS
+  | .sort hk _ h', hS, _, _ => by have := hs.hasSort hg h' hS; rwa [baseSort_sort hk] at this
   | .kind hk _ _ _, _, h1, _ => by simp [h1] at hk
   | .universal, _, _, h2 => (h2 rfl).elim
 theorem SemiOp.inKind (hs : SemiOp M R h g) (hg : SeqMod M R h e F) : InKind M t s → Sol M R h e F g t as → SameKind M R (baseSort s)

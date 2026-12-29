@@ -50,11 +50,12 @@ variable {Fresh : Id → Prop} {Bi : Builtins} {S : Store}
 /-- What a matching substitution looks like. -/
 structure MS (ems : List ExpMatch) (s : Subst) : Prop where
   typ : s.typ = []
+  fn : s.fun_ = []
   data : ∀ x a, (x, a) ∈ s.exp → isData a = true
   nd : (s.exp.map Prod.fst).Nodup
   sub : ∀ x a, (x, a) ∈ s.exp → x ∈ ems.flatMap fun p => evars p.2
 
-theorem MS.nil : MS ems {} := ⟨rfl, by simp, by simp, by simp⟩
+theorem MS.nil : MS ems {} := ⟨rfl, rfl, by simp, by simp, by simp⟩
 
 theorem qv_param (hq : ExpPs qs) {s : Subst} (hs : s.typ = []) (hl : qs.length = qs'.length) (h : All2 (fun a b => SubstR Fresh (.param s a b)) qs qs') :
     ExpPs qs' ∧ ∀ x w, QV Fresh Bi S qs' x w → QV Fresh Bi S qs x w := by
@@ -150,7 +151,7 @@ theorem dec_ctx {qs₁ qs qs₂ qs' qs₂' : List Param} {ems₁ ems₂ ems' ems
   obtain ⟨c1, c2, c3⟩ := subst_pairsP hl' a3.data h₂ h₃ (fun p h => hp p (by simp [h]))
     (fun x hx a h => absurd rfl (m3 x (hs x a h) x hx)) (fun _ _ h => h)
   simp only [List.flatMap_append, List.flatMap_singleton] at a5
-  refine ⟨?_, hV, ⟨a3.typ, a3.data, a3.nd, fun x a h => by simp [hs x a h]⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+  refine ⟨?_, hV, ⟨a3.typ, a3.fn, a3.data, a3.nd, fun x a h => by simp [hs x a h]⟩, ⟨?_, ?_⟩, ?_, ?_⟩
   · intro q h; simp only [List.mem_append] at h
     rcases h with (h | h) | h; exacts [hq1 q h, a1 q h, b1 q h]
   · intro p h; simp only [List.mem_append] at h
@@ -267,7 +268,8 @@ theorem dec_matJ {j : J} (h : Holds Fresh Bi j) : MatJ Fresh Bi j := by
     | some c =>
       refine ⟨⟨by simpa using ⟨a, pat_data _ le_rfl b, .data b (c _ rfl)⟩, by simp [hv]⟩, by simp [hv], fun η hm => ?_⟩
       simp only [Mat, List.forall_mem_singleton, ist, strip] at hm ⊢; rw [← hm, ist_data _ _ _ le_rfl b]
-  case stepExpmatchPlain_STR efs efs' es _ t t' hl hm =>
+  case stepExpmatchPlain_STR hl _ hm =>
+    rename_i efs _ _ _ efs' _
     intro V ⟨h1, _⟩
     obtain ⟨a, b, c⟩ := h1 _ (.head _)
     have b : isData _ = true := b
@@ -275,20 +277,8 @@ theorem dec_matJ {j : J} (h : Holds Fresh Bi j) : MatJ Fresh Bi j := by
     simp only [isData, isDataF_iff, strip, stripF_eq] at a b c
     cases c with
     | str hn hc =>
-      obtain ⟨h3, h4⟩ := hn _ _ rfl
-      have hfa : ∀ l : List ExpField, (l.map stripFd).map ExpField.a = l.map ExpField.a := by
-        intro l; rw [List.map_map]; exact List.map_congr_left fun f _ => by simp [stripFd, ExpField.a]
-      rw [hfa, hfa] at h3; rw [hfa] at h4
-      have hl2 : efs.length = efs'.length := by simpa using congrArg List.length h3
-      have hes : es = efs.map ExpField.e := by
-        refine List.ext_getElem (by simp [hl2, hl]) fun i h₁ h₂ => ?_
-        have h₂' : i < efs'.length := hl ▸ h₁
-        obtain ⟨k, hk, he⟩ := List.getElem_of_mem (hm i h₂' h₁)
-        have h5 : (efs.map ExpField.a)[k]'(by simpa using hk) = (efs.map ExpField.a)[i]'(by simpa [hl2] using h₂') := by
-          rw [List.getElem_map, he]; simp only [ExpField.a, h3, List.getElem_map]
-        have hki : k = i := (List.Nodup.getElem_inj_iff h4).mp h5
-        subst hki; simp [he, ExpField.e]
-      subst hes
+      have hl2 := hl
+      have h3 := hm
       have hd' : ∀ e ∈ efs'.map ExpField.e, isData e = true := by
         intro e he; obtain ⟨f, hf, rfl⟩ := List.mem_map.mp he; exact b f hf
       have hl3 : (efs.map ExpField.e).length = (efs'.map ExpField.e).length := by simp [hl2]
@@ -312,7 +302,7 @@ theorem dec_matJ {j : J} (h : Holds Fresh Bi j) : MatJ Fresh Bi j := by
     refine ⟨hq, fun _ _ h => h, .nil, a, fun x hx => b.subset hx, fun η' η he hm => c η ?_⟩
     have : η = η' := funext fun x => he.2 x (by simp)
     exact this ▸ hm
-  case stepExpmatch_ctx hl h₁ hl' h₂ h₃ ih =>
+  case stepExpmatch_ctx _ hl h₁ hl' h₂ h₃ ih =>
     exact fun V hq hp => dec_ctx hq hp hl h₁ hl' h₂ h₃ (ih V)
   all_goals first
     | trivial

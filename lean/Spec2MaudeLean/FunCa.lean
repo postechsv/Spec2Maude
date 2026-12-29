@@ -30,10 +30,44 @@ variable {Fresh : Id → Prop} {Bi : Builtins} {S : Store} {L : List Id} {η : I
 /-- The empty substitution keeps `a`. -/
 def Cl (Fresh : Id → Prop) (a : Exp) : Prop := SubstR Fresh (.exp {} a a)
 
+theorem path_cl : ∀ {p : Path} {is : List Exp}, is.length = (idxs p).length →
+    (∀ i (a : i < (idxs p).length) (b : i < is.length), Cl Fresh is[i]) → SubstR Fresh (.path {} (reIdx p is) (reIdx p is))
+  | .root, _, _, _ => .path_ROOT
+  | .idx p _, i :: is, hl, h => .path_IDX (path_cl (p := p) (by simpa [idxs] using hl) fun j a b => h (j + 1) (by simpa [idxs] using a) (by simpa using b))
+      (h 0 (by simp [idxs]) (by simp))
+  | .slice p _ _, i :: j :: is, hl, h =>
+    .path_SLICE (path_cl (p := p) (by simpa [idxs] using hl) fun j a b => h (j + 2) (by simpa [idxs] using a) (by simpa using b))
+      (h 0 (by simp [idxs]) (by simp)) (h 1 (by simp [idxs]) (by simp))
+  | .dot p _, is, hl, h => .path_DOT (path_cl (p := p) hl h)
+  | .the p, is, hl, h => .path_THE (path_cl (p := p) hl h)
+  | .proj p _, is, hl, h => .path_PROJ (path_cl (p := p) hl h)
+  | .idx .., [], h, _ | .slice .., [], h, _ | .slice .., [_], h, _ => by simp [idxs] at h
+
 theorem ins_cl (h : Ins L [] (VOf L η) e e') (hf : flat e = true) (hη : ∀ y ∈ L, Cl Fresh (η y)) : Cl Fresh e' := by
   induction h with
   | var h => obtain ⟨h, rfl⟩ := h; exact hη _ h
   | num => exact .exp_num
+  | bool => exact .exp_BOOL
+  | none => exact .exp_OPT rfl (fun a b h => by cases h)
+  | call hl _ ih =>
+    simp only [flat] at hf; obtain ⟨es, he, hf⟩ := flatA_iff.mp hf
+    obtain rfl := List.map_injective_iff.mpr (fun _ _ h => by cases h; rfl) he
+    refine .exp_CALL (.inr ⟨by simp, rfl⟩) rfl (all2_refl fun a ha => ?_)
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp ha
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
+    exact .arg_EXP (ih i (by omega) hi (hf _ (List.getElem_mem _)))
+  | some _ ih => exact .exp_OPT rfl (fun a b h h' => by cases h; cases h'; exact ih (by simpa [flat] using hf))
+  | cvt _ ih => exact .exp_CVT (ih (by simpa [flat] using hf))
+  | @str _ fs fs' hl ha _ ih =>
+    simp only [flat, flatF_iff] at hf
+    refine .exp_STR (subst_var_nil _) rfl (all2_refl fun f hm => ?_)
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+    have h1 := ih i (by omega) hi (hf _ (List.getElem_mem _))
+    have h2 := (ha i (by omega) hi).2.2
+    generalize fs'[i] = g at h1 h2
+    obtain ⟨a, e, q⟩ := g
+    simp only [ExpField.qp] at h2; subst h2
+    exact .expfield h1 rfl (fun a b h => by cases h)
   | tup hl _ ih =>
     simp only [flat, flatL_iff] at hf
     exact .exp_TUP rfl (all2_refl fun a ha => by
@@ -52,6 +86,9 @@ theorem ins_cl (h : Ins L [] (VOf L η) e e') (hf : flat e = true) (hη : ∀ y 
   | len _ ih => exact .exp_LEN (ih (by simpa [flat] using hf))
   | cmp _ _ ih₁ ih₂ => simp [flat] at hf; exact .exp_CMP (ih₁ hf.1) (ih₂ hf.2)
   | bin _ _ ih₁ ih₂ => simp [flat] at hf; exact .exp_BIN (ih₁ hf.1) (ih₂ hf.2)
+  | upd _ _ hl _ ih₁ ih₂ ih =>
+    simp only [flat, Bool.and_eq_true] at hf
+    exact .exp_UPD (ih₁ hf.1.1) (path_cl hl fun i a b => ih i a b ((flat_parts hf.1.2).2 _ (List.getElem_mem _))) (ih₂ hf.2)
 
 /-- One substitution of the values `η` for all quantified variables. -/
 def vals (qv : List (Id × Typ)) (η : Id → Exp) : Subst := { exp := qv.map fun q => (q.1, η q.1) }
@@ -64,7 +101,7 @@ theorem vals_mem {qv : List (Id × Typ)} : (x, a) ∈ (vals qv η).exp ↔ x ∈
 
 theorem vals_ins {qv : List (Id × Typ)} (hv : ∀ y ∈ qv.map (·.1), IsVal (η y)) (he : insB (qv.map (·.1)) e = true)
     (h : SubstR Fresh (.exp (vals qv η) e e')) : Ins (qv.map (·.1)) [] (VOf (qv.map (·.1)) η) e e' := by
-  refine ins_step (ins_refl he) h ⟨rfl, fun x a h => ?_, fun x a h => (vals_mem.mp h).1, by simp⟩ ?_
+  refine ins_step (ins_refl he) h ⟨rfl, rfl, fun x a h => ?_, fun x a h => (vals_mem.mp h).1, by simp⟩ ?_
   · obtain ⟨h1, rfl⟩ := vals_mem.mp h; exact core_of_data (isVal_data (hv _ h1))
   · rintro y _ a ⟨hy, rfl⟩ h
     cases h with
@@ -128,6 +165,22 @@ theorem call_complete {qv : List (Id × Typ)} {ps₀ : List Param} {t₀ : Typ} 
     intro y hy; obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hy; exact (hη q hq).1
   have hηc : ∀ y ∈ qv.map (·.1), Cl Fresh (η y) := by
     intro y hy; obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hy; exact (hη q hq).2.2.2
+  by_cases hq0 : qv = []
+  · subst hq0
+    have hr : ∀ e ∈ b :: ps, Ins [] [] (VOf [] η) e e := fun e he => by
+      have h := ins_refl (hi e he)
+      have hV : (fun (y : Id) (a : Exp) => y ∈ ([] : List Id) ∧ a = .var y) = VOf [] η := by funext y a; simp [VOf]
+      exact hV ▸ h
+    obtain ⟨r, hr₁, hrw⟩ := hb b (hr b (by simp))
+    obtain ⟨rs, hlr, hrs⟩ := Encode.choose_list (n := ps.length) (P := fun i r => ∀ (h : i < vs.length) (h' : i < ps.length),
+        Red Fresh Bi S ps[i] r ∧ strip r = strip vs[i]) fun i hi' => by
+      obtain ⟨r, hr', hs⟩ := hp i (by omega) (by omega) _ (hr _ (by simp))
+      exact ⟨r, fun _ _ => ⟨hr', hs⟩⟩
+    have hrv : ∀ q ∈ rs, IsVal q := by
+      intro q hq; obtain ⟨i, h, rfl⟩ := List.getElem_of_mem hq; exact (hrs i h (by omega) (by omega)).1.1
+    refine ⟨r, ⟨.reduceExp_step (.stepExp_CALL_apply hx fun e he => by obtain ⟨v, hv', h⟩ := List.mem_map.mp he; cases h; exact hv _ hv') (reduce_trans (clause_red (by omega) (fun i a c => (hrs i c (by omega) (by omega)).1.2) [])
+      (reduce_trans (match_eq_all (ins_cl (hr b (by simp)) hf hηc) _ vs rs [] rfl (by omega) (fun i h₁ h₂ => ?_) hv hrv) hr₁.2)), hr₁.1⟩, hrw⟩
+    exact strip_sameVal (hv _ (List.getElem_mem _)) (hrv _ (List.getElem_mem _)) (hrs i h₂ (by omega) (by omega)).2.symm
   have ex : ∀ e ∈ b :: ps, ∃ e', SubstR Fresh (.exp (vals qv η) e e') := fun e he =>
     subst_ex hF K _ (.E e) le_rfl (hK e he) _
   obtain ⟨b', hb'⟩ := ex b (by simp)
@@ -142,14 +195,14 @@ theorem call_complete {qv : List (Id × Typ)} {ps₀ : List Param} {t₀ : Typ} 
     fun i h₁ h₂ => hrs i h₂ h₁ (by omega)
   have hrv : ∀ q ∈ rs, IsVal q := by
     intro q hq; obtain ⟨i, h, rfl⟩ := List.getElem_of_mem hq; exact (hrs' i (by omega) h).1.1
-  refine ⟨r, ⟨.reduceExp_step (.stepExp_CALL_apply hx) (.reduceExp_step ?_ (reduce_trans (clause_red (by omega) (fun i a c => (hrs' i (by omega) c).1.2) [])
+  refine ⟨r, ⟨.reduceExp_step (.stepExp_CALL_apply hx fun e he => by obtain ⟨v, hv', h⟩ := List.mem_map.mp he; cases h; exact hv _ hv') (.reduceExp_step ?_ (reduce_trans (clause_red (by omega) (fun i a c => (hrs' i (by omega) c).1.2) [])
     (reduce_trans (match_eq_all (ins_cl hbi hf hηc) _ vs rs [] rfl (by omega) (fun i h₁ h₂ => ?_) hv hrv) hr.2))), hr.1⟩, hrw⟩
   · have hq : ∀ {y t}, Param.exp y t ∈ qps qv → (y, t) ∈ qv := by
       intro y t h; obtain ⟨q, hq, he⟩ := List.mem_map.mp h; cases he; exact hq
     refine .stepExp_MATCH_guess (s := vals qv η) (as'' := ps'.map .exp) (vals_ok hn ht hη) ?_ ?_ ?_ ⟨by simp [vals], by simp [vals], by simp [vals]⟩ (by simp [hlp])
       (fun i a c => ?_) (.expprems .refreshPrems_nil (by rw [subst_app_nil']; exact hb') rfl (fun _ h => by simp at h))
       (bs := vs.map .exp) (bs' := rs.map .exp) ⟨rfl, by simp; omega⟩ (fun i a c => by simp only [List.getElem_map]; exact .reduceArg_refl)
-      (fun i a c => ?_) (fun i a c => ?_) .reducePrems_refl
+      (fun i a c => ?_) (fun i a c => ?_) .reducePrems_refl (by simpa [qps] using hq0)
     · intro y a h
       obtain ⟨h1, rfl⟩ := vals_mem.mp h
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h1

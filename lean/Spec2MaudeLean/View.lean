@@ -23,7 +23,8 @@ axioms and a result in this kind. All fields are decidable tests on the module. 
 structure SeqMod (M : Module) (R h : Name) (e : Term) (F : Name → Prop) : Prop where
   free : ∀ d ∈ M.ops, F d.name → Attr.assoc ∉ d.attrs ∧ Attr.comm ∉ d.attrs ∧
     (∀ e, Attr.id e ∉ d.attrs ∧ Attr.leftId e ∉ d.attrs ∧ Attr.rightId e ∉ d.attrs) ∧
-    d.range ≠ "Universal" ∧ SameKind M R d.range
+    d.range ≠ "Universal" ∧ SameKind M R (baseSort d.range)
+  nk : NoKindSub M
   fh : ¬ F h
   iter : ∀ d ∈ M.ops, Attr.iter ∈ d.attrs → ¬ F d.name ∧ d.name ≠ h ∧
     ∀ n, ¬ F (iterName d.name n) ∧ iterName d.name n ≠ h
@@ -177,6 +178,9 @@ theorem keep_cong (hg : SeqMod M R h e F) (hx : AxEq M a b) (ih : Keep M R h e F
 theorem keep_same (h' : ∀ ts, Seq M R h e F t ts → Seq M R h e F u ts) : Keep M R h e F t u :=
   fun ts hs => ⟨ts, h' ts hs, at_refl hs.atoms⟩
 
+theorem SeqMod.base (hg : SeqMod M R h e F) (hs : SameKind M R s) : SameKind M R (baseSort s) := by
+  have := SameKind.base hg.nk hs; rwa [baseSort_sort hg.sort.1] at this
+
 mutual
 theorem SeqMod.keep (hg : SeqMod M R h e F) : AxEq M t u → Keep M R h e F t u ∧ Keep M R h e F u t
   | .refl => ⟨keep_same fun _ h => h, keep_same fun _ h => h⟩
@@ -258,15 +262,15 @@ theorem SeqMod.keep (hg : SeqMod M R h e F) : AxEq M t u → Keep M R h e F t u 
     subst hn
     constructor <;> intro ts hs <;> rcases hs.app_inv hg with ⟨h', -⟩ | ⟨h', -⟩
     exacts [((h3 _).1 h').elim, ((h3 _).2 h').elim, (h1 h').elim, (h2 h').elim]
-theorem SeqMod.hasSort (hg : SeqMod M R h e F) : HasSort M t s → Seq M R h e F t ts → SameKind M R s
+theorem SeqMod.hasSort (hg : SeqMod M R h e F) : HasSort M t s → Seq M R h e F t ts → SameKind M R (baseSort s)
   | .const, hs => by
     obtain ⟨c₀, s₀, he₀, hs₀, -⟩ := hg.econst
     generalize ht : Term.const _ _ = t at hs
     cases hs with
-    | unit => rw [he₀] at ht; cases ht; exact hs₀
+    | unit => rw [he₀] at ht; cases ht; exact hg.base hs₀
     | atom ha => cases ha with
       | app => cases ht
-      | const h' _ => cases ht; exact h'
+      | const h' _ => cases ht; exact hg.base h'
     | app => cases ht
   | .app (d := d) (as := as) hd hn hl hfit _, hs => by
     rcases hs.app_inv hg with ⟨h1, -⟩ | ⟨hfh, hl', hL⟩
@@ -279,12 +283,12 @@ theorem SeqMod.hasSort (hg : SeqMod M R h e F) : HasSort M t s → Seq M R h e F
         | nil => simp at hi
         | cons a as => obtain ⟨t₁, _, -, h1, -⟩ := seqL_cons.mp hL; exact ⟨t₁, h1⟩
       obtain ⟨h2, h3, h4⟩ := (hg.hsorts _ hd (hn.trans hfh)).2 _ (List.getElem_mem hi')
-      exact (hg.fits (hfit 0 _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi')) h1 h2 h3).trans' h4
+      exact hg.base ((hg.fits (hfit 0 _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi')) h1 h2 h3).trans' h4)
   | .poly hd hn _ _ _ hr, hs => by
     rcases hs.app_inv hg with ⟨h1, -⟩ | ⟨h1, -⟩
     · exact absurd hr (hg.free _ hd (hn ▸ h1)).2.2.2.1
     · exact absurd hr (hg.hsorts _ hd (hn.trans h1)).1
-  | .sub h' hs', hs => (hg.hasSort h' hs).trans' (.up hs' .refl)
+  | .sub h' hs', hs => (hg.hasSort h' hs).trans' ((SameKind.up hs' .refl).base hg.nk)
   | .mb hq _, hs => by
     obtain ⟨f, as, ht, h1, h2⟩ := hg.mbs _ hq
     rw [ht] at hs
@@ -296,7 +300,7 @@ theorem SeqMod.hasSort (hg : SeqMod M R h e F) : HasSort M t s → Seq M R h e F
     exact hg.hasSort h'' h1
 theorem SeqMod.fits (hg : SeqMod M R h e F) :
     Fits M t s → Seq M R h e F t ts → isKind s = false → s ≠ "Universal" → SameKind M R s
-  | .sort _ _ h', hs, _, _ => hg.hasSort h' hs
+  | .sort hk _ h', hs, _, _ => by have := hg.hasSort h' hs; rwa [baseSort_sort hk] at this
   | .kind hk _ _ _, _, h1, _ => by simp [h1] at hk
   | .universal, _, _, h2 => (h2 rfl).elim
 theorem SeqMod.inKind (hg : SeqMod M R h e F) : InKind M t s → Seq M R h e F t ts → SameKind M R (baseSort s)
@@ -337,7 +341,7 @@ theorem HasSort.up {M : Module} (h : HasSort M t s) (h' : SubsortStar M s s') : 
   | refl => exact h
   | step h₁ _ ih => exact ih (.sub h h₁)
 
-theorem baseSort_of {s : Name} (h : isKind s = false) : baseSort s = s := by simp [baseSort, h]
+theorem baseSort_of {s : Name} (h : isKind s = false) : baseSort s = s := baseSort_sort h
 
 theorem SeqMod.unitSort (hg : SeqMod M R h e F) : HasSort M e R := by
   obtain ⟨c, s, rfl, -, hs⟩ := hg.econst

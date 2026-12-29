@@ -101,7 +101,7 @@ def ruleC (v : Ev) (τ τ' : Typ) (g : Name) (r : Rul) (st : Stmt) : Option Res 
       let P' := rhsP st
       match ckT c 60 τ l P, ckT c 60 τ' r P' with
       | some O₁, some O₂ =>
-        if g' == g && (qv.all fun q => tyOkB v.S 8 q.2) && decide L.Nodup && decide (cs.length ≤ 1) && insB L (.tup [l, r]) && cs.all (insB L) &&
+        if g' == g && (qv.all fun q => tyOkB v.S 8 q.2) && decide L.Nodup && decide (cs.length ≤ 1) && insB L (.tup [l, r]) && cs.all (insB L) && (noc (.tup [l, r]) && cs.all noc) &&
           (O₁.all fun o => dnVB v st.lhs o && match o with | .sub _ x₁ x₂ => dnB v.S v.R v.F x₁ x₂ | _ => true) then
           match (if tEq st.rhs P' then pureB v qv cs O₁ O₂ st.lhs st.cond else none) with
           | some ts => some ⟨ts, false⟩
@@ -155,7 +155,7 @@ theorem ruleC_correct {x : Id} {t : Typ} {ruls : List Rul} {r : Rul} {st : Stmt}
         split at hb
         · rename_i h6
           simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at h6
-          obtain ⟨⟨⟨⟨⟨⟨rfl, k1⟩, k2⟩, k3⟩, k4⟩, k5⟩, k6⟩ := h6
+          obtain ⟨⟨⟨⟨⟨⟨⟨rfl, k1⟩, k2⟩, k3⟩, k4⟩, k5⟩, k7⟩, k6⟩ := h6
           have tl := (ck_sound _ _).1 _ _ _ _ h4
           have tr := (ck_sound _ _).1 _ _ _ _ h5
           let c' : CkE := ⟨v.S, v.R, qv, qv.map (·.1), v.q, v.A.contains, v.B.contains⟩
@@ -163,7 +163,7 @@ theorem ruleC_correct {x : Id} {t : Typ} {ruls : List Rul} {r : Rul} {st : Stmt}
             have : c'.Q.a = (· ∈ v.A) := by funext x; simp [c', CkE.Q]
             have h' : c'.Q.b = (· ∈ v.B) := by funext x; simp [c', CkE.Q]
             rw [this, h']; exact hm
-          have hRT : RuleT v.S v.R c'.Q c'.Q τ τ' qv cs l r P (rhsP st) O₁ O₂ := ⟨fun q hq => tyOkB_sound (k1 q hq), k2, k3, k4, k5, tl, tr⟩
+          have hRT : RuleT v.S v.R c'.Q c'.Q τ τ' qv cs l r P (rhsP st) O₁ O₂ := ⟨fun q hq => tyOkB_sound (k1 q hq), k2, k3, k4, k5, k7, tl, tr⟩
           have hd₁ : ∀ w x₁ x₂, .sub w x₁ x₂ ∈ O₁ → Dn v.S v.R v.F x₁ x₂ := fun w x₁ x₂ h => dnB_sound (k6 _ h).2
           have S₁ : CondS v.S v.M E fr bi v.R qv cs st.lhs st.rhs (rhsP st) O₁ O₂ st.cond → RuleSound v.S v.M E fr bi c V x τ τ' g' st := fun hC =>
             rule_sound hF hen hc hg hd hsz hR g6 hm' (fun P h => q_ok hK h) hV hRT hr hd₁ (fun o ho => (dnVB_sound (k6 o ho).1).1)
@@ -240,11 +240,7 @@ theorem checked_rule {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : R
       have hen : EncOk (FromIL.storeOf F) M E (Check.cert (FromIL.storeOf F) M R) := by
         refine encOk rfl hwf (Check.table_mod hs hn he henc) (Check.table_repOk hsh henc) ?_ hE hM.eqPos hM.eqRooted (Check.table_names henc)
         intro τ hτ
-        simp only [Check.cert, Check.inputs, List.mem_cons, List.mem_map] at hτ
-        rcases hτ with rfl | rfl | ⟨x, hx, rfl⟩
-        · exact .nat
-        · exact .bool
-        · exact .var hx
+        exact Check.inputs_ok hτ
       exact ruleC_correct (v := mkEv (FromIL.storeOf F) M R) hF hE hk hM hen rfl hwf (reqB_sound hg).1 hd (sizeB_sound hsz) hV mkEv_kind hv hr hst hb
     · cases hck
   · cases hck

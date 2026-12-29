@@ -65,6 +65,15 @@ theorem ins_self : ∀ (n : ℕ) (e : Exp), sizeOf e ≤ n → flat e = true →
     all_goals try (simp at hn)
     · exact .var ⟨by simpa using hi, rfl⟩
     · exact .num
+    · exact .bool
+    · exact .none
+    · exact .some (ih _ (by omega) hf hi)
+    · exact .cvt (ih _ (by omega) hf hi)
+    · rw [flatF_iff] at hf
+      refine .str rfl (fun i a _ => ?_) fun i a _ => ?_
+      all_goals obtain ⟨h1, h2, h3⟩ := insFs_iff hi _ (List.getElem_mem a)
+      · exact ⟨rfl, h2, h2⟩
+      · exact ih _ (by omega) (hf _ (List.getElem_mem _)) h1
     · rw [flatL_iff] at hf
       exact .tup rfl fun i h₁ _ => ih _ (by have := List.sizeOf_lt_of_mem (List.getElem_mem h₁); omega) (hf _ (List.getElem_mem _)) (insBs_iff hi _ (List.getElem_mem _))
     · rw [flatL_iff] at hf
@@ -81,6 +90,15 @@ theorem ins_self : ∀ (n : ℕ) (e : Exp), sizeOf e ≤ n → flat e = true →
       exact .idx (ih _ (by omega) hf.1 hi.1) (ih _ (by omega) hf.2.2 hi.2)
     · exact .sel (ih _ (by omega) hf hi)
     · exact .len (ih _ (by omega) hf hi)
+    · rename_i a p b
+      have := Ins.upd (L₀ := L) (L := []) (V := fun y a => y ∈ L ∧ a = .var y) (p := p) (is := idxs p) (ih a (by omega) hf.1.1 hi.1.1)
+        (ih b (by omega) hf.2 hi.2) rfl fun i a b => by
+          obtain ⟨h1, h2⟩ := insP_iff hi.1.2 _ (List.getElem_mem a); exact ih _ (by omega) ((flat_parts hf.1.2).2 _ (List.getElem_mem a)) h1
+      rwa [reIdx_self] at this
+    · obtain ⟨es, rfl, h2⟩ := insAs_iff hi
+      obtain ⟨es', he, hf⟩ := flatA_iff.mp hf
+      obtain rfl := List.map_injective_iff.mpr (fun _ _ h => by cases h; rfl) he
+      exact .call rfl fun i a _ => ih _ (by have := (h2 _ (List.getElem_mem a)).2; omega) (hf _ (List.getElem_mem a)) (h2 _ (List.getElem_mem a)).1
     · cases hi
 
 theorem evars_ins (hp : pat p = true) : insB L p = true → ∀ y ∈ evars p, y ∈ L := by

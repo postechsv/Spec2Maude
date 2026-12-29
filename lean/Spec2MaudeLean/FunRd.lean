@@ -324,7 +324,7 @@ theorem vx_valOf (hG : GoodS S A) (hT : GtS S) (h : VX S t v) : IsVal v → gt S
     cases hv with
     | str _ _ hq hv =>
       exact .str t hx hp hi hl (fun i h₁ h₂ => ⟨ha i h₁ h₂, hq _ (List.getElem_mem _)⟩)
-        fun i h₁ h₂ => (ih i h₁ h₂ (hv _ (List.getElem_mem _)) (h1.2 _ (List.getElem_mem _))).1 (hn _ hi _ (List.getElem_mem _))
+        fun i h₁ h₂ => (ih i h₁ h₂ (hv _ (List.getElem_mem _)) (h1.2 _ (List.getElem_mem _)).1).1 (hn _ hi _ (List.getElem_mem _))
 
 /-! ## Patterns -/
 

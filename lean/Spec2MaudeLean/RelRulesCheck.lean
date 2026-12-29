@@ -92,7 +92,7 @@ def reqTests (M : Module) (g R h : Name) (e : Term) (rs : Name) : List (String �
   let K := kindSet M R 8
   let U := upSet M R h 4
   let kindOf := fun (d : OpDecl) => baseSort (d.domain.headD "")
-  [("request sort", R != "Universal" && baseSort R == R && kindClosedB M R K && g != h),
+  [("request sort", R != "Universal" && (baseSort R == R && M.subsorts.all fun p => !isKind p.1 && !isKind p.2) && kindClosedB M R K && g != h),
    ("declarations of g", M.ops.all fun d => d.name != g ||
       (d.range == R && d.attrs.all fun a => !(a.isAssoc || a.isComm || a.isSpecial || a.isId))),
    ("iter operators", M.ops.all fun d => !d.attrs.any Attr.isIter ||
@@ -127,6 +127,7 @@ theorem reqB_sound {M : Module} {g R h : Name} {e : Term} {rs : Name} (hb : reqB
       ∃ U : Name → Prop, UpSet M R h U ∧ ¬ U rs := by
   simp only [reqB, reqTests, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hb
   obtain ⟨⟨⟨⟨hU, hbase⟩, hK⟩, hgh⟩, hg, hit, heq, he, hid, hh, hcat, hrl, heqr, hmb, hfr, ⟨hup, hrsU⟩, hrsK⟩ := hb
+  simp only [Bool.and_eq_true, List.all_eq_true] at hbase
   simp only [List.all_eq_true] at hg hit heq hid hh hrl heqr hmb
   have same : ∀ s, (kindSet M R 8).contains s = true → SameKind M R s := fun s hs =>
     kindSet_same 8 s (by simpa using hs)
@@ -147,7 +148,7 @@ theorem reqB_sound {M : Module} {g R h : Name} {e : Term} {rs : Name} (hb : reqB
       Bool.not_eq_true', List.all_eq_true] at this
     obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := this
     exact ⟨h1, h2, same _ h3, fun s hs => ⟨(h4 s hs).1.1, (h4 s hs).1.2, same _ (h4 s hs).2⟩⟩
-  refine ⟨⟨fun d hd hn => (gd d hd hn).1, by simpa using hU, by simpa using hbase, ?_, ?_, by simpa using hgh,
+  refine ⟨⟨fun d hd hn => (gd d hd hn).1, by simpa using hU, by simpa using hbase.1, fun p hp => by simpa using hbase.2 p hp, ?_, ?_, by simpa using hgh,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   · intro d hd hn
     have ha := (gd d hd hn).2

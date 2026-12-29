@@ -56,6 +56,12 @@ structure Engine.Sound (M : Module) (E : Engine) : Prop where
 def trueT : Term := .const "true" "Bool"
 def falseT : Term := .const "false" "Bool"
 
+/-- Arithmetic operators of `NAT`, `INT`, `RAT` that are not associative and commutative. -/
+def numOps : List Name := ["_-_", "_^_", "_quo_", "_rem_", "_<_", "_<=_", "_>_", "_>=_"]
+
+/-- `a` is a literal: an integer, or a constant with a sort (floats, strings). -/
+def IsLit (M : Module) (a : Term) : Prop := (∃ i, AxEq M a (intLit i)) ∨ ∃ c s, isKind s = false ∧ AxEq M a (.const c s)
+
 /-- Built-in operators used so far (prelude `NAT` `_+_ _<_ _<=_ _>=_ sd`, `BOOL` `_==_ _=/=_`,
 `if_then_else_fi`, `INT` arithmetic and comparison, `RAT` `_/_`).
 
@@ -64,6 +70,13 @@ in 8.3 (`NAT`), 8.5 (`INT`) and 8.7 (`RAT`): the usual operations; `quo` rounds 
 satisfies `(i quo j) * j + i rem j = i`. Only operators that the prelude declares `special` are here;
 `trunc`, `floor` and the operations on proper fractions have equations. They were compared with
 Maude 3.5.1 on random numbers. There is no fact for the divisor 0, where Maude does not reduce.
+
+`num_only` (user approval 2026-12-23) is the other half of 8.3: "you only get built-in behavior when all the
+arguments are actually natural numbers" (in 8.5 integers; fractions are handled by equations). `FLOAT` and `STRING`
+declare some of the same names (`2.0 ^ 3.0`, `"a" < "b"`), so an argument is an integer literal or a constant with a
+sort (`IsLit`). The manual excepts the associative and commutative operators (`1 + b + 2` gives `b + 3`), so `_+_` and
+`_*_` are not listed. Compared with Maude 3.5.1 on these operators with an argument that is no literal.
+
 As for all of these fields, limits of the machine are not modelled (`2 ^ (2 ^ 40)` ends Maude). -/
 structure Hooks (M : Module) (E : Engine) : Prop where
   nat_add : ∀ a b, E.builtin (.app "_+_" [natLit a, natLit b]) (natLit (a + b))
@@ -95,6 +108,8 @@ structure Hooks (M : Module) (E : Engine) : Prop where
   /-- A fraction that is not in lowest terms, or is a whole number, is simplified. -/
   rat_div : ∀ (a : Int) (n : Nat), a ≠ 0 → n ≠ 0 → (n = 1 ∨ ¬ Nat.Coprime a.natAbs n) →
     E.builtin (.app "_/_" [intLit a, natLit n]) (ratLit (mkRat a n))
+  /-- No arithmetic on arguments that are no literals. -/
+  num_only : ∀ {f a b u}, f ∈ numOps → E.builtin (.app f [a, b]) u → IsLit M a ∧ IsLit M b
   if_true : ∀ a b, E.builtin (.app "if_then_else_fi" [trueT, a, b]) a
   if_false : ∀ a b, E.builtin (.app "if_then_else_fi" [falseT, a, b]) b
 

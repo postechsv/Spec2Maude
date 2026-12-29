@@ -201,7 +201,7 @@ def fieldKind (M : Module) : List Name :=
 /-- The observation of a term outside the kind of record fields, told by its head. -/
 def foreign (M : Module) : Obs → Bool
   | .app g _ => g == "_;_!" ||
-      (g != "_;_" && M.ops.all fun d => d.name != g || (!(fieldKind M).contains d.range && d.range != "Universal"))
+      (g != "_;_" && M.ops.all fun d => d.name != g || (!(fieldKind M).contains (baseSort d.range) && d.range != "Universal"))
   | _ => false
 
 /-- The name under which `f(os)` is observed. -/
@@ -221,17 +221,18 @@ structure ObsOk (M : Module) : Prop where
   tagNew : ∀ d ∈ M.ops, d.name ≠ "_;_!"
   /-- The kind of record fields is closed. -/
   kind : ∀ s s', SameKind M s s' → s' ∈ fieldKind M → s ∈ fieldKind M
+  nk : NoKindSub M
   /-- `_;_` has axioms only on record fields. -/
   semiAx : ∀ d ∈ M.ops, d.name = "_;_" → (∃ a ∈ d.attrs, (isAssocA a || isCommA a || isIdAttr a) = true) →
     baseSort (d.domain.headD "") ∈ fieldKind M
   /-- An operator with a result in the kind of record fields (or of any kind) has no identity,
       except `_;_` on record fields. -/
-  semiOps : ∀ d ∈ M.ops, d.range ∈ fieldKind M ∨ d.range = "Universal" →
+  semiOps : ∀ d ∈ M.ops, baseSort d.range ∈ fieldKind M ∨ d.range = "Universal" →
     if d.name = "_;_" then d.range ≠ "Universal" ∧ d.domain ≠ [] ∧
         ∀ s ∈ d.domain, isKind s = false ∧ s ≠ "Universal" ∧ s ∈ fieldKind M
     else idN M d.name = false
   /-- Membership axioms say nothing about record fields. -/
-  mbs : ∀ q ∈ M.mbs, q.sort ∉ fieldKind M
+  mbs : ∀ q ∈ M.mbs, baseSort q.sort ∉ fieldKind M
 
 /-! ## The normal form -/
 
@@ -634,7 +635,7 @@ theorem norm_semi_own {M : Module} {os : List Obs} (hn : ∀ o ∈ os, NormalO M
     · simp [fin, hI, happ]
 
 theorem foreign_app {M : Module} {f : Name} {os : List Obs} {d : OpDecl} (hd : d ∈ M.ops)
-    (hn : d.name = f) (hr : d.range ∈ fieldKind M ∨ d.range = "Universal") (ht : f ≠ "_;_!") :
+    (hn : d.name = f) (hr : baseSort d.range ∈ fieldKind M ∨ d.range = "Universal") (ht : f ≠ "_;_!") :
     foreign M (.app f os) = false := by
   simp only [foreign, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq, ht, not_false_eq_true, true_and,
     Bool.and_eq_false_iff, bne_eq_false_iff_eq, List.all_eq_false]
@@ -643,7 +644,7 @@ theorem foreign_app {M : Module} {f : Name} {os : List Obs} {d : OpDecl} (hd : d
 
 /-- The observation of an application whose operator can produce record fields. -/
 theorem obs_app_own {M : Module} (hM : ObsOk M) {d : OpDecl} (hd : d ∈ M.ops)
-    (hr : d.range ∈ fieldKind M ∨ d.range = "Universal") {as : List Term}
+    (hr : baseSort d.range ∈ fieldKind M ∨ d.range = "Universal") {as : List Term}
     (h : d.name = "_;_" → ∀ a ∈ as, foreign M (obs M a) = false) :
     foreign M (obs M (.app d.name as)) = false := by
   have hs := hM.semiOps d hd hr
@@ -785,7 +786,7 @@ theorem axEq_obs {M : Module} (hM : ObsOk M) {t u : Term} : AxEq M t u → obs M
 
 /-- A term in the kind of record fields is not observed as foreign. -/
 theorem hasSort_obs {M : Module} (hM : ObsOk M) {t : Term} {s : Name} :
-    HasSort M t s → s ∈ fieldKind M → foreign M (obs M t) = false
+    HasSort M t s → baseSort s ∈ fieldKind M → foreign M (obs M t) = false
   | .const, _ => by unfold obs; split_ifs <;> simp [foreign]
   | .app (d := d) (f := f) (as := as) hd hn hl h _, hs => by
     subst hn
@@ -802,12 +803,12 @@ theorem hasSort_obs {M : Module} (hM : ObsOk M) {t : Term} {s : Name} :
     have hso := hM.semiOps d hd (.inr hr)
     simp only [hf, if_true] at hso
     exact (hso.1 hr).elim
-  | .sub h hs', hs => hasSort_obs hM h (hM.kind _ _ (.up hs' .refl) hs)
+  | .sub h hs', hs => hasSort_obs hM h (hM.kind _ _ ((SameKind.up hs' .refl).base hM.nk) hs)
   | .mb hq _, hs => (hM.mbs _ hq hs).elim
   | .ax h h', hs => by rw [axEq_obs hM h]; exact hasSort_obs hM h' hs
 theorem fits_obs {M : Module} (hM : ObsOk M) {t : Term} {s : Name} :
     Fits M t s → isKind s = false → s ≠ "Universal" → s ∈ fieldKind M → foreign M (obs M t) = false
-  | .sort _ _ h, _, _, hs => hasSort_obs hM h hs
+  | .sort hk _ h, _, _, hs => hasSort_obs hM h (by rwa [baseSort_sort hk])
   | .kind hk _ _ _, h1, _, _ => by simp [h1] at hk
   | .universal, _, h2, _ => (h2 rfl).elim
 theorem inKind_obs {M : Module} (hM : ObsOk M) {t : Term} {s : Name} :

@@ -123,7 +123,7 @@ theorem ren_mem {L ys : List Id} (h : (y, a) ∈ (ren L ys).exp) : ∃ i, ∃ (h
   exact ⟨i, by omega, by omega, he.1.symm, he.2.symm⟩
 
 theorem ren_ok {L ys : List Id} (hl : ys.length = L.length) : SubOk L ys (ren L ys) := by
-  refine ⟨rfl, fun x e h => ?_, fun x e h => ?_, fun y hy => ?_⟩
+  refine ⟨rfl, rfl, fun x e h => ?_, fun x e h => ?_, fun y hy => ?_⟩
   · obtain ⟨i, _, _, -, rfl⟩ := ren_mem h; rfl
   · obtain ⟨i, h₁, _, rfl, -⟩ := ren_mem h; exact List.getElem_mem _
   · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hy
@@ -158,9 +158,10 @@ theorem inst_inv {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀
     obtain ⟨⟨a, b⟩, hq, rfl⟩ := List.mem_map.mp hp
     exact ⟨a, (List.of_mem_zip hq).1, b, rfl⟩
   have hs : SubOk ys [] s := by
-    refine ⟨?_, fun x e h => core_of_data (isVal_data (g1 x e h).1), fun x e h => ?_, by simp⟩
+    refine ⟨?_, List.eq_nil_iff_forall_not_mem.mpr fun ⟨x, y⟩ h => ?_, fun x e h => core_of_data (isVal_data (g1 x e h).1), fun x e h => ?_, by simp⟩
     · refine List.eq_nil_iff_forall_not_mem.mpr fun ⟨x, t⟩ h => ?_
       obtain ⟨_, _, _, h⟩ := qmem (g3 x t h); cases h
+    · obtain ⟨_, _, h⟩ := g4 x y h; obtain ⟨_, _, _, h⟩ := qmem h; cases h
     · obtain ⟨-, t, h⟩ := g1 x e h
       obtain ⟨_, h, _, h'⟩ := qmem h; cases h'; exact h
   have hr := ren_ok (L := qv.map (·.1)) (ys := ys) (by simpa using hl)
@@ -234,7 +235,7 @@ theorem inst_ex {qv : List (Id × Typ)} {e arg : Exp} {cs : List Exp} (ht : ∀ 
   have sget : ∀ i (h₁ : i < ys.length) (h₂ : i < qv.length), (ys[i], η qv[i].1) ∈ s.exp := fun i h₁ h₂ =>
     List.mem_iff_getElem.mpr ⟨i, by simp [s]; omega, by simp [s]⟩
   have hs : SubOk ys [] s := by
-    refine ⟨rfl, fun x e h => ?_, fun x e h => ?_, by simp⟩
+    refine ⟨rfl, rfl, fun x e h => ?_, fun x e h => ?_, by simp⟩
     · obtain ⟨i, _, h₂, rfl, rfl⟩ := smem h; exact core_of_data (isVal_data (hη _ (List.getElem_mem h₂)).1)
     · obtain ⟨i, _, h, rfl, rfl⟩ := smem h; exact List.getElem_mem _
   have hr := ren_ok (L := qv.map (·.1)) (ys := ys) (by simpa using hl)

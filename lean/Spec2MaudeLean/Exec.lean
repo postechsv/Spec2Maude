@@ -94,6 +94,8 @@ structure PlainCtor (M : Module) (g R : Name) : Prop where
     d.name ≠ g ∧ ¬ SameKind M R (baseSort (d.domain.headD ""))
   iter : ∀ d ∈ M.ops, Attr.iter ∈ d.attrs → d.name ≠ g ∧ ∀ n, iterName d.name n ≠ g
   no_eq : ∀ e ∈ M.eqs, topOp e.lhs ≠ some g
+  nk : NoKindSub M
+  rk : isKind R = false
   mbs : ∀ q ∈ M.mbs, q.AppOf (· ≠ g)
 
 theorem forall₂_refl (M : Module) (as : List Term) : List.Forall₂ (AxEq M) as as := by
@@ -168,7 +170,9 @@ theorem PlainCtor.hasSort {M : Module} (hg : PlainCtor M g R) :
     exact hg.hasSort h'' bs hb
 theorem PlainCtor.inKind {M : Module} (hg : PlainCtor M g R) :
     InKind M t s → ∀ as, Hd g R t as → SameKind M R (baseSort s)
-  | .mk h hs, as, h' => (hg.hasSort h as h').trans' hs
+  | .mk h hs, as, h' => by
+    have := (hg.hasSort h as h').base hg.nk
+    rw [baseSort_sort hg.rk] at this; exact this.trans' hs
 end
 
 theorem topOp_subst_hd {p : Term} {σ : Subst} (hr : topOp p ≠ none) (h : Hd g R (p.subst σ) as) :

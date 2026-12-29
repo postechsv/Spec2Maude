@@ -26,6 +26,7 @@ structure RuleT (S : Store) (R : Rep) (Q Q' : TrP) (τ τ' : Typ) (qv : List (Id
   one : cs.length ≤ 1
   ins : insB (qv.map (·.1)) (.tup [lhs, rhs]) = true
   insc : ∀ c ∈ cs, insB (qv.map (·.1)) c = true
+  noc : noc (.tup [lhs, rhs]) = true ∧ ∀ c ∈ cs, noc c = true
   tl : Tr S R (qv.map (·.1)) Q false τ lhs [P] O₁
   tr : Tr S R (qv.map (·.1)) Q' false τ' rhs [P'] O₂
 
@@ -160,9 +161,13 @@ theorem rule_completeW {x : Id} {st : Stmt} {F' : List Id} {W : Exp → Prop}
     · exact (den_var hD).elim
   have hfn : ∀ y w w', ρ y w → ρ y w' → w = w' := by
     rintro y _ _ ⟨a, h, -, rfl⟩ ⟨b, h', -, rfl⟩; rw [hV'.fn y a b h h']
+  have hnoc : ∀ y a, V' y a → noc a = true := by
+    intro y a h
+    rcases hV'.val y a h with h1 | ⟨z, rfl⟩
+    exacts [noc_val h1, rfl]
   have hvv : IsVal (.tup [v, v']) := .tup _ (by simpa using ⟨enc_val ht, hv'⟩)
   have h1 : Den fr bi S (qv.map (·.1)) ρ (.tup [lhs, rhs]) (strip (.tup [v, v'])) := by
-    have h := den_evalTrue (premOk_if (hok (.if_ (.cmp (.poly .eq) e₂ (.tup [v, v']))) (by simp)))
+    have h := den_evalTrue (by simp only [noc, ins_noc hie hnoc hT.noc.1, noc_val hvv, Bool.true_and]; exact noc_val hvv) (premOk_if (hok (.if_ (.cmp (.poly .eq) e₂ (.tup [v, v']))) (by simp)))
     refine ins_den hie hV'.core hρ _ ?_
     cases h with
     | other h => simp [known] at h
@@ -174,7 +179,7 @@ theorem rule_completeW {x : Id} {st : Stmt} {F' : List Id} {W : Exp → Prop}
   have hcs : ∀ c ∈ cs, Den fr bi S (qv.map (·.1)) ρ c (.bool true) := by
     intro c hcm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hcm
-    refine ins_den (hic i hi (by omega)) hV'.core hρ _ (den_evalTrue (premOk_if (hok _ ?_)))
+    refine ins_den (hic i hi (by omega)) hV'.core hρ _ (den_evalTrue (ins_noc (hic i hi (by omega)) hnoc (hT.noc.2 _ (List.getElem_mem _))) (premOk_if (hok _ ?_)))
     exact List.mem_append_left _ (List.mem_map.mpr ⟨_, List.getElem_mem (by omega), rfl⟩)
   have hI := ext_il hR hU hF' hT.tl hdn v₀ tm hw₀ (enc_sameVal ht hs₀) (sameVal_strip hs₀ ▸ hDl)
   have hI' : ∀ o ∈ O₃, OccI fr bi S R (qv.map (·.1)) ρ o := by

@@ -233,7 +233,7 @@ theorem dr_stepJ {j : J} (h : Holds Fresh Bi j) : DRJ (Fresh := Fresh) (Bi := Bi
     · rw [allExp_append, allExp_append] at h' ⊢
       exact ⟨⟨h'.1.1, ha h'.1.2⟩, ha₂ h'.2⟩
     · have := Holds.stepExpmatch_ctx (qs₁ := []) (qs₂ := []) (qs₂' := []) (ems₁ := ‹List ExpMatch›)
-        hr rfl (fun _ h => by simp at h) hl' h₂ h₃
+        hr (fun q h => .inl ⟨q, h, rfl⟩) rfl (fun _ h => by simp at h) hl' h₂ h₃
       simpa using this
   all_goals first
     | trivial
@@ -539,7 +539,7 @@ theorem mj_stepJ {j : J} (h : Holds Fresh Bi j) : MJ j := by
           rw [inst_data hq, ← h2, hm', inst_data h1]
       · exact absurd h' var_noStep
   case stepArgmatch_ctx =>
-    rename_i S qs am s qs' ams' qs₂ qs₂' ams₂ ams₂' qs₁ ams₁ hin hl h₁ hl' h₂ h₃ ih
+    rename_i S qs am s qs' ams' qs₁ qs₂ qs₂' ams₂ ams₂' ams₁ hin _ hl h₁ hl' h₂ h₃ ih
     simp only [MJ] at ih ⊢
     intro hp hnd
     have hp₁ : ∀ p ∈ ams₁, PV p := fun p hp' => hp p (by simp [hp'])
@@ -888,7 +888,7 @@ def OGJ (g : Id) (clsg : List Clause) (y : Id) : J → Prop
 
 theorem og_stepJ (y : Id) {j : J} (h : Holds Fresh Bi j) : OGJ g clsg y j := by
   induction h
-  case stepExp_CALL_apply hl =>
+  case stepExp_CALL_apply hl _ =>
     simp only [OGJ]
     rintro ⟨qs, t, hl'⟩ ho
     cases ho with
@@ -938,7 +938,7 @@ theorem og_stepJ (y : Id) {j : J} (h : Holds Fresh Bi j) : OGJ g clsg y j := by
     cases ho with
     | mtch hc => exact ⟨.mtch fun c hc' => hc c (List.mem_cons_of_mem _ hc'), fun _ => ⟨_, rfl⟩⟩
   case stepExp_MATCH_guess =>
-    rename_i h₁ hv hn _ hd hl h₂ h₃ _ _ _ _ _ _ _ _ _
+    rename_i h₁ hv hn _ hd hl h₂ h₃ _ _ _ _ _ _ _ _ _ _
     simp only [OGJ]
     rintro _ ho
     cases ho with
@@ -960,7 +960,7 @@ theorem og_stepJ (y : Id) {j : J} (h : Holds Fresh Bi j) : OGJ g clsg y j := by
             OGS (g := g) (clsg := clsg) y y _) rfl (by simp) (fun _ => rfl) _ rfl hc₂
           cases he
           exact .fall hcl
-      · exact hc c (List.mem_cons_of_mem _ hc')
+      · simp at hc'
   case stepExp_MATCH_true =>
     simp only [OGJ]; rintro _ ho; cases ho
   case stepExp_MATCH_false =>
@@ -1000,19 +1000,6 @@ theorem og_stepJ (y : Id) {j : J} (h : Holds Fresh Bi j) : OGJ g clsg y j := by
       obtain rfl := getElem?_single hn
       obtain ⟨_, _, h'⟩ := stepArg_exp h
       exact absurd h' var_noStep
-  case stepClause_CLAUSE_ctx3 h ih =>
-    simp only [OGJ] at ih ⊢
-    rintro hl hc
-    cases hc with
-    | orig hp hr h₀ =>
-      obtain ⟨h1, h2⟩ := data_step h hr
-      obtain ⟨p₀, r₀, hm, e1, e2⟩ := h₀
-      exact .orig hp h1 ⟨p₀, r₀, hm, e1, h2.trans e2⟩
-    | fall hc₂ =>
-      obtain ⟨ho, hm⟩ := ih hl (.mtch hc₂)
-      obtain ⟨cls', rfl⟩ := hm ⟨_, rfl⟩
-      cases ho with
-      | mtch hc' => exact .fall hc'
   case stepClause_CLAUSE_ctx4 h _ _ =>
     simp only [OGJ]
     rintro _ hc
@@ -1863,8 +1850,7 @@ theorem vs_argD : ∀ a ∈ vs.map Arg.exp, ArgD a := by
 
 theorem gx_stepJ {j : J} (h : Holds Fresh Bi j) : GXJ S RX x vs j := by
   induction h
-  case stepExp_CALL_apply =>
-    rename_i h
+  case stepExp_CALL_apply h _ =>
     simp only [GXJ]
     rintro rfl
     refine ⟨fun _ _ he => (by cases he), ?_⟩
@@ -1930,7 +1916,7 @@ theorem gx_stepJ {j : J} (h : Holds Fresh Bi j) : GXJ S RX x vs j := by
     rintro bs cls ⟨rfl, rfl⟩ hb hc
     exact .mtch hb fun c hc' => hc c (List.mem_cons_of_mem _ hc')
   case stepExp_MATCH_guess =>
-    rename_i h₁ hv hn _ hd hl h₂ h₃ _ _ _ _ _ _ _ _ _
+    rename_i h₁ hv hn _ hd hl h₂ h₃ _ _ _ _ _ _ _ _ _ _
     simp only [GXJ]
     rintro rfl
     refine ⟨?_, fun _ he => (by cases he)⟩
@@ -1944,7 +1930,7 @@ theorem gx_stepJ {j : J} (h : Holds Fresh Bi j) : GXJ S RX x vs j := by
         obtain ⟨r', he, hr⟩ := gx_expprems hR hR' h₃ hgr; cases he
         exact .uncond (by omega) hp' hr
       | opn ho => exact .opn (open_guess hR hR' ho hv hn hd.2.1 hl h₂ h₃)
-    · exact hc c (List.mem_cons_of_mem _ hc')
+    · simp at hc'
   case stepExp_MATCH_true =>
     simp only [GXJ]
     rintro rfl
@@ -2033,28 +2019,12 @@ theorem gx_stepJ {j : J} (h : Holds Fresh Bi j) : GXJ S RX x vs j := by
         · rename_i hni; subst hni
           exact .inr ⟨q, q', (List.getElem?_eq_some_iff.mp hn).2, rfl, hqd, hqd', hs⟩
         · exact .inl rfl
-  case stepClause_CLAUSE_ctx3 =>
-    rename_i h ih
-    simp only [GXJ] at ih ⊢
-    rintro rfl bs hb hc
-    cases hc with
-    | uncond hl₀ hp hgr => exact .uncond hl₀ hp (gx_step_of hR hR' h ih hgr)
-    | opn ho =>
-      obtain ⟨qs₀, ps₀, r₀, he, hlen, ha, hnd, hv, hlive, hσ⟩ := ho
-      simp only [Clause.mk.injEq, ExpPrems.mk.injEq] at he
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      exact .opn ⟨_, _, _, rfl, hlen, ha, hnd, hv, hlive, fun σ hm => bok_step hR hR' h (hσ σ hm)⟩
   case stepClause_CLAUSE_ctx4 =>
     rename_i h _ _
     simp only [GXJ]
     rintro rfl bs hb hc
     cases hc with
-    | uncond => exact (no_stepPrems_nil h rfl).elim
-    | opn ho =>
-      obtain ⟨qs₀, ps₀, r₀, he, -⟩ := ho
-      simp only [Clause.mk.injEq, ExpPrems.mk.injEq] at he
-      obtain ⟨-, -, -, rfl⟩ := he
-      exact (no_stepPrems_nil h rfl).elim
+    | opn ho => obtain ⟨qs₀, ps₀, r₀, he, -⟩ := ho; simp at he
   all_goals first
     | trivial
     | (simp only [GXJ]; done)
@@ -2350,7 +2320,7 @@ theorem match_bind : ∀ (n : Nat) (vs pe : List Exp) (qs : List Param) (e fin :
           (qa ++ qb) (some ((vs'.map Arg.exp).zip (pe'.map Arg.exp)))) := by
         rw [hzip]
         have := Holds.stepArgmatch_ctx (qs₁ := qa) (qs₂ := qb) (qs₂' := qb) (ams₂ := []) (ams₂' := [])
-          (ams₁ := (vs'.map Arg.exp).zip (pe'.map Arg.exp)) hin rfl (params_id rfl hqb) rfl
+          (ams₁ := (vs'.map Arg.exp).zip (pe'.map Arg.exp)) hin (fun _ h => by simp at h) rfl (params_id rfl hqb) rfl
           (fun _ h => by simp at h) (fun _ h => by simp at h)
         simpa using this
       obtain ⟨e', he', hb'⟩ := bd_step (S := S) (Fresh := Fresh) rfl rfl hl'
@@ -2394,7 +2364,7 @@ theorem match_bind : ∀ (n : Nat) (vs pe : List Exp) (qs : List Param) (e fin :
           (some ((vs'.map Arg.exp).zip (pe'.map Arg.exp)))) := by
         rw [hzip]
         have := Holds.stepArgmatch_ctx (qs₁ := []) (qs₂ := qs) (qs₂' := qs) (ams₂ := []) (ams₂' := [])
-          (ams₁ := (vs'.map Arg.exp).zip (pe'.map Arg.exp)) hin rfl (params_id rfl hqs) rfl
+          (ams₁ := (vs'.map Arg.exp).zip (pe'.map Arg.exp)) hin (fun _ h => by simp at h) rfl (params_id rfl hqs) rfl
           (fun _ h => by simp at h) (fun _ h => by simp at h)
         simpa using this
       obtain ⟨e', he', hb'⟩ := bd_step (S := S) (Fresh := Fresh) rfl rfl hl' (.inl ⟨hp, rfl⟩) hv.1 hb
@@ -2545,7 +2515,7 @@ theorem varEval_complete {x : Id} {qs : List Param} {t : Typ} {cls₁ cls₂ : L
     (hc : VarCk S vs.length c) (hm : PM vs c) (ho : VarOut (Fresh := Fresh) (Bi := Bi) S vs c w)
     (hw : IsVal w) : CallEval Fresh Bi S x (vs.map .exp) w := by
   obtain ⟨fin, h, h'⟩ := match_first hv cls₁ h₁ hc hm ho
-  exact ⟨reduce_trans (reduce_one (.stepExp_CALL_apply hl)) (reduce_trans h h'), hw⟩
+  exact ⟨reduce_trans (reduce_one (.stepExp_CALL_apply hl fun e he => by obtain ⟨v, hv', h⟩ := List.mem_map.mp he; cases h; exact (hv _ hv').2)) (reduce_trans h h'), hw⟩
 
 end
 

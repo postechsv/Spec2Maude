@@ -76,13 +76,13 @@ theorem dead_stepJ {j : J} (h : Holds Fresh Bi j) : DeadJ j := by
     · exact expprems_dead h₂ hd' _ _
     · exact ⟨dead_iff.mpr fun c hc => hd c (.tail _ hc)⟩
   case stepExp_MATCH_match_fail => intro hd; rw [dead_iff] at hd ⊢; exact fun c hc => hd c (.tail _ hc)
-  case stepExp_MATCH_guess h₃ _ _ _ _ _ _ _ _ _ =>
+  case stepExp_MATCH_guess h₃ _ _ _ _ _ _ _ _ _ _ =>
     intro hd; rw [dead_iff] at hd ⊢
     obtain ⟨hd'⟩ := hd _ (.head _)
     intro c hc
     rcases List.mem_cons.mp hc with rfl | hc
     · exact expprems_dead h₃ hd' _ _
-    · exact hd c (.tail _ hc)
+    · simp at hc
   case stepExp_MATCH_true =>
     intro hd; rw [dead_iff] at hd
     obtain ⟨hd'⟩ := hd _ (.head _)
@@ -96,7 +96,6 @@ theorem dead_stepJ {j : J} (h : Holds Fresh Bi j) : DeadJ j := by
     exacts [hd c hc, ih (hd _ (List.mem_of_getElem? hn))]
   case stepClause_CLAUSE_ctx1 | stepClause_CLAUSE_ctx2 =>
     rintro ⟨hd'⟩; exact ⟨hd'⟩
-  case stepClause_CLAUSE_ctx3 ih => rintro ⟨hd'⟩; exact ⟨ih hd'⟩
   case stepClause_CLAUSE_ctx4 h₂ _ => rintro ⟨hd'⟩; exact ⟨dead_substS h₂ hd'⟩
   all_goals first
     | trivial
@@ -149,7 +148,7 @@ theorem mat_argJ {j : J} (h : Holds Fresh Bi j) : MatA Fresh Bi j := by
     obtain ⟨e, e', rfl, h, h'⟩ := toA_single he
     cases h; cases h'
     obtain ⟨a, b, c⟩ := h1 _ (.head _)
-    refine ⟨[], rfl, by simp [ExpPs], ?_, ⟨rfl, by simpa using a, by simp, by simp [evars]⟩, ⟨by simp, by simp⟩, by simp, fun η' η he _ => ?_⟩
+    refine ⟨[], rfl, by simp [ExpPs], ?_, ⟨rfl, rfl, by simpa using a, by simp, by simp [evars]⟩, ⟨by simp, by simp⟩, by simp, fun η' η he _ => ?_⟩
     · rintro x w ⟨_, _, _, h, _⟩; simp at h
     · simp only [Mat, List.forall_mem_singleton, ist]; exact he.1 _ _ (by simp)
   case stepArgmatch_EXP_exp h _ =>
@@ -157,7 +156,7 @@ theorem mat_argJ {j : J} (h : Holds Fresh Bi j) : MatA Fresh Bi j := by
     obtain ⟨e, e', rfl, h1, h2⟩ := toA_single he
     cases h1; cases h2
     exact ⟨_, rfl, dec_matJ h V hq hp⟩
-  case stepArgmatch_ctx hl h₁ hl' h₂ h₃ ih =>
+  case stepArgmatch_ctx _ hl h₁ hl' h₂ h₃ ih =>
     intro V ems he hq hp
     obtain ⟨e₁, e₂', rfl, rfl, he2⟩ := List.append_eq_map_iff.mp he
     obtain ⟨e, e₂, rfl, rfl, rfl⟩ := List.map_eq_cons_iff.mp he2
@@ -199,7 +198,7 @@ def ρv (η : Id → Exp) : Id → Exp → Prop := fun x w => w = η x
 
 /-- All values of the expression have a shape in `Q`. -/
 inductive Gd (Fresh : Id → Prop) (Bi : Builtins) (S : Store) (Q : Exp → Prop) : Exp → Prop
-  | body (hf : flat e = true) (h : ∀ w, Den Fresh Bi S [] (fun _ _ => False) e w → Q w) : Gd Fresh Bi S Q e
+  | body (h : ∀ w, Den Fresh Bi S [] (fun _ _ => False) e w → Q w) : Gd Fresh Bi S Q e
   | mt {ems : List ExpMatch} (hq : ExpPs qs) (hp : PP (QV Fresh Bi S qs) ems) (hf : flat b = true) (hr : ∀ c ∈ rest, DeadC c)
       (h : ∀ η, Mat η ems → ∀ w, Den Fresh Bi S [] (ρv η) b w → Q w) :
       Gd Fresh Bi S Q (.match_ (ems.map fun m => .exp m.1) (.mk qs (ems.map fun m => .exp m.2) (.mk b []) :: rest))
@@ -215,11 +214,51 @@ theorem expprems_flat {s : Subst} (h : SubstR Fresh (.expprems s (.mk b []) epr'
     obtain rfl := List.length_eq_zero_iff.mp hl.symm
     exact ⟨_, rfl, by simpa [subst_app_nil'] using h₂⟩
 
+theorem flat_nomP {n : ℕ} (ih : ∀ {e : Exp}, sizeOf e ≤ n → flat e = true → nom e = true) : ∀ {p : Path}, sizeOf p ≤ n → flatP p = true → nomP p = true
+  | .root, _, _ => rfl
+  | .the p, hn, h | .dot p _, hn, h | .proj p _, hn, h => flat_nomP ih (p := p) (by simp at hn; omega) (by simpa [flatP] using h)
+  | .idx p i, hn, h => by
+    simp only [flatP, nomP, Bool.and_eq_true] at h ⊢; simp at hn; exact ⟨flat_nomP ih (by omega) h.1, ih (by omega) h.2⟩
+  | .slice p a b, hn, h => by
+    simp only [flatP, nomP, Bool.and_eq_true] at h ⊢; simp at hn; exact ⟨⟨flat_nomP ih (by omega) h.1.1, ih (by omega) h.1.2⟩, ih (by omega) h.2⟩
+
+theorem flat_nomN : ∀ (n : ℕ) {e : Exp}, sizeOf e ≤ n → flat e = true → nom e = true := by
+  intro n
+  induction n with
+  | zero => intro e h; cases e <;> simp at h
+  | succ n ih =>
+    intro e hn h
+    cases e with
+    | tup es | list es =>
+      simp only [flat, flatL_iff] at h; simp only [nom, nomL_iff]; simp at hn
+      intro e he; have := List.sizeOf_lt_of_mem he; exact ih (by omega) (h e he)
+    | call x as =>
+      simp only [flat] at h; obtain ⟨es, rfl, h2⟩ := flatA_iff.mp h
+      simp only [nom, nomA_iff]; simp at hn
+      intro e he; have h1 := List.sizeOf_lt_of_mem he; simp at h1
+      exact ih (by omega) (h2 e (by simpa using he))
+    | un | inj | len | sel | cvt | lift => simp only [flat] at h; simp only [nom] <;> (simp at hn; exact ih (by omega) h)
+    | opt o => cases o with
+      | none => rfl
+      | some e => simp only [flat] at h; simp only [nom]; simp at hn; exact ih (by omega) h
+    | bin | cmp | cat | mem => simp only [flat, nom, Bool.and_eq_true] at h ⊢ <;> (simp at hn; exact ⟨ih (by omega) h.1, ih (by omega) h.2⟩)
+    | str t fs =>
+      simp only [flat, flatF_iff] at h; simp only [nom, nomF_iff]
+      intro f hf; have := List.sizeOf_lt_of_mem hf
+      have h3 : sizeOf f.e < sizeOf f := by cases f; simp [ExpField.e]; omega
+      simp at hn; exact ih (by omega) (h f hf)
+    | acc e p => simp only [flat, nom, Bool.and_eq_true] at h ⊢; simp at hn; exact ⟨ih (by omega) h.1, flat_nomP ih (by omega) h.2⟩
+    | upd a p b | ext a p b => simp only [flat, nom, Bool.and_eq_true] at h ⊢; simp at hn; exact ⟨⟨ih (by omega) h.1.1, flat_nomP ih (by omega) h.1.2⟩, ih (by omega) h.2⟩
+    | iter | match_ | sub => simp [flat] at h
+    | _ => rfl
+
+theorem flat_nom (h : flat e = true) : nom e = true := flat_nomN _ le_rfl h
+
 /-- Putting the values of `s` back into a body. -/
-theorem den_back {s : Subst} (hs : s.typ = []) (hd : ∀ x a, (x, a) ∈ s.exp → isData a = true) (hf : flat b = true)
+theorem den_back {s : Subst} (hs : s.typ = []) (hfn : s.fun_ = []) (hd : ∀ x a, (x, a) ∈ s.exp → isData a = true) (hf : flat b = true)
     (h : SubstR Fresh (.exp s b b')) (he : Ext s η' η) (hD : Den Fresh Bi S [] (ρv η') b' w) : Den Fresh Bi S [] (ρv η) b w := by
   have := den_subst (L := s.exp.map Prod.fst) h
-    ⟨hs, fun x e h => core_of_data (hd x e h), fun x e h => List.mem_map_of_mem (f := Prod.fst) h, by simp⟩ hD
+    ⟨hs, hfn, fun x e h => core_of_data (hd x e h), fun x e h => List.mem_map_of_mem (f := Prod.fst) h, by simp⟩ (flat_nom hf) hD
   refine den_flat (this.mono fun x w hx => ?_) hf
   rcases hx with ⟨e, h1, h2⟩ | ⟨h1, h2⟩
   · rw [ρv, he.1 x e h1]; exact h2.data_eq (hd x e h1)
@@ -233,7 +272,7 @@ theorem mat_empty {ems : List ExpMatch} (h : ems = []) : Mat η ems := by subst 
 
 theorem gd_step (hg : Gd Fresh Bi S Q e) (h : Holds Fresh Bi (.stepExp S e (some e'))) : Gd Fresh Bi S Q e' := by
   cases hg with
-  | body hf hQ => exact .body (flat_step h hf) fun w hD => hQ w (den_step h hD)
+  | body hQ => exact .body fun w hD => hQ w (den_step h hD)
   | dead hd => exact .dead (dead_stepJ h hd)
   | @mt qs b rest ems hq hp hf hr hQ =>
     have hzip : ∀ ems : List ExpMatch, (ems.map fun m => Arg.exp m.1).zip (ems.map fun m => .exp m.2) = ems.map toA := by
@@ -251,17 +290,21 @@ theorem gd_step (hg : Gd Fresh Bi S Q e) (h : Holds Fresh Bi (.stepExp S e (some
       obtain ⟨b', rfl, hb⟩ := expprems_flat h₂
       rw [h1, h2]
       refine .mt hd.ps ⟨fun p h => ?_, hd.pp.2⟩ (flat_subst hb hd.ms.data hf) (fun c hc => ?_) fun η' hm w hD =>
-        hQ _ (hd.mat η' _ (back_ext hd.ms.nd η') hm) w (den_back hd.ms.typ hd.ms.data hf hb (back_ext hd.ms.nd η') hD)
+        hQ _ (hd.mat η' _ (back_ext hd.ms.nd η') hm) w (den_back hd.ms.typ hd.ms.fn hd.ms.data hf hb (back_ext hd.ms.nd η') hD)
       · obtain ⟨a, b, c⟩ := hd.pp.1 p h; exact ⟨a, b, c.mono hd.qv⟩
       · obtain rfl := List.mem_singleton.mp hc; exact ⟨hdead _⟩
     | stepExp_MATCH_match_fail => exact .dead (hdead _)
-    | @stepExp_MATCH_guess _ s _ as' as'' _ _ _ _ _ _ _ _ h₁ hv hn ht hd hl h₂ h₃ _ _ _ _ _ =>
+    | @stepExp_MATCH_guess _ s _ as' as'' _ _ _ _ _ _ _ _ h₁ hv hn ht hd hl h₂ h₃ _ _ _ _ _ _ =>
       subst hA hB
       obtain ⟨b', he, hb⟩ := expprems_flat h₃
       cases he
       have hst : s.typ = [] := by
         rw [List.eq_nil_iff_forall_not_mem]; rintro ⟨x, t⟩ h
         have := hq _ (hd.1 x t h); simp [isExpParam] at this
+      have hsf : s.fun_ = [] := by
+        rw [List.eq_nil_iff_forall_not_mem]; rintro ⟨x, y⟩ h
+        obtain ⟨_, _, h⟩ := hd.2.1 x y h
+        have := hq _ h; simp [isExpParam] at this
       have hsd : ∀ x a, (x, a) ∈ s.exp → isData a = true := fun x a h => isVal_data (hv x a h).1
       have hl' : ems.length = as''.length := by simpa using hl
       have hs := all2_map hl' h₂
@@ -284,8 +327,8 @@ theorem gd_step (hg : Gd Fresh Bi S Q e) (h : Holds Fresh Bi (.stepExp S e (some
       have key : ∀ i (h₁ : i < ems.length) (h₂ : i < ems'.length), _ := fun i h₁ h₂ =>
         pat_subst hsd (hp.1 _ (List.getElem_mem h₁)).2.1 (hF i h₁ h₂).2
       refine .mt (by simp [ExpPs]) ⟨fun p h => ?_, hp.2.sublist (flatMap_sublist hlen fun i h₁ h₂ => (key i h₁ h₂).2.1)⟩
-        (flat_subst hb hsd hf) hr fun η' hm w hD =>
-        hQ _ (fun p h => ?_) w (den_back hst hsd hf hb (back_ext hn η') hD)
+        (flat_subst hb hsd hf) (fun c hc => by simp at hc) fun η' hm w hD =>
+        hQ _ (fun p h => ?_) w (den_back hst hsf hsd hf hb (back_ext hn η') hD)
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
         obtain ⟨a, b, c⟩ := hp.1 _ (List.getElem_mem (hlen ▸ hi))
         rw [(hF i (hlen ▸ hi) hi).1]
@@ -299,7 +342,7 @@ theorem gd_step (hg : Gd Fresh Bi S Q e) (h : Holds Fresh Bi (.stepExp S e (some
         exact hm _ (List.getElem_mem _)
     | stepExp_MATCH_true =>
       have : ems = [] := by simpa using hA
-      exact .body hf fun w hD => hQ (fun _ => .bool true) (mat_empty this) w (hD.mono fun _ _ h => h.elim)
+      exact .body fun w hD => hQ (fun _ => .bool true) (mat_empty this) w (hD.mono fun _ _ h => h.elim)
     | @stepExp_MATCH_ctx1 _ _ _ _ _ n hn h =>
       subst hA hB
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hn
@@ -378,10 +421,6 @@ theorem gd_step (hg : Gd Fresh Bi S Q e) (h : Holds Fresh Bi (.stepExp S e (some
               split at this
               · rename_i h; subst h; rw [← a3]; exact this
               · exact this
-        | stepClause_CLAUSE_ctx3 h =>
-          subst hA hB
-          exact .mt hq hp (flat_step h hf) hr fun η hm w hD => hQ η hm w (den_step h hD)
-        | stepClause_CLAUSE_ctx4 h _ => exact (DefIL.no_stepPrems_nil h rfl).elim
 
 theorem gd_reduce {j : J} (h : Holds Fresh Bi j) : ∀ e v, j = .reduceExp S e (some v) → Gd Fresh Bi S Q e → Gd Fresh Bi S Q v := by
   induction h with
@@ -391,7 +430,7 @@ theorem gd_reduce {j : J} (h : Holds Fresh Bi j) : ∀ e v, j = .reduceExp S e (
 
 theorem gd_val (hg : Gd Fresh Bi S Q v) (hv : IsVal v) : Q (strip v) := by
   cases hg with
-  | body _ h => exact h _ (.data (isVal_data hv))
+  | body h => exact h _ (.data (isVal_data hv))
   | mt => cases hv
   | dead h => obtain ⟨_, _, rfl, _⟩ := h.inv; cases hv
 
@@ -405,7 +444,7 @@ theorem call_reduce {ps₀ : List Param} {t₀ : Typ} {cls : List Clause} (hx : 
     rintro as v ⟨⟩ hd hp hv
     generalize hA : as.map Arg.exp = as₀ at h₁
     cases h₁ with
-    | stepExp_CALL_apply h =>
+    | stepExp_CALL_apply h _ =>
       rw [hx] at h; cases h; subst hA
       exact gd_val (gd_reduce h₂ _ _ rfl (hg as hd hp)) hv
     | stepExp_CALL_builtin h => rw [hx] at h; cases h; exact absurd rfl hc

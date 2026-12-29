@@ -29,6 +29,7 @@ structure ReqOp (M : Module) (g R h : Name) (e : Term) : Prop where
   range : ∀ d ∈ M.ops, d.name = g → d.range = R
   poly : R ≠ "Universal"
   base : baseSort R = R
+  nk : NoKindSub M
   gax : ∀ d ∈ M.ops, d.name = g → Attr.assoc ∉ d.attrs ∧ Attr.comm ∉ d.attrs ∧ ¬ IsSpecial d ∧
     ∀ e, Attr.id e ∉ d.attrs ∧ Attr.leftId e ∉ d.attrs ∧ Attr.rightId e ∉ d.attrs
   iter : ∀ d ∈ M.ops, Attr.iter ∈ d.attrs → d.name ≠ g ∧ d.name ≠ h ∧
@@ -411,7 +412,9 @@ theorem ReqOp.fits (hg : ReqOp M g R h e) :
   | .universal, _, _, h2 => (h2 rfl).elim
 theorem ReqOp.inKind (hg : ReqOp M g R h e) :
     InKind M t s → (Nil h e t ∨ ∃ a, Pad g h e t a) → SameKind M R (baseSort s)
-  | .mk h' hs, hp => (hg.hasSort h' hp).trans' hs
+  | .mk h' hs, hp => by
+    have := (hg.hasSort h' hp).base hg.nk
+    rw [hg.base] at this; exact this.trans' hs
 end
 
 /-! ## Removing the padding -/
@@ -491,7 +494,8 @@ theorem collapse {d : OpDecl} (hd : d ∈ M.ops) (hn : d.name = h) (ha : Attr.as
 theorem ReqOp.nilKind (hg : ReqOp M g R h e) {d : OpDecl}
     (hk : SameKind M R (baseSort (d.domain.headD ""))) : InKind M e (d.domain.headD "") := by
   obtain ⟨c, s, rfl, hs, -⟩ := hg.econst
-  exact .mk .const (hs.symm'.trans' hk)
+  have := hs.base hg.nk; rw [hg.base] at this
+  exact .mk .const (this.symm'.trans' hk)
 
 theorem Nil.axEq (hg : ReqOp M g R h e) (hx : Nil h e x) : AxEq M x e := by
   obtain ⟨d, hd, hn, ha, hi, hk⟩ := hg.hdecl
@@ -775,7 +779,7 @@ theorem relCorrect_of_rules {x : Id} {r : RelDef} {τ τ' : Typ} {g R h rs : Nam
   have h₁ : (relComps r.t).take 1 = [τ] := by simp [hτ]
   have h₂ : outTyp r 1 = τ' := by simp [outTyp, hτ]
   have kind : ∀ {v tv}, c.enc τ' v tv → InKind M tv R := fun h =>
-    .mk (hrs _ _ h) (by rw [hg.base]; exact hrk)
+    .mk (hrs _ _ h) (hrk.base hg.nk)
   -- what a sequence of transitions from the request reaches
   have reach : ∀ {v t t₀ w}, V x [v] → c.enc τ v t → E.red (.app g [t]) = some t₀ → RJ M E (.star t₀ w) →
       AxEq M (.app g [t]) w ∨ ∃ v' tv, c.enc τ' v' tv ∧ AxEq M w tv ∧

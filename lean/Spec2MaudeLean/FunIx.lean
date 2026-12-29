@@ -1,4 +1,4 @@
-import Spec2MaudeLean.FunSk
+import Spec2MaudeLean.FunAt
 import Spec2MaudeLean.RuleCb
 
 /-!
@@ -30,27 +30,29 @@ theorem notKindB_sound {M : Module} (h : notKindB M a b = true) : ¬ SameKind M 
   exact h3 ((kind_closed (K := kindSet M a 12) (fun p hp => by have := List.all_eq_true.mp h2 p hp; simpa using this) hs).mp h1)
 
 /-- `ex d`: the arguments never fit the declaration `d`. -/
-def freeOpB (M : Module) (g : Name) (ex : OpDecl → Bool) : Bool :=
-  (M.ops.all fun d => d.name != g || (!(d.attrs.any fun a => a.isAssoc || a.isComm || a.isSpecial) && d.range != "Universal")) &&
+def freeOpNB (M : Module) (g : Name) (ex : OpDecl → Bool) : Bool :=
+  (M.ops.all fun d => d.name != g || (!(d.attrs.any fun a => a.isAssoc || a.isComm) && d.range != "Universal")) &&
   (M.ops.all fun d => !d.attrs.any Attr.isId ||
-    (d.name != g && M.ops.all fun d' => d'.name != g || ex d' || notKindB M d'.range (baseSort (d.domain.headD "")))) &&
+    (d.name != g && M.ops.all fun d' => d'.name != g || ex d' || notKindB M (baseSort d'.range) (baseSort (d.domain.headD "")))) &&
   (M.ops.all fun d => !d.attrs.any Attr.isIter || (d.name != g && !iterPrefixed d.name g)) &&
-  M.mbs.all (Mb.appB fun f => f != g)
+  M.mbs.all (Mb.appB fun f => f != g) && M.subsorts.all fun p => !isKind p.1 && !isKind p.2
 
-theorem freeOpB_sound {M : Module} {ex : OpDecl → Bool} {P : List Term → Prop} (h : freeOpB M g ex = true)
-    (hP : ∀ as bs, List.Forall₂ (AxEq M) as bs → P as → P bs) (hx : ∀ d ∈ M.ops, ex d = true → ∀ as, P as → ¬ ArgsFit M d as) : FreeOp M g P := by
-  simp only [freeOpB, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
-  have k1 : ∀ d ∈ M.ops, d.name = g → (∀ a ∈ d.attrs, a.isAssoc = false ∧ a.isComm = false ∧ a.isSpecial = false) ∧ d.range ≠ "Universal" := by
+def freeOpB (M : Module) (g : Name) (ex : OpDecl → Bool) : Bool :=
+  freeOpNB M g ex && M.ops.all fun d => d.name != g || !d.attrs.any Attr.isSpecial
+
+theorem freeOpNB_sound {M : Module} {ex : OpDecl → Bool} {P : List Term → Prop} (h : freeOpNB M g ex = true)
+    (hP : ∀ as bs, List.Forall₂ (AxEq M) as bs → P as → P bs) (hx : ∀ d ∈ M.ops, ex d = true → ∀ as, P as → ¬ ArgsFit M d as) : FreeOpN M g P := by
+  simp only [freeOpNB, Bool.and_eq_true, List.all_eq_true] at h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  have k1 : ∀ d ∈ M.ops, d.name = g → (∀ a ∈ d.attrs, a.isAssoc = false ∧ a.isComm = false) ∧ d.range ≠ "Universal" := by
     intro d hd hn
     have := h1 d hd
     simp only [hn, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_false, Bool.or_eq_true, not_or,
       Bool.not_eq_true, bne_iff_ne, ne_eq] at this
     exact ⟨fun a ha => by have := this.1 a ha; tauto, this.2⟩
-  refine ⟨hP, fun d hd hn h => ?_, fun d hd hn h => ?_, fun d hd hn ⟨_, h⟩ => ?_, fun d hd hn => (k1 d hd hn).2, fun d hd e he => ?_, fun d hd hi => ?_, fun q hq => ?_⟩
+  refine ⟨hP, fun d hd hn h => ?_, fun d hd hn h => ?_, fun d hd hn => (k1 d hd hn).2, fun d hd e he => ?_, fun d hd hi => ?_, fun q hq => ?_, fun p hp => by simpa using h5 p hp⟩
   · have := (k1 d hd hn).1 _ h; simp [Attr.isAssoc] at this
   · have := (k1 d hd hn).1 _ h; simp [Attr.isComm] at this
-  · have := (k1 d hd hn).1 _ h; simp [Attr.isSpecial] at this
   · have h5 := h2 d hd
     have h6 : d.attrs.any Attr.isId = true := by
       rcases he with he | he | he <;> exact List.any_eq_true.mpr ⟨_, he, rfl⟩
@@ -67,6 +69,14 @@ theorem freeOpB_sound {M : Module} {ex : OpDecl → Bool} {P : List Term → Pro
   · obtain ⟨f, as, h5, h6⟩ := Mb.appB_sound (h4 q hq)
     exact ⟨f, as, h5, by simpa using h6⟩
 
+theorem freeOpB_sound {M : Module} {ex : OpDecl → Bool} {P : List Term → Prop} (h : freeOpB M g ex = true)
+    (hP : ∀ as bs, List.Forall₂ (AxEq M) as bs → P as → P bs) (hx : ∀ d ∈ M.ops, ex d = true → ∀ as, P as → ¬ ArgsFit M d as) : FreeOp M g P := by
+  rw [freeOpB, Bool.and_eq_true] at h
+  refine ⟨freeOpNB_sound h.1 hP hx, fun d hd hn ⟨a, h'⟩ => ?_⟩
+  have := List.all_eq_true.mp h.2 d hd
+  simp only [hn, bne_self_eq_false, Bool.false_or, Bool.not_eq_true', List.any_eq_false] at this
+  exact absurd rfl (this _ h')
+
 /-! ## The equations of `_[_]` and `#rat` -/
 
 /-- A pattern that is no sequence of `SpectecTerminals`: of another kind, or below an operator with axioms. -/
@@ -82,16 +92,12 @@ def idxEqB (M : Module) (K : List Name) : Term → Bool
   | _ => false
 
 def ratEqB : Term → Bool
-  | .app "#rat" [.app f _] => f != "_[_]"
+  | .app "#rat" [.app f _] => f != "_[_]" && f != "__"
   | _ => false
-
-/-- The declaration `d` is for a first argument of another kind. -/
-def exB (K : List Name) (d : OpDecl) : Bool :=
-  match d.domain with | s :: _ => !isKind s && s != "Universal" && !K.contains s | [] => true
 
 def skTests (M : Module) (K : List Name) (e : Term) : List (String × Bool) :=
   [("K", K.contains RuleTr.STs && M.subsorts.all fun p => K.contains p.1 == K.contains p.2),
-   ("free _[_]", freeOpB M "_[_]" (exB K)), ("free #rat", freeOpB M "#rat" fun _ => false),
+   ("free _[_]", freeB M K "__" "_[_]" && (M.ops.all fun d => d.name != "_[_]" || !d.attrs.any Attr.isSpecial) && seqEqB M "__" e), ("free #rat", freeOpB M "#rat" fun _ => false),
    ("eqs _[_]", M.eqs.all fun q => decide (topOp q.lhs ≠ some "_[_]") || idxEqB M K q.lhs),
    ("eqs #rat", M.eqs.all fun q => decide (topOp q.lhs ≠ some "#rat") || ratEqB q.lhs),
    ("down", downB M "__" e [] (downC M none 6 [RuleTr.ST]) && (downC M none 6 [RuleTr.ST]).contains RuleTr.ST && !isKind RuleTr.ST)]
@@ -100,10 +106,6 @@ def skB (M : Module) (K : List Name) (e : Term) : Bool := (skTests M K e).all (�
 
 section
 variable {M : Module} {E : Engine} {R : Rep} {K : List Name}
-
-/-- The first argument is a sequence. -/
-def SeqArg (M : Module) (K : List Name) (R : Rep) (as : List Term) : Prop :=
-  ∃ a rest ts, as = a :: rest ∧ Seq M STs "__" R.nilT (freeB M K "__" · = true) a ts
 
 structure Sk (M : Module) (E : Engine) (R : Rep) (K : List Name) : Prop where
   hN : Na M E R (freeB M K "__" · = true)
@@ -118,23 +120,10 @@ theorem kind {s : Name} (hs : SameKind M STs s) : s ∈ K := by
   simp only [skB, skTests, List.all_cons, Bool.and_eq_true, List.contains_eq_mem, decide_eq_true_eq] at this
   exact (kind_closed (K := K) (fun p hp => by have := List.all_eq_true.mp this.1.2 p hp; simpa using this) hs).mp this.1.1
 
-theorem freeI : FreeOp M "_[_]" (SeqArg M K R) := by
+theorem idxF : freeB M K "__" "_[_]" = true ∧ (∀ d ∈ M.ops, d.name = "_[_]" → ¬ IsSpecial d) ∧ SeqEq M "__" R.nilT := by
   have hb := h.hb
-  simp only [skB, skTests, List.all_cons, Bool.and_eq_true] at hb
-  refine freeOpB_sound hb.2.1 ?_ ?_
-  · rintro _ bs he ⟨a, rest, ts, rfl, hs⟩
-    cases he with
-    | cons h1 _ =>
-      obtain ⟨us, h2, -⟩ := (h.hN.sm.keep h1).1 ts hs
-      exact ⟨_, _, us, rfl, h2⟩
-  · rintro d - hx as ⟨a, rest, ts, rfl, hs⟩ ⟨hl, hf⟩
-    unfold exB at hx
-    split at hx
-    · rename_i s l hd
-      simp only [Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq, List.contains_eq_mem, decide_eq_false_iff_not] at hx
-      have := h.hN.sm.fits (hf 0 a s rfl (by rw [hd]; rfl)) hs hx.1.1 hx.1.2
-      exact hx.2 (h.kind this)
-    · rename_i hd; rw [hd] at hl; simp at hl
+  simp only [skB, skTests, List.all_cons, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, Bool.not_eq_true'] at hb
+  exact ⟨hb.2.1.1.1, fun d hd hn => notSpecial ((hb.2.1.1.2 d hd).resolve_left fun h => h hn), seqEqB_sound hb.2.1.2⟩
 
 theorem freeR : FreeOp M "#rat" fun _ => True := by
   have hb := h.hb
@@ -189,12 +178,8 @@ theorem canI (ha : Seq M STs "__" R.nilT (freeB M K "__" · = true) a ts) (hc : 
     have := hb.2.2.2.2.2.1
     simp only [List.contains_eq_mem, decide_eq_true_eq, Bool.not_eq_true'] at this
     exact ⟨downB_sound this.1.1, this.1.2, this.2⟩
-  refine h.freeI.canonical h.hN.hE h.hN.hf.eqRooted ?_ ⟨a, [b], ts, rfl, ha⟩ (by simp [hc, hd]) ?_
-  · intro q hq ht
-    have := h.lhsI hq ht
-    unfold idxEqB at this; split at this
-    · rename_i hl; exact ⟨_, hl⟩
-    · cases this
+  obtain ⟨f1, f2, f3⟩ := h.idxF
+  refine h.hN.sm.canonicalA h.hN.hE f3 f1 f2 (by simp [hc, hd]) ?_
   · intro q hq ps σ hl hσ hv hm
     have h1 := h.lhsI hq (by rw [hl]; rfl)
     rw [hl] at h1 hv
@@ -255,8 +240,16 @@ theorem canR (ha : Seq M STs "__" R.nilT (freeB M K "__" · = true) a ts) (hc : 
       simp only [Term.substs, Term.subst] at hm
       cases hm with
       | cons h2 _ =>
-        obtain ⟨cs, h6, -⟩ := (h.freeI.axEq h2).2 _ rfl ⟨a, [b], ts, rfl, ha⟩
-        simp only [Term.app.injEq] at h6; simp [h6.1] at h1
+        simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at h1
+        obtain ⟨us, h6, -⟩ := (h.hN.sm.keep h2).2 _ (.atom (.app h.idxF.1))
+        rcases h6.app_inv h.hN.sm with ⟨-, h7⟩ | ⟨h7, -⟩
+        · obtain ⟨us', h8, h9⟩ := (h.hN.sm.keep h2).1 _ h6
+          subst h7
+          have h10 := h8.atom_inv h.hN.sm (.app h.idxF.1)
+          subst h10
+          cases h9 with
+          | cons h9 _ => cases h9; exact h1.1 rfl
+        · exact h1.2 h7
     · cases h1
 
 end Sk

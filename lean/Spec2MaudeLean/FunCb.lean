@@ -1,4 +1,5 @@
 import Spec2MaudeLean.FunFn
+import Spec2MaudeLean.FunXc
 
 /-!
 # The test for a definition with one clause (step H7 of `PLAN.md`)
@@ -18,130 +19,12 @@ open Formal Maude DefIL DefMaude Encode RelEv Goal
 set_option autoImplicit true
 set_option relaxedAutoImplicit true
 
-/-! ## Bodies -/
-
-def isNative (R : Rep) (τ : Typ) : Bool := match R.clsOf τ with | .native => true | _ => false
-theorem isNative_iff : isNative R τ = true ↔ R.clsOf τ = .native := by unfold isNative; split <;> simp_all
-def isOther (R : Rep) (τ : Typ) : Bool := match R.clsOf τ with | .other => true | _ => false
-theorem isOther_eq (h : isOther R τ = true) : R.clsOf τ = .other := by unfold isOther at h; split at h <;> simp_all
-
-def findO (O : List VE) (y : Id) (X s : Name) : Option VE := O.find? fun v => v.y == y && v.X == X && v.s == s
-theorem findO_mem (h : findO O y X s = some v) : v ∈ O ∧ v.y = y ∧ v.X = X ∧ v.s = s := by
-  have h1 := List.find?_some h
-  simp only [Bool.and_eq_true, beq_iff_eq] at h1
-  exact ⟨List.mem_of_find?_eq_some h, h1.1.1, h1.1.2, h1.2⟩
-
-def structS (R : Rep) (x : Id) : Option (List (Formal.Atom × Typ)) := match R.shape x with | some (.struct fs) => some fs | _ => none
-theorem structS_eq (h : structS R x = some fs) : R.shape x = some (.struct fs) := by unfold structS at h; split at h <;> simp_all
-
-def accC (R : Rep) (O : List VE) : Exp → Term → Option Typ
-  | .var y, .var X s => (findO O y X s).map (·.τ)
-  | .acc e (.dot .root a), .app "_._" [P, K] => match accC R O e P with
-    | some (.var x _) => match structS R x with
-      | some fs => match fs.find? fun p => decide (p.1 = a) with
-        | some p => if tEq K (qid a) && !isNative R p.2 then some p.2 else none
-        | none => none
-      | none => none
-    | _ => none
-  | _, _ => none
-
-theorem accC_sound : ∀ {e P τ}, accC R O e P = some τ → AccT R O τ e P := by
-  intro e P
-  fun_induction accC R O e P with
-  | case1 y X s =>
-    intro τ h
-    obtain ⟨v, h1, rfl⟩ := Option.map_eq_some_iff.mp h
-    obtain ⟨h2, rfl, rfl, rfl⟩ := findO_mem h1
-    exact .var h2
-  | case2 e a P K x as h1 fs h2 p h3 h4 ih =>
-    intro τ h; cases h
-    simp only [Bool.and_eq_true, Bool.not_eq_true'] at h4
-    obtain rfl := (tEq_iff _ _).mp h4.1
-    obtain ⟨i, hi, h5⟩ := List.getElem_of_mem (List.mem_of_find?_eq_some h3)
-    have h6 := List.find?_some h3
-    simp only [decide_eq_true_eq] at h6; subst h6
-    refine .dot (i := i) (ih h1) (structS_eq h2) (by rw [List.getElem?_eq_getElem hi, h5]) fun hn => ?_
-    rw [isNative_iff.mpr hn] at h4; cases h4.2
-  | _ => intro τ h; cases h
-
-/-- The variable of an index. -/
-def ixV (R : Rep) (O : List VE) : Exp → Term → Bool
-  | .sel (.acc (.var y) (.proj .root m)) 0, .var X s => match findO O y X s with
-    | some v => match v.τ with | .var z _ => (match natTyB R 8 z with | some m' => decide (m' = m) | none => false) | _ => false
-    | none => false
-  | _, _ => false
-
-theorem ixV_sound (h : ixV R O e P = true) : ∃ v ∈ O, ∃ m, IxV R v.τ m ∧ e = .sel (.acc (.var v.y) (.proj .root m)) 0 ∧ P = .var v.X v.s := by
-  unfold ixV at h; split at h
-  · split at h
-    · rename_i v h1
-      obtain ⟨h2, rfl, rfl, rfl⟩ := findO_mem h1
-      split at h
-      · rename_i z as h3
-        split at h
-        · rename_i m' h4
-          simp only [decide_eq_true_eq] at h; subst h
-          refine ⟨v, h2, _, fun w t he => ?_, rfl, rfl⟩
-          rw [h3] at he
-          obtain ⟨t₀, n, h5, h6⟩ := (natTyB_sound h4 _ _ _).mp he
-          exact ⟨n, t₀, h5, h6⟩
-        · cases h
-      · cases h
-    · cases h
-  · cases h
-
-def ixC (R : Rep) (O : List VE) (i : Exp) (I : Term) : Bool :=
-  ixV R O i I || match i, I with
-  | .acc e (.idx .root j), .app "#rat" [.app "_[_]" [P, J]] => ixV R O j J && match accC R O e P with
-    | some (.iter τ .star) => isNative R τ && alNatB R 8 τ
-    | _ => false
-  | _, _ => false
-
-theorem ixC_sound (h : ixC R O i I = true) : IxT R O i I := by
-  unfold ixC at h; rw [Bool.or_eq_true] at h
-  rcases h with h | h
-  · obtain ⟨v, h1, m, h2, rfl, rfl⟩ := ixV_sound h; exact .var h1 h2
-  · split at h
-    · rw [Bool.and_eq_true] at h
-      obtain ⟨h1, h2⟩ := h
-      obtain ⟨v, h0, m, h3, rfl, rfl⟩ := ixV_sound h1
-      split at h2
-      · rename_i h4
-        rw [Bool.and_eq_true] at h2
-        exact .rat h0 h3 (accC_sound h4) (isNative_iff.mp h2.1) (alNatB_sound h2.2)
-      · cases h2
-    · cases h
-
-def bdC (R : Rep) (A : List Id) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Bool :=
-  (match accC R O e P with | some τ' => tyB τ' τ | none => false) || match e, P with
-  | .acc e (.idx .root i), .app "_[_]" [P, I] => ixC R O i I && isOther R τ && (match τ with | .var x _ => A.contains x | _ => false) &&
-    match accC R O e P with | some (.iter τ' .star) => tyB τ' τ | _ => false
-  | _, _ => false
-
-theorem bdC_sound (h : bdC R A O τ e P = true) : BdT R A O τ e P := by
-  unfold bdC at h; rw [Bool.or_eq_true] at h
-  rcases h with h | h
-  · split at h
-    · rename_i h1; rw [tyB_eq h] at h1; exact .acc (accC_sound h1)
-    · cases h
-  · split at h
-    · simp only [Bool.and_eq_true] at h
-      obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
-      split at h4
-      · rename_i h5
-        obtain rfl := tyB_eq h4
-        refine .idx (accC_sound h5) (isOther_eq h2) ?_ (ixC_sound h1)
-        split at h3
-        · exact ⟨_, _, rfl, by simpa using h3⟩
-        · cases h3
-      · cases h4
-    · cases h
-
 /-! ## The module -/
 
 def envTests (v : Ev) (Ns : List Id) : List (String × Bool) :=
   [("gt", gtSB v.S), ("good", goodB v.S Ns), ("sk", skB v.M v.K v.R.nilT), ("dot", dotB v.M v.R.emptyT),
-   ("rl", (Check.rlHeads v.M).all fun g => !v.R.encName g && g != "_[_]" && g != "#rat"), ("idx", !v.R.encName "_[_]"), ("seq", seqEqB v.M "__" v.R.nilT)]
+   ("rl", (Check.rlHeads v.M).all fun g => !v.R.encName g && g != "#rat"), ("rd", rdOps.all fun g => !v.R.encName g && !(Check.rlHeads v.M).contains g && v.M.eqs.any fun q => topOp q.lhs == some g),
+   ("st", stB v.M v.K v.R.nilT), ("wr", wrB v.M), ("seq", seqEqB v.M "__" v.R.nilT)]
 
 def envB (v : Ev) (Ns : List Id) : Bool := (envTests v Ns).all (·.2)
 
@@ -181,6 +64,48 @@ def fnParts (v : Ev) (x : Id) (f : Name) : Option FnD :=
 
 def szK : ℕ := 100000
 
+def natBool : Typ → Bool
+  | .op (.num .nat) | .op .bool => true
+  | _ => false
+
+def clAt : Clause → Bool
+  | .mk _ as _ => as.all fun | .exp e => isAt e | _ => false
+
+/-- The closed definition `$x` with the operator `g`, called from another definition. -/
+def calC (v : Ev) (x : Id) (g : Name) : Option (List Typ × Typ) :=
+  match Check.closedEntry v.S v.M v.R x, lookupFun v.S x with
+  | some f, some d => if f.1 == g && freeOpB v.M g (fun _ => false) && d.cls.all clAt && (paramTypes d.ps).all (fun τ => natBool τ || alNatB v.R 8 τ) && !(paramTypes d.ps).isEmpty && (v.M.ops.all fun o => o.name != g || isKind o.range) then
+      some (paramTypes d.ps, d.t) else none
+  | _, _ => none
+
+/-- The test for a body. -/
+def boC (v : Ev) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Bool :=
+  xtC v O 6 τ e P || match e, P with
+  | .call x as, .app g Ps => (match calC v x g, as.mapM Check.expArg? with
+    | some (τs, τ'), some es => tyB τ' τ && es.length == τs.length && Ps.length == τs.length &&
+        (τs.zip (es.zip Ps)).all fun p => match accC v.R O p.2.1 p.2.2 with | some τ₁ => tyB τ₁ p.1 | none => false
+    | _, _ => false)
+  | _, _ => false
+
+/-- The test for a number: an integer (`i`) or a natural number. -/
+def nuC (v : Ev) (O : List VE) : ℕ → Bool → Exp → Term → Bool
+  | 0, _, _, _ => false
+  | n + 1, i, e, P => (!i && (match e with | .num (.nat m) => tEq P (natLit m) | _ => false)) ||
+      (!i && (match accC v.R O e P with | some τ => alNatB v.R 8 τ | none => false)) ||
+      match e, P with
+      | .call x as, .app g Ps => !i && g != "_/_" && (match calC v x g, as.mapM Check.expArg? with
+        | some (τs, τ), some es => alNatB v.R 8 τ && es.length == τs.length && Ps.length == τs.length &&
+            (τs.zip (es.zip Ps)).all fun p => match accC v.R O p.2.1 p.2.2 with | some τ₁ => tyB τ₁ p.1 | none => false
+        | _, _ => false)
+      | .cvt e .nat .int, .app f [P, a, b] => i && f == convN && tEq a (tyT .nat) && tEq b (tyT .int) && nuC v O n false e P
+      | .cvt e .int .nat, .app f [P, a, b] => !i && f == convN && tEq a (tyT .int) && tEq b (tyT .nat) && nuC v O n true e P
+      | .bin (.num .sub) e₁ e₂, .app f [P₁, P₂] => i && f == "_-_" && nuC v O n true e₁ P₁ && nuC v O n true e₂ P₂
+      | .bin (.num .pow) e₁ e₂, .app f [P₁, P₂] => !i && f == "_^_" && nuC v O n false e₁ P₁ && nuC v O n false e₂ P₂
+      | _, _ => false
+
+def bnC (v : Ev) (O : List VE) (τ : Typ) (e : Exp) (P : Term) : Bool :=
+  boC v O τ e P || (nuB v.M v.R && alNatB v.R 8 τ && nuC v O 12 false e P)
+
 def fnTests (v : Ev) (inputs : List Typ) (f : Name) (d : FnD) : List (String × Bool) :=
   let O := varsOf d.Os.flatten
   let τs := paramTypes d.ps₀
@@ -192,7 +117,7 @@ def fnTests (v : Ev) (inputs : List Typ) (f : Name) (d : FnD) : List (String × 
    ("linear", decide (d.Os.flatten.flatMap Occ.iv).Nodup && decide (d.Os.flatten.flatMap Occ.mv).Nodup),
    ("variables", decide (d.qv.map (·.1)).Nodup && d.qv.all fun q => (d.ps.flatMap evars).contains q.1 && tyOkB v.S 8 q.2 && gt v.S q.2 && nmT q.2),
    ("covered", (d.b :: d.ps).all (insB (d.qv.map (·.1))) && flat d.b),
-   ("body", bdC v.R v.A O d.t₀ d.b d.st.rhs),
+   ("body", bnC v O d.t₀ d.b d.st.rhs),
    ("equation", !d.st.attrs.any Check.isOwiseB && tEq d.st.lhs (.app f d.Ps) && d.st.cond.isEmpty && eqSet d.st.lhs.vars (d.Os.flatten.flatMap Occ.mv)),
    ("one equation", v.M.eqs.all fun q => topOp q.lhs != some f || tEq q.lhs d.st.lhs),
    ("operator", (freeOpB v.M f (fun _ => false) || freeB v.M v.K "__" f && v.M.ops.all fun d => d.name != f || !d.attrs.any Attr.isSpecial) && !(Check.rlHeads v.M).contains f && !v.R.encName f),
@@ -204,9 +129,141 @@ def fnC (v : Ev) (inputs : List Typ) (x : Id) (f : Name) : Option FnD :=
 section
 variable {S : Store} {M : Module} {E : Engine} {fr : Id → Prop} {bi : Builtins} {v : Ev} {c : Cert}
 
-theorem fnC_sound {inputs : List Typ} {x : Id} {f : Name × Name} {d : FnD} (h : fnC v inputs x f.1 = some d) :
+theorem boC_sound (hel : ∀ x as w t, x ∈ v.A → Enc v.R .elem (.var x as) w t → Maude.Atom v.M STs v.R.nilT (freeB v.M v.K "__" · = true) t)
+    (hsem : ∀ x cs, x ∈ v.B → v.R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → SemiOp v.M STs "__" op ∧
+      ∀ a ∈ args, ∀ w t, Enc v.R .own a w t → OnlyK v.M STs t) (h : boC v O τ e P = true) :
+    BoT v.S v.M v.R v.K v.A O (fun x g τs τ => calC v x g = some (τs, τ)) τ e P := by
+  unfold boC at h; rw [Bool.or_eq_true] at h
+  rcases h with h | h
+  · exact .xt (xtC_sound hel hsem h)
+  · split at h
+    · split at h
+      · rename_i x as g Ps _ _ τs τ' es h1 h2
+        simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+        obtain ⟨⟨⟨h3, h4⟩, h5⟩, h6⟩ := h
+        obtain rfl := Check.mapM_expArg h2
+        rw [← tyB_eq h3]
+        refine .call h1 h4 h5 fun i a b c => ?_
+        have := h6 (τs[i], es[i], Ps[i]) (List.mem_iff_getElem.mpr ⟨i, by simp; omega, by simp⟩)
+        simp only at this
+        split at this
+        · rename_i τ₁ h7
+          rw [← tyB_eq this]; exact accC_sound h7
+        · cases this
+      · cases h
+    · cases h
+
+theorem alNat_enc {R : Rep} : ∀ {n τ}, alNatB R n τ = true → ∀ m, Enc R .own τ (.num (.nat m)) (natLit m) := by
+  intro n
+  induction n with
+  | zero =>
+    intro τ h m; unfold alNatB at h; split at h
+    · exact .nat m
+    · rename_i h'; cases h'
+    · cases h
+  | succ n ih =>
+    intro τ h m; unfold alNatB at h; split at h
+    · exact .nat m
+    · rename_i x as h'; cases h'
+      split at h
+      · rename_i t ht
+        refine .syn ?_ (ih h m)
+        unfold shapeS at ht; split at ht <;> simp_all
+      · cases h
+    · cases h
+
+theorem nuC_sound {O : List VE} : ∀ {n i e P}, nuC v O n i e P = true → NuT v.R O (fun x g τs τ => calC v x g = some (τs, τ)) (if i then .int else .nat) e P := by
+  intro n
+  induction n with
+  | zero => intro i e P h; cases h
+  | succ n ih =>
+    intro i e P h
+    unfold nuC at h
+    rw [Bool.or_eq_true, Bool.or_eq_true] at h
+    rcases h with (h | h) | h
+    · simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+      obtain ⟨rfl, h⟩ := h
+      split at h
+      · rw [(tEq_iff _ _).mp h]; exact .lit _
+      · cases h
+    · simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+      obtain ⟨rfl, h⟩ := h
+      split at h
+      · rename_i τ h1; exact .acc (accC_sound h1) (alNatB_sound h)
+      · cases h
+    · split at h
+      · rename_i x as g Ps
+        simp only [Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at h
+        obtain ⟨⟨rfl, h0⟩, h⟩ := h
+        split at h
+        · rename_i _ _ τs τ' es h1 h2
+          simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+          obtain ⟨⟨⟨h3, h4⟩, h5⟩, h6⟩ := h
+          obtain rfl := Check.mapM_expArg h2
+          refine .call h1 h0 (alNatB_sound h3) h4 h5 fun i a b c => ?_
+          have := h6 (τs[i], es[i], Ps[i]) (List.mem_iff_getElem.mpr ⟨i, by simp; omega, by simp⟩)
+          simp only at this
+          split at this
+          · rename_i τ₁ h7
+            rw [← tyB_eq this]; exact accC_sound h7
+          · cases this
+        · cases h
+      · simp only [Bool.and_eq_true, beq_iff_eq] at h
+        obtain ⟨⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩, h3⟩ := h
+        rw [(tEq_iff _ _).mp h1, (tEq_iff _ _).mp h2]; exact .n2i (ih h3)
+      · simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
+        obtain ⟨⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩, h3⟩ := h
+        rw [(tEq_iff _ _).mp h1, (tEq_iff _ _).mp h2]; exact .i2n (ih h3)
+      · simp only [Bool.and_eq_true, beq_iff_eq] at h
+        obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := h
+        exact .sub (ih h1) (ih h2)
+      · simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
+        obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := h
+        exact .pow (ih h1) (ih h2)
+      · cases h
+
+theorem bnC_sound (hel : ∀ x as w t, x ∈ v.A → Enc v.R .elem (.var x as) w t → Maude.Atom v.M STs v.R.nilT (freeB v.M v.K "__" · = true) t)
+    (hsem : ∀ x cs, x ∈ v.B → v.R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → SemiOp v.M STs "__" op ∧
+      ∀ a ∈ args, ∀ w t, Enc v.R .own a w t → OnlyK v.M STs t) (h : bnC v O τ e P = true) :
+    BoN v.S v.M v.R v.K v.A O (fun x g τs τ => calC v x g = some (τs, τ)) τ e P := by
+  unfold bnC at h; rw [Bool.or_eq_true] at h
+  rcases h with h | h
+  · exact .bo (boC_sound hel hsem h)
+  · simp only [Bool.and_eq_true] at h
+    exact .nu h.1.1 (alNat_enc h.1.2) (nuC_sound h.2)
+
+theorem calC_sound (hE : E.Sound v.M) (hf : Check.ModuleFacts v.M) (hR : RepWF v.R) (hMo : ModOk v.M v.R)
+    (hh : ∀ g, EqHead v.M g → g ≠ "-_" → v.R.encName g = false) (h : calC v x g = some (τs, τ)) : CalOk fr bi v.S v.M E v.R x g τs τ := by
+  unfold calC at h
+  split at h
+  · rename_i f d h1 h2
+    split_ifs at h with h3
+    cases h
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff] at h3
+    obtain ⟨⟨⟨⟨⟨rfl, h4⟩, h5⟩, h6⟩, h7⟩, h9⟩ := h3
+    obtain ⟨ps, t, ents, hok⟩ := Check.closedEntry_sound h1
+    have h8 := hok.hl
+    rw [h2] at h8; cases h8
+    refine cal_closed hE hf.eqPos hf.eqRooted hR hMo hh hok (fun e he p hp => ?_) (fun τ hτ w t he => ?_) h7 (freeOpB_sound h4 (fun _ _ _ _ => trivial) (fun _ _ h => by cases h))
+      (fun d hd hn => by have := h9 d hd; simpa [hn] using this)
+    · have := h5 _ (List.mem_map_of_mem he)
+      simp only [Ent.clause, clAt, List.all_eq_true] at this
+      exact this _ (List.mem_map_of_mem hp)
+    · have := h6 τ hτ
+      rw [Bool.or_eq_true] at this
+      rcases this with this | this
+      · unfold natBool at this; split at this
+        · cases he; rfl
+        · cases he; rfl
+        · cases this
+      · obtain ⟨n, rfl, -⟩ := alNatB_sound this _ _ he; rfl
+  · cases h
+
+theorem fnC_sound (hel : ∀ x as w t, x ∈ v.A → Enc v.R .elem (.var x as) w t → Maude.Atom v.M STs v.R.nilT (freeB v.M v.K "__" · = true) t)
+    (hsem : ∀ x cs, x ∈ v.B → v.R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → SemiOp v.M STs "__" op ∧
+      ∀ a ∈ args, ∀ w t, Enc v.R .own a w t → OnlyK v.M STs t) {inputs : List Typ} {x : Id} {f : Name × Name} {d : FnD} (h : fnC v inputs x f.1 = some d) :
     (∀ e ∈ d.b :: d.ps, szE szK e < szK) ∧
-    FnOk v.S v.M v.R v.K v.T v.A inputs ⟨fun P => v.q P = true, (· ∈ v.A), (· ∈ v.B)⟩ x f d.ps₀ d.t₀ d.qv d.ps d.b d.Ps d.st.rhs d.Os (varsOf d.Os.flatten) d.st := by
+    FnOk v.S v.M v.R v.K v.T v.A (fun x g τs τ => calC v x g = some (τs, τ)) inputs ⟨fun P => v.q P = true, (· ∈ v.A), (· ∈ v.B)⟩ x f d.ps₀ d.t₀ d.qv d.ps d.b d.Ps d.st.rhs d.Os (varsOf d.Os.flatten) d.st := by
   obtain ⟨d', h1, h2⟩ := Option.bind_eq_some_iff.mp h
   split_ifs at h2 with h3
   cases h2
@@ -254,7 +311,7 @@ theorem fnC_sound {inputs : List Typ} {x : Id} {f : Name × Name} {d : FnD} (h :
             qnd := i1
             ins := List.forall_mem_cons.mpr j1
             fl := j2
-            body := bdC_sound k1
+            body := bnC_sound hel hsem k1
             hst := List.mem_of_find?_eq_some g3
             how := fun ho => ?_
             hl := l2
@@ -299,13 +356,16 @@ def DefSame (S : Store) (M : Module) (E : Engine) (fr : Id → Prop) (bi : Built
       (ArgsWT S fr bi d.ps vs → (∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v') → MaudeResults M E c d.t (callTerm f ts) v) ∧
       (ArgsCl S fr bi d.ps vs → MaudeResults M E c d.t (callTerm f ts) v → ∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v')
 
-/-- **A definition that passes the test has the same results in Maude.** -/
-theorem checked_fun {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Rep} {x : Id} {f : Name × Name} {d : FnD} {Ns : List Id}
+/-- What `check` and the module tests establish. -/
+theorem env_ok {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Rep} {Ns : List Id}
     (hck : Check.check S M = .ok c) (hFl : FromIL.script S = .ok F) (hR : Check.table S (FromIL.storeOf F) M = some R)
-    (hv : evB (mkEv (FromIL.storeOf F) M R) = true) (hn : envB (mkEv (FromIL.storeOf F) M R) Ns = true)
-    (hb : fnC (mkEv (FromIL.storeOf F) M R) c.inputTypes x f.1 = some d)
-    (hE : E.Sound M) (hk : Hooks M E) (hF : ∀ xs : List Id, ∃ x, fr x ∧ x ∉ xs) :
-    DefSame (FromIL.storeOf F) M E fr bi c x f := by
+    (hv : evB (mkEv (FromIL.storeOf F) M R) = true) (hn : envB (mkEv (FromIL.storeOf F) M R) Ns = true) (hE : E.Sound M) (hk : Hooks M E) (hF : ∀ xs : List Id, ∃ x, fr x ∧ x ∉ xs) :
+    c = Check.cert (FromIL.storeOf F) M R ∧
+      EnvOk (FromIL.storeOf F) M E (Check.cert (FromIL.storeOf F) M R) R (mkEv (FromIL.storeOf F) M R).K (mkEv (FromIL.storeOf F) M R).T (mkEv (FromIL.storeOf F) M R).A Ns (mkEv (FromIL.storeOf F) M R).F
+        ⟨fun P => (mkEv (FromIL.storeOf F) M R).q P = true, (· ∈ (mkEv (FromIL.storeOf F) M R).A), (· ∈ (mkEv (FromIL.storeOf F) M R).B)⟩ fr ∧
+      (∀ {x g τs τ}, calC (mkEv (FromIL.storeOf F) M R) x g = some (τs, τ) → CalOk fr bi (FromIL.storeOf F) M E R x g τs τ) ∧
+      ∀ x cs, x ∈ (mkEv (FromIL.storeOf F) M R).B → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → SemiOp M STs "__" op ∧
+        ∀ a ∈ args, ∀ w t, Enc R .own a w t → OnlyK M STs t := by
   unfold Check.check at hck
   rw [hFl] at hck
   simp only [hR] at hck
@@ -321,17 +381,13 @@ theorem checked_fun {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Re
       have hen : EncOk (FromIL.storeOf F) M E (Check.cert (FromIL.storeOf F) M R) := by
         refine encOk rfl hwf hmo (Check.table_repOk hsh henc) ?_ hE hM.eqPos hM.eqRooted (Check.table_names henc)
         intro τ hτ
-        simp only [Check.cert, Check.inputs, List.mem_cons, List.mem_map] at hτ
-        rcases hτ with rfl | rfl | ⟨x, hx, rfl⟩
-        · exact .nat
-        · exact .bool
-        · exact .var hx
+        exact Check.inputs_ok hτ
       obtain ⟨g1, g2, g3, g4, g5, g6, g7, -, -⟩ := ev_sound hv
       obtain ⟨hm, hT⟩ := maOkB_sound (R := R) hwf mkEv_kind g2 g1
       simp only [envB, envTests, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true', bne_iff_ne] at hn
-      obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hn
+      obtain ⟨n1, n2, n3, n4, n5, n6, n8, n9, n7⟩ := hn
       have hN : Na M E R (freeB M (mkEv (FromIL.storeOf F) M R).K "__" · = true) := ⟨hE, hk, hM, hm.sm, g3, g4, g5⟩
-      obtain ⟨hsz, hfn⟩ := fnC_sound (f := f) hb
+      have hbd : BdM M E R (mkEv (FromIL.storeOf F) M R).K (mkEv (FromIL.storeOf F) M R).T (mkEv (FromIL.storeOf F) M R).A := ⟨hm, ⟨hN, n3⟩, hwf, hT, n4, fun h => hen.canon h⟩
       have henv : EnvOk (FromIL.storeOf F) M E (Check.cert (FromIL.storeOf F) M R) R (mkEv (FromIL.storeOf F) M R).K (mkEv (FromIL.storeOf F) M R).T
           (mkEv (FromIL.storeOf F) M R).A Ns (mkEv (FromIL.storeOf F) M R).F
           ⟨fun P => (mkEv (FromIL.storeOf F) M R).q P = true, (· ∈ (mkEv (FromIL.storeOf F) M R).A), (· ∈ (mkEv (FromIL.storeOf F) M R).B)⟩ fr :=
@@ -340,11 +396,16 @@ theorem checked_fun {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Re
           hrp := hM.rlPos
           hrr := hM.rlRooted
           hp := hM.eqPos
-          hrl := fun g hg => (n5 g (Check.rlHead_mem hg)).1.1
+          hrl := fun g hg => (n5 g (Check.rlHead_mem hg)).1
           hMo := hmo
           hen := hen
           hc := rfl
-          bd := ⟨hm, ⟨hN, n3⟩, hwf, hT, n4, fun h => hen.canon h⟩
+          bd := hbd
+          wm := ⟨hbd, hmo, ⟨hbd.sk, n8⟩, n9, qid_canon hE hM.eqPos hM.eqRooted (Check.table_names henc)⟩
+          rd := fun g hg => ⟨by obtain ⟨q, hq, h⟩ := List.any_eq_true.mp (n6 g hg).2; exact .inl ⟨q, hq, by simpa using h⟩, fun h => by
+            have h2 : (Check.rlHeads M).contains g = true := by simpa using Check.rlHead_mem h
+            exact absurd ((n6 g hg).1.2.symm.trans h2) (by decide)⟩
+          rdN := fun g hg => (n6 g hg).1.1
           hU := g6
           hFr := g7
           hQ := rfl
@@ -353,12 +414,23 @@ theorem checked_fun {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Re
           sq := seqEqB_sound n7
           gT := gtSB_sound n1
           gG := goodB_sound n2
-          idxN := ⟨n6, fun h => (n5 _ (Check.rlHead_mem h)).1.2 rfl, fun h => (n5 _ (Check.rlHead_mem h)).2 rfl⟩ }
-      refine ⟨_, hfn.hx, hfn.hexp, hfn.hin, fun vs ts _ henc v => ⟨?_, ?_⟩⟩
-      · rintro ⟨ws, hsw, hw⟩; exact (fun_correct henv hfn hsz henc hsw hw v).1
-      · rintro ⟨ws, hsw, hw, hcl⟩; exact (fun_correct henv hfn hsz henc hsw hw v).2 hcl
+          ratN := fun h => (n5 _ (Check.rlHead_mem h)).2 rfl }
+      exact ⟨rfl, henv, fun h => calC_sound (v := mkEv (FromIL.storeOf F) M R) hE hM hwf hmo (Check.table_names henc) h, maOkB_sem hm mkEv_kind g2 g1⟩
     · cases hck
   · cases hck
+
+/-- **A definition that passes the test has the same results in Maude.** -/
+theorem checked_fun {S : IL.Script} {M : Module} {c : Cert} {F : Script} {R : Rep} {x : Id} {f : Name × Name} {d : FnD} {Ns : List Id}
+    (hck : Check.check S M = .ok c) (hFl : FromIL.script S = .ok F) (hR : Check.table S (FromIL.storeOf F) M = some R)
+    (hv : evB (mkEv (FromIL.storeOf F) M R) = true) (hn : envB (mkEv (FromIL.storeOf F) M R) Ns = true)
+    (hb : fnC (mkEv (FromIL.storeOf F) M R) c.inputTypes x f.1 = some d)
+    (hE : E.Sound M) (hk : Hooks M E) (hF : ∀ xs : List Id, ∃ x, fr x ∧ x ∉ xs) :
+    DefSame (FromIL.storeOf F) M E fr bi c x f := by
+  obtain ⟨rfl, henv, hcal, hsem⟩ := env_ok (bi := bi) (fr := fr) hck hFl hR hv hn hE hk hF
+  obtain ⟨hsz, hfn⟩ := fnC_sound (f := f) henv.bd.ma.el hsem hb
+  refine ⟨_, hfn.hx, hfn.hexp, hfn.hin, fun vs ts _ henc v => ⟨?_, ?_⟩⟩
+  · rintro ⟨ws, hsw, hw⟩; exact (fun_correct henv hcal hfn hsz henc hsw hw v).1
+  · rintro ⟨ws, hsw, hw, hcl⟩; exact (fun_correct henv hcal hfn hsz henc hsw hw v).2 hcl
 
 end
 

@@ -32,6 +32,7 @@ inductive AccT (R : Rep) (O : List VE) : Typ → Exp → Term → Prop
 /-- An index: a variable, or an element of a list of numbers. -/
 inductive IxT (R : Rep) (O : List VE) : Exp → Term → Prop
   | var {v : VE} (h : v ∈ O) (hm : IxV R v.τ m) : IxT R O (.sel (.acc (.var v.y) (.proj .root m)) 0) (.var v.X v.s)
+  | nat {v : VE} (h : v ∈ O) (hτ : v.τ = natT) : IxT R O (.var v.y) (.var v.X v.s)
   | rat {v : VE} (h : v ∈ O) (hm : IxV R v.τ m) (ha : AccT R O (.iter τ .star) e P) (hc : R.clsOf τ = .native) (hn : AlNat R τ) :
       IxT R O (.acc e (.idx .root (.sel (.acc (.var v.y) (.proj .root m)) 0))) (.app "#rat" [.app "_[_]" [P, .var v.X v.s]])
 
@@ -152,6 +153,12 @@ theorem ix_eval (hM : BdM M E R K T A) (hη : ∀ y ∈ L, IsVal (η y)) (hO : V
       (NoV Fresh Bi S L η i ∧ ∃ k, EqStar M E (I.subst σ) (.app "#rat" [.app "_[_]" [R.nilT, natLit k]])) := by
   cases h with
   | var h hm => exact .inl (ixv_eval hη hO h hm)
+  | nat h hτ =>
+    obtain ⟨h0, t, h1, h2⟩ := hO _ h
+    rw [hτ] at h1
+    generalize hg : η _ = u at h1
+    cases h1 with
+    | nat n => exact .inl ⟨n, .ax h2, by have := EV.var (Fresh := Fresh) (Bi := Bi) (S := S) h0 (hη _ h0); rwa [hg] at this⟩
   | @rat m τ e P v h hm ha hc hn =>
     obtain ⟨n, h1, h2⟩ := ixv_eval (Fresh := Fresh) (Bi := Bi) (S := S) (E := E) hη hO h hm
     obtain ⟨w, t, h3, h4, h5⟩ := acc_eval (Fresh := Fresh) (Bi := Bi) (S := S) hM hη hO ha

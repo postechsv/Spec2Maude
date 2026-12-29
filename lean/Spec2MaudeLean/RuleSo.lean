@@ -36,8 +36,8 @@ theorem subB_sound {M : Module} : ∀ {n a b}, subB M n a b = true → SubsortSt
 
 /-- `f` is declared, without axioms, with a result in the kind `K`. -/
 def freeB (M : Module) (K : List Name) (h f : Name) : Bool :=
-  f != h && M.ops.any (·.name == f) && M.ops.all fun d => d.name != f ||
-    (!(d.attrs.any fun a => a.isAssoc || a.isComm || a.isId || a.isIter) && d.range != "Universal" && K.contains d.range)
+  (f != h && M.mbs.all (Mb.appB (· != f))) && M.ops.any (·.name == f) && M.ops.all fun d => d.name != f ||
+    (!(d.attrs.any fun a => a.isAssoc || a.isComm || a.isId || a.isIter) && d.range != "Universal" && K.contains (baseSort d.range))
 
 def isIterOp (d : OpDecl) : Bool := d.attrs.any Attr.isIter
 
@@ -53,7 +53,7 @@ def seqTests (M : Module) (K : List Name) (R h : Name) (e : Term) : List (String
    ("hdecl", M.ops.any fun d => d.name == h && d.attrs.any Attr.isAssoc && d.attrs.any (isIdOf e) && d.domain == [R, R] && d.range == R),
    ("sort", !isKind R && R != "Universal"),
    ("mbs", M.mbs.all (Mb.appB fun f => !freeB M K h f && f != h)),
-   ("kind", M.subsorts.all fun p => K.contains p.1 == K.contains p.2)]
+   ("kind", M.subsorts.all fun p => K.contains p.1 == K.contains p.2 && (!isKind p.1 && !isKind p.2))]
 
 def seqModB (M : Module) (K : List Name) (R h : Name) (e : Term) : Bool := (seqTests M K R h e).all (·.2)
 
@@ -74,19 +74,21 @@ theorem seqModB_sound {M : Module} {K : List Name} {R h : Name} {e : Term} (hK :
     (hb : seqModB M K R h e = true) : SeqMod M R h e (freeB M K h · = true) := by
   simp only [seqModB, seqTests, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hb
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hb
-  simp only [List.all_eq_true, beq_iff_eq] at h9
+  simp only [List.all_eq_true] at h9
+  have hnk : NoKindSub M := fun p hp => by have := h9 p hp; simp only [Bool.and_eq_true, Bool.not_eq_true'] at this; exact this.2
+  replace h9 : ∀ p ∈ M.subsorts, K.contains p.1 = K.contains p.2 := fun p hp => by have := h9 p hp; rw [Bool.and_eq_true] at this; exact beq_iff_eq.mp this.1
   have isI : ∀ {d : OpDecl}, Attr.iter ∈ d.attrs → isIterOp d = true := fun h =>
     List.any_eq_true.mpr ⟨_, h, rfl⟩
   have hfr : ∀ d ∈ M.ops, freeB M K h d.name = true →
       (∀ a ∈ d.attrs, a.isAssoc = false ∧ a.isComm = false ∧ a.isId = false ∧ a.isIter = false) ∧
-        d.range ≠ "Universal" ∧ d.range ∈ K := by
+        d.range ≠ "Universal" ∧ baseSort d.range ∈ K := by
     intro d hd hf
     simp only [freeB, Bool.and_eq_true, List.all_eq_true] at hf
     have := hf.2 d hd
     simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_false, Bool.or_eq_true, not_or,
       Bool.not_eq_true, bne_iff_ne, ne_eq, List.contains_eq_mem, decide_eq_true_eq] at this
     exact ⟨fun a ha => by have := this.1.1 a ha; tauto, this.1.2, this.2⟩
-  refine ⟨fun d hd hf => ?_, by simp [freeB], fun d hd hi => ?_, fun d hd hn hc => ?_, ?_, fun d hd e' he hc => ?_, fun d hd hn => ?_, ?_, ?_, fun q hq => ?_⟩
+  refine ⟨fun d hd hf => ?_, hnk, by simp [freeB], fun d hd hi => ?_, fun d hd hn hc => ?_, ?_, fun d hd e' he hc => ?_, fun d hd hn => ?_, ?_, ?_, fun q hq => ?_⟩
   · obtain ⟨h1, h2, h3⟩ := hfr d hd hf
     refine ⟨fun h => ?_, fun h => ?_, fun e => ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩, h2, hK _ h3⟩ <;>
       have := h1 _ h <;> simp [Attr.isAssoc, Attr.isComm, Attr.isId] at this
@@ -201,7 +203,7 @@ theorem natLit_sorts (hb : natB M = true) : (∀ n, HasSort M (natLit n) "Nat") 
     | n + 1 => simp at hx
   have h3 : HasSort M (.const "0" "Zero") "Nat" := .up .const (subB_sound h1)
   have hk : InKind M (.const "0" "Zero") (d.domain.headD "") := by
-    rw [hdom]; exact .mk h3 (by rw [show baseSort (["Nat"].headD "") = "Nat" from by simp [baseSort, h0]]; exact .refl)
+    rw [hdom]; exact .mk h3 .refl
   have many : ∀ n, HasSort M (.app (iterName "s_" (n + 1)) [.const "0" "Zero"]) "NzNat" := by
     intro n
     induction n with
@@ -548,7 +550,7 @@ def atoms (M : Module) (R : Rep) (K : List Name) : List Id :=
 def semiOpB (M : Module) (K : List Name) (g : Name) : Bool :=
   g != "__" && (M.ops.all fun d => d.name != g ||
     ((!(d.attrs.any fun a => a.isAssoc || a.isComm || a.isId) || !K.contains (baseSort (d.domain.headD ""))) && d.range != "Universal" &&
-      (K.contains d.range || d.domain.any fun s => !isKind s && s != "Universal" && !K.contains s))) &&
+      (K.contains (baseSort d.range) || d.domain.any fun s => !isKind s && s != "Universal" && !K.contains s))) &&
   (M.ops.all fun d => !isIterOp d || (d.name != g && !iterPrefixed d.name g)) && M.mbs.all (Mb.appB fun f => f != g)
 
 theorem semiOpB_sound {K : List Name} (hK : ∀ s ∈ K, SameKind M STs s) (hs : STs ∈ K) (hk : ∀ p ∈ M.subsorts, K.contains p.1 = K.contains p.2)
@@ -606,8 +608,10 @@ theorem semis_sound {K : List Name} {A B : List Id} (hK : ∀ s ∈ K, SameKind 
     (hel : ∀ x as v t, x ∈ A → Enc R .elem (.var x as) v t → Maude.Atom M STs R.nilT (freeB M K "__" · = true) t)
     (hB : ∀ x ∈ B, semiEntry M R K A B x = true) :
     (∀ x cs, x ∈ B → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → op ≠ "#_" ∧ args ≠ []) ∧
-    ∀ x cs, x ∈ B → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → ∀ as v t ts, ts ≠ [] →
-      Enc R .own (.var x as) v t → AxEq M (.app op ts) t → ∃ us, t = .app op us ∧ List.Forall₂ (AxEq M) ts us := by
+    (∀ x cs, x ∈ B → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → ∀ as v t ts, ts ≠ [] →
+      Enc R .own (.var x as) v t → AxEq M (.app op ts) t → ∃ us, t = .app op us ∧ List.Forall₂ (AxEq M) ts us) ∧
+    ∀ x cs, x ∈ B → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs → SemiOp M STs "__" op ∧
+      ∀ a ∈ args, ∀ v t, Enc R .own a v t → OnlyK M STs t := by
   have ent : ∀ {x cs}, x ∈ B → R.shape x = some (.variant cs) → ∀ c ∈ cs, ∃ m op srt args tp, c = .ctor m op srt args tp ∧
       op ≠ "#_" ∧ args ≠ [] ∧ (∀ a ∈ args, okC R A B a = true) ∧ SemiOp M STs "__" op := by
     intro x cs hx hsh c hc
@@ -686,7 +690,7 @@ theorem semis_sound {K : List Name} {A B : List Id} (hK : ∀ s ∈ K, SameKind 
       · have := hB x hb; simp [semiEntry, hx] at this
       · exact ⟨varA (.str t₁ hx hl₁ hl₂ ha he) ho hb, fun y _ hy h => by cases hy; exact (hb h).elim⟩
     | _ => intro h; cases h
-  refine ⟨fun x cs hx hsh m op srt args tp hc => ?_, fun x cs hx hsh m op srt args tp hc as v t ts _ he hax => ?_⟩
+  refine ⟨fun x cs hx hsh m op srt args tp hc => ?_, fun x cs hx hsh m op srt args tp hc as v t ts _ he hax => ?_, fun x cs hx hsh m op srt args tp hc => ?_⟩
   · obtain ⟨_, _, _, _, _, h1, h2, h3, -⟩ := ent hx hsh _ hc
     cases h1; exact ⟨h2, h3⟩
   · obtain ⟨_, _, _, _, _, h1, -, -, -, h5⟩ := ent hx hsh _ hc
@@ -694,6 +698,9 @@ theorem semis_sound {K : List Name} {A B : List Id} (hK : ∀ s ∈ K, SameKind 
     obtain ⟨op', us, rfl, h6, h7⟩ := (key he rfl (by simp [okC, hx])).2 _ _ rfl hx
     obtain ⟨rfl, h8⟩ := h6.inv hg h7 h5.ne hax
     exact ⟨us, rfl, h8⟩
+  · obtain ⟨_, _, _, _, _, h1, -, -, h4, h5⟩ := ent hx hsh _ hc
+    cases h1
+    exact ⟨h5, fun a ha v t he => (key he rfl (h4 a ha)).1⟩
 
 theorem maOkB_sound {K : List Name} {A : List Id} (hR : RepWF R) (hK : ∀ s ∈ K, SameKind M STs s) (hs : STs ∈ K)
     (h : maOkB M R T K A = true) : MaOk M R STs (freeB M K "__" · = true) (· ∈ A) (· ∈ semis M R K A) ∧ srtB M R T = true := by
@@ -719,9 +726,11 @@ theorem maOkB_sound {K : List Name} {A : List Id} (hR : RepWF R) (hK : ∀ s ∈
       rw [(tEq_iff _ _).mpr h] at h6; cases h6.2
   suffices hall : (∀ τ v t, Enc R .elem τ v t → HasSort M t STs) ∧
       ∀ x as v t, x ∈ A → Enc R .elem (.var x as) v t → Maude.Atom M STs R.nilT (freeB M K "__" · = true) t by
-    obtain ⟨hB1, hB2⟩ := semis_sound hK hs (by
+    obtain ⟨hB1, hB2, -⟩ := semis_sound hK hs (by
       have := h1; simp only [seqModB, seqTests, List.all_cons, Bool.and_eq_true] at this
-      simpa using this.2.2.2.2.2.2.2.2.1) hsm hall.2 (fun x hx => List.all_eq_true.mp hB x hx)
+      have := this.2.2.2.2.2.2.2.2.1
+      simp only [List.all_eq_true, Bool.and_eq_true] at this
+      exact fun p hp => beq_iff_eq.mp (this p hp).1) hsm hall.2 (fun x hx => List.all_eq_true.mp hB x hx)
     exact ⟨⟨hsm, hall.1, hall.2, hf1, hct, hB1, hB2⟩, hsrt⟩
   refine ⟨fun τ v t h => ?_, fun x as v t hA h => ?_⟩
   · have := (enc_sort hsrt h).2
@@ -761,6 +770,17 @@ theorem maOkB_sound {K : List Name} {A : List Id} (hR : RepWF R) (hK : ∀ s ∈
     | elemSeq => exact .app hf2
     | elemNat => exact .app hf1
     | elemOther hc h => exact key h rfl (by simpa [atTyp] using hA) hc
+
+theorem maOkB_sem {K : List Name} {A : List Id} (hm : MaOk M R STs (freeB M K "__" · = true) (· ∈ A) (· ∈ semis M R K A)) (hK : ∀ s ∈ K, SameKind M STs s)
+    (hs : STs ∈ K) (h : maOkB M R T K A = true) : ∀ x cs, x ∈ semis M R K A → R.shape x = some (.variant cs) → ∀ m op srt args tp, .ctor m op srt args tp ∈ cs →
+      SemiOp M STs "__" op ∧ ∀ a ∈ args, ∀ v t, Enc R .own a v t → OnlyK M STs t := by
+  simp only [maOkB, maTests, List.all_append, Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true] at h
+  obtain ⟨⟨h1, h2⟩, -, h4, hB⟩ := h
+  exact (semis_sound hK hs (by
+      have := h1; simp only [seqModB, seqTests, List.all_cons, Bool.and_eq_true] at this
+      have := this.2.2.2.2.2.2.2.2.1
+      simp only [List.all_eq_true, Bool.and_eq_true] at this
+      exact fun p hp => beq_iff_eq.mp (this p hp).1) hm.sm hm.el (fun x hx => List.all_eq_true.mp hB x hx)).2.2
 
 end
 

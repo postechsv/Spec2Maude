@@ -66,7 +66,7 @@ theorem two_ne_zero : ¬ SameVal (nat 2) (nat 0) := by
 
 example : Holds Fresh Bi (.reduceExp storeF (.call "f" [.exp (nat 2)]) (some (nat 2))) := by
   -- `CALL-apply`
-  refine .reduceExp_step (.stepExp_CALL_apply (ps := [.exp "n" natT]) (t := natT) rfl) ?_
+  refine .reduceExp_step (.stepExp_CALL_apply (ps := [.exp "n" natT]) (t := natT) rfl (by simpa [nat] using IsVal.num _)) ?_
   -- `MATCH-match-fail` on `$f(0)`: `2 / 0` fails (G2), lifted by G1
   refine .reduceExp_step (.stepExp_MATCH_match_fail (s := {}) rfl
     (.stepArgmatch_EXP_fail (.stepExpmatch_plain_fail

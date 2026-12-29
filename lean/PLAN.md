@@ -256,7 +256,7 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
 | H6b | 변수도 전제도 없는 규칙 (`closedB_correct`) | 증명됨, `Step_pure`에서 1.0 2/29, 2.0 2/54, 3.0 3/78 |
 | H6c-1 | 변수 있는 규칙 중 함수를 안 부르는 `Step_pure` (`checked_rule`) | 1.0 21/29 (H6b의 2개 포함, 나머지 8개는 함수 호출), 2.0 10/54, 3.0 13/78. IL → Maude 방향의 5개는 조건부 (아래) |
 | H6c-2 | 함수를 부르는 규칙, `Step_read`, `Step` | 안 함 |
-| H7 | 보조 함수 (처음에는 가정, 하나씩 증명) | 1.0: 닫힌 def 5개, 상태 읽기 14개 (아래 H7) |
+| H7 | 보조 함수 (처음에는 가정, 하나씩 증명) | 1.0: 닫힌 def 5개, 상태 읽기 14개, 상태 바꾸기 5개 (아래 H7) |
 
 - **아직 bisimulation이 증명된 것은 아니다.** H1은 "`Step`이 올바르게 번역됐다면"이라는
   조건부 정리이고, 그 조건 `RelCorrect`는 H5–H7이 끝나야 나온다.
@@ -343,14 +343,49 @@ SpecTec IL 스크립트 `S`와 Spec2Maude가 생성한 Maude 모듈 `M`이 같�
   (`spectec/lib/il/eval.ml` `reduce_exp_call`)는 추측하지 않고 인자를 패턴에 맞춘 뒤, 안 맞거나 premise가 거짓일 때만 다음 절로 간다.
   upstream README도 추측은 패턴 매칭과 premise의 증인을 대신하는 것이라고 적는다. 그래서 추측은 절이 실제로 적용될 때만 허용한다:
   패턴이 인자와 같고 (`hm`), premise가 성립한다 (`hpr`).
-- H7 진행 중 (2026-12-22): 값을 바꾸는 식 `e[p = e']`, `e[p =++ e']`의 뜻을 `Den`에 추가 (`IlDen.lean`의 `UD`, `Rb`; 필드, 인덱스, 구간).
-  축약과 치환이 뜻을 보존한다 (`den_step`, `den_subst`). `with_*`에 더 필요한 것: (1) IL에서 값까지 실제로 계산됨 (`Ins`, `EV`에
-  update 추가; record를 다시 만들 때 `stepExp_STR`), (2) Maude의 `_[._=_]`, `_[_=_]` 계산, (3) 인덱스가 범위 밖일 때 Maude 항이
-  더 줄지 않음 (정렬이 없는 항이 `NEW-K:SpectecTerminal`에 맞지 않음).
-- H7에서 남은 것 (1.0, builtin 제외 67개, 모두 아직 증명하지 않음):
+- H7 둘째 묶음 완료 (2026-12-22): 상태를 바꾸는 함수 5개 (`with_local with_global with_table with_tableinst with_meminst`). 합계 19/81.
+  - IL: `FunUp.lean`(갱신이 실제로 계산됨), `Den`의 `UD`(결과가 하나뿐임), `Ins`에 갱신·option·record·숫자 변환 추가.
+  - Maude: `FunWr.lean`(`_[._=_]`, `_[_=_]`의 계산), `FunSt.lean`(범위 밖 인덱스가 남긴 항은 정렬이 없고, 그 항을 읽거나 바꿔도 계속 막혀 있음).
+  - 둘을 잇는 정리: `FunWb.lean`의 `rd_eval`, `up_eval`, `FunXt.lean`의 `xt_eval`. 검사: `FunXc.lean`의 `xtC`.
+- Maude 모델에서 고친 것 (2026-12-22, 우리 실수): 결합·항등 공리는 정렬이 없고 종류(kind)만 있는 항에도 적용된다 (`InKind`, `Fits.kind`를
+  `baseSort`로 비교). 실제 Maude로 확인했다 (`nil ! a`가 `a`로 줄어듦). 고치기 전 모델은 `[...]`로 선언한 연산의 항에 공리를 적용하지 않아서,
+  `Engine.Sound`가 실제 Maude에서 성립하지 않았다. 고친 뒤 1.0/2.0/3.0의 증명된 규칙과 함수 수는 그대로다.
+  - 음성 검사: 등식 6개를 하나씩 바꾸면 바꾼 함수만 거부된다 (공용 등식 `_[_=_]`를 바꾸면 모듈 검사가 거부).
+    `WasmSuiteTest/spec2maude-results/20261222-hintoff-bisim/with-functions-mutation.lean`.
+- H7 다음 단계의 바탕 (2026-12-22): 함수 호출과 `MATCH`의 뜻을 `Den`에 추가 (`call callB mt ms`). `den_step`, `den_subst`가 그대로 성립한다.
+  이것을 쓰려고 GAP G13(인자를 먼저 계산)을 고쳤다. 아직 없는 것, 순서대로:
+  1. `FunSd.lean`의 `gd_step`을 절이 여러 개이고 premise가 있는 경우로 넓히고, `Den (.call ..)`에서 절의 결과를 꺼내는 정리.
+     `Gd.body`는 `flat`이 필요 없다 (필요한 곳은 `den_back`뿐이다).
+  2. 본문 안의 호출: `Ins.call`, `EV.call` (호출된 함수의 정리를 사용).
+  3. Maude 쪽: 조건 등식, `owise`, 정렬 없는 인자가 변수에 맞지 않음(`StM.bad_sort`를 생성자까지 넓힘).
+  4. 목록 패턴 `p x*`와 재귀 (`sum`, `concat_`, `*xt`, `*xa`, `funcs globals tables mems`가 모두 이 모양).
+  5. 인자 타입이 앞 인자에 의존하는 경우 (`iN(N)`)와 결과 타입의 범위 premise (`uN`).
+- H7 절이 여러 개인 함수, IL 쪽 절반 (2026-12-23): `MtPat MtStep MtGd MtCl.lean`. 증명된 함수 수는 그대로 19/81이다 (검사기에 아직 연결하지 않음).
+  - `cs_sound`: `MATCH`의 모든 결과는 처음 적용되는 절에서 나온다. 패턴은 변수, 값, 튜플, 목록, `CASE`, option, record, `[p ..] ++ q`, 반복 `x*`.
+  - 조건: 인자와 패턴의 타입 표기를 계산하다 실패하지 않는다 (`wn`, `Flag.on`). 이 조건을 검사기에서 확인하거나 목표 문장에 드러내야 한다.
+  - 남은 것: 반대 방향(적용되는 절이 있으면 결과가 있다), `Den (.call ..)`에서 꺼내기, 위 목록의 2–5, 검사기.
+- H7 본문 안의 호출 (2026-12-23): `$M`, `$E` 증명. 합계 21/81.
+  - IL: `Ins`, `insB`, `flat`에 호출 추가. 규칙 검사(`ruleC`)는 호출이 없는 식만 받는다 (`noc`).
+  - `FunCs.lean`: `cal_closed` (패턴이 숫자·참거짓·문자열인 닫힌 함수는 부를 수 있다), `bo_eval` (호출한 쪽과 Maude 항의 결과가 같다). 검사는 `FunCb.lean`의 `boC`, `calC`.
+- H7 숫자 계산 (2026-12-23): `$canon_` 증명. 합계 22/81.
+  - `FunNu.lean`: `nu_eval` (숫자, 읽기, 닫힌 함수 호출, `_:_<:>_`, `_-_`, `_^_`의 결과가 같거나 둘 다 결과가 없다). 검사는 `FunCb.lean`의 `nuC`.
+  - 추가한 가정 (사용자 승인 2026-12-23): `Hooks.num_only`. `_-_ _^_ _quo_ _rem_ _<_ _<=_ _>_ _>=_`는 두 인자가 모두 리터럴(정수, 또는 소수·문자열 상수)일 때만
+    기본 연산으로 계산된다. 근거: 매뉴얼 8.3, 실제 Maude 3.5.1과 비교 (`WasmSuiteTest/spec2maude-results/20261222-hintoff-bisim/native-ops-on-non-*.out`).
+    `_+_`와 `_*_`는 일부만 계산될 수 있어서 (`1 + b + 2`는 `b + 3`) 넣지 않았다.
+  - 음성 검사: `calls-and-numbers-mutation.lean`.
+- H7 목록에서 한 종류만 골라내는 함수 (2026-12-29): `funcsxt globalsxt tablesxt memsxt funcsxa globalsxa tablesxa memsxa funcs globals tables mems`. 합계 34/81.
+  - IL: `FunLf.lean`(결과는 하나뿐), `FunLg.lean`(결과가 꼭 나온다). Maude: `FunLm.lean`(`owise` 포함). 정리와 검사: `FunLn.lean`의 `lf_correct`, `lfC`, `checked_lf`.
+  - 조건: `DefSameP`의 Maude → IL은 인자의 타입 표기가 이름뿐인 경우(`ArgsPl`)에 대한 것이다. `DefSame`의 `ArgsCl`은 그런 인자와 표기만 다른 인자도 허용하므로 이쪽이 더 좁다.
+  - GAP G18 덕분에 "타입 표기가 실패하지 않는다"는 조건은 필요 없어졌다. 남은 `CNF/FNF/QNF`(경우와 필드의 premise)는 증명 안에서 해결된다.
+  - 음성 검사: `list-functions-mutation.lean`. 보고: `tv-check-*-34-functions.txt`.
+- H7 `$sum`, `$min` (2026-12-29). 합계 36/81. 둘 다 `DefSame` 그대로다 (추가 조건 없음).
+  - `FunSu.lean`(`checked_su`): 숫자 목록을 도는 재귀. `FunMn.lean`(`checked_mn`): `if`와 `otherwise`, Maude의 조건 있는 식과 `owise`.
+  - 다시 쓸 부품: `bind2`(변수 두 개인 절에 들어가기, premise가 거짓이어도 됨), `run_if`, `run_else`, `nat2_correct`(숫자 두 개를 받는 함수).
+  - 음성 검사: `sum-mutation.lean`, `min-mutation.lean`. 보고: `tv-check-*-36-functions.txt`.
+- H7에서 남은 것 (1.0, builtin 제외 45개, 모두 아직 증명하지 않음. 아래 분류의 `M E canon_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `sum min`은 끝남):
   - 절에 반복이 있는 30개: `sum concat_ disjoint_`, `*xt` 4, `*xa` 4, `funcs globals tables mems`, `with_mem growtable instexport
     initelem initdata instantiate invoke`, `allocglobal`을 뺀 `alloc*` 8.
   - 새로 추가한 연산이 필요한 15개: `canon_ signed_ inv_signed_ iadd_ isub_ imul_ idiv_ irem_ ige_ igt_ ile_ ilt_ binop_ relop_ growmemory`.
-  - 나머지 22개: `with_local with_global with_table with_tableinst with_meminst allocglobal min opt_ list_ M E fzero fone memarg0
+  - 나머지 17개: `allocglobal min opt_ list_ M E fzero fone memarg0
     default_ ieq_ ine_ ieqz_ inez_ testop_ unop_ cvtop__`.
   - `instantiate`는 Maude 등식이 아니라 규칙으로 번역되어 따로 다뤄야 한다.

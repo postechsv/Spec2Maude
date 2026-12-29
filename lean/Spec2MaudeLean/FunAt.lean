@@ -68,7 +68,7 @@ theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) 
           obtain ⟨cs, rfl, h2'⟩ := atI h2
           rcases hg.lhs_inv hq he h1 with ⟨f, ps, h3, h4⟩ | ⟨_, _, h3⟩
           · cases h4
-            exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (FreeOp.canonical.forall₂_trans' hb h2')
+            exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (FreeOpN.canonical.forall₂_trans' hb h2')
           · cases h3
       | @owise _ f _ as' _ _ he _ htop hln hrd _ hmt _ =>
         have hfh : f ≠ h := fun h' => hq.cat _ he (h' ▸ htop)
@@ -91,7 +91,7 @@ theorem SeqMod.canonicalA {E : Engine} (hE : E.Sound M) (hg : SeqMod M R h e F) 
             obtain ⟨cs, rfl, h2'⟩ := atI h2
             rcases hg.lhs_inv hq he h1 with ⟨f, ps, h3, h4⟩ | ⟨_, _, h3⟩
             · cases h4
-              exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (FreeOp.canonical.forall₂_trans' hb' h2')
+              exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (FreeOpN.canonical.forall₂_trans' hb' h2')
             · cases h3
           · exact hfh h1
     | builtin h' =>

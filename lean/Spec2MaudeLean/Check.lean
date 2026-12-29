@@ -340,7 +340,7 @@ def localOkB (M : Module) (stored : List Id) : Id × Shape → Bool
 /-- The heads whose terms are not record fields (`foreign`). -/
 def foreignB (M : Module) (g : Name) : Bool :=
   let K := fieldKind M
-  g == "_;_!" || (g != "_;_" && M.ops.all fun d => d.name != g || (!K.contains d.range && d.range != "Universal"))
+  g == "_;_!" || (g != "_;_" && M.ops.all fun d => d.name != g || (!K.contains (baseSort d.range) && d.range != "Universal"))
 
 /-- `Encode.SemiFirst`, decided. -/
 def semiFirstB (M : Module) (R : Rep) : Typ → Bool
@@ -443,10 +443,10 @@ def isConstB : Term → Bool | .const .. => true | _ => false
 /-- The conditions of `ObsOk` on the overloaded `_;_`. -/
 def semiModB (M : Module) : Bool :=
   let K := fieldKind M
-  M.ops.all (fun d => d.name != "_;_!") && M.subsorts.all (fun p => K.contains p.1 == K.contains p.2) &&
+  M.ops.all (fun d => d.name != "_;_!") && M.subsorts.all (fun p => K.contains p.1 == K.contains p.2 && (!isKind p.1 && !isKind p.2)) &&
     M.ops.all (fun d => d.name != "_;_" || !(d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a) ||
       K.contains (baseSort (d.domain.headD ""))) &&
-    M.ops.all (fun d => !(K.contains d.range || d.range == "Universal") ||
+    M.ops.all (fun d => !(K.contains (baseSort d.range) || d.range == "Universal") ||
       if d.name = "_;_" then d.range != "Universal" && !d.domain.isEmpty &&
         d.domain.all fun s => !isKind s && s != "Universal" && K.contains s
       else !idN M d.name)
@@ -455,7 +455,7 @@ def obsOkB (M : Module) : Bool :=
   (idElems M).all isConstB && M.ops.all (fun d => !(d.attrs.any isIterB) || d.name == "s_") &&
     M.ops.all (fun d => !(d.name == "s_" || iterPrefixed "s_" d.name) ||
       !(d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a)) && semiModB M &&
-    M.mbs.all fun q => !(fieldKind M).contains q.sort
+    M.mbs.all fun q => !(fieldKind M).contains (baseSort q.sort)
 
 /-- The conditions of `NegMod`. -/
 def negOkB (M : Module) : Bool :=
@@ -505,14 +505,14 @@ theorem obsOkB_sound {M : Module} (h : obsOkB M = true) : ObsOk M := by
   simp only [semiModB, Bool.and_eq_true, List.all_eq_true] at hm
   obtain ⟨⟨⟨hm1, hm2⟩, hm3⟩, hm4⟩ := hm
   refine ⟨fun e he => ?_, fun d hd ha => ?_, fun f hf => ?_, fun d hd => by simpa using hm1 d hd,
-    fun s s' h => kind_closed (fun p hp => by simpa using hm2 p hp) h, fun d hd hn ⟨a, ha, hax⟩ => ?_, fun d hd hr => ?_,
+    fun s s' h => kind_closed (fun p hp => by simpa using (hm2 p hp).1) h, fun p hp => by simpa using (hm2 p hp).2, fun d hd hn ⟨a, ha, hax⟩ => ?_, fun d hd hr => ?_,
     fun q hq => by simpa using hmb q hq⟩
   rotate_left 3
   · have := hm3 d hd
     have hany : (d.attrs.any fun a => isAssocA a || isCommA a || isIdAttr a) = true := List.any_eq_true.mpr ⟨_, ha, hax⟩
     simpa [hn, hany] using this
   · have := hm4 d hd
-    have hr' : ((fieldKind M).contains d.range || d.range == "Universal") = true := by
+    have hr' : ((fieldKind M).contains (baseSort d.range) || d.range == "Universal") = true := by
       rcases hr with hr | hr <;> simp [hr]
     rw [hr'] at this
     simp only [Bool.not_true, Bool.false_or] at this
@@ -721,8 +721,8 @@ def paramOkB (C : List Id) : Param → Bool
   | .exp _ (.op .bool) => true
   | _ => false
 
-/-- The input types of the certificate: `nat`, `bool` and the covered type names. -/
-def inputs (C : List Id) : List Typ := natT :: boolT :: C.map (.var · [])
+/-- The input types of the certificate: `nat`, `bool`, the covered type names, and lists of them. -/
+def inputs (C : List Id) : List Typ := natT :: boolT :: .iter natT .star :: (C.map (.var · []) ++ C.map fun x => .iter (.var x []) .star)
 
 /-- The conditions of `DefMaude.ClosedOk` beyond the clauses themselves. Every equation for
 the operator is exactly the equation of a clause (`ClosedOk` asks only for the left-hand side;
@@ -1031,6 +1031,11 @@ theorem mapM_map_eq {α β : Type} {g : α → Option β} {k : β → α} {xs : 
   obtain ⟨hl, hi⟩ := mapM_idx h
   exact List.ext_getElem (by simp [hl]) fun i h₁ h₂ => by simpa using hk _ _ (hi i h₁ (by omega))
 
+theorem inputs_ok {C : List Id} {τ : Typ} (h : τ ∈ inputs C) : TypOk C τ := by
+  simp only [inputs, List.mem_cons, List.mem_append, List.mem_map] at h
+  rcases h with rfl | rfl | rfl | ⟨x, hx, rfl⟩ | ⟨x, hx, rfl⟩
+  exacts [.nat, .bool, .star .nat, .var hx, .star (.var hx)]
+
 theorem closedEntry_sound {st : Store} {M : Module} {R : Rep} {x : Id} {f : Name × Name}
     (h : closedEntry st M R x = some f) :
     ∃ ps t ents, ClosedOk st M R (inputs (cover R)) x f ps t ents := by
@@ -1070,7 +1075,7 @@ theorem closedEntry_sound {st : Store} {M : Module} {R : Rep} {x : Id} {f : Name
       · have := hps _ hp
         match τ, this with
         | .var y' [], hc => exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-            (List.mem_map.mpr ⟨y', by simpa [paramOkB] using hc, rfl⟩))
+            (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.mpr ⟨y', by simpa [paramOkB] using hc, rfl⟩))))
         | .op (.num .nat), _ => exact List.mem_cons_self
         | .op .bool, _ => exact List.mem_cons_of_mem _ List.mem_cons_self
       · obtain ⟨c, _, hc⟩ := mapM_mem hents e he
@@ -1122,11 +1127,7 @@ theorem check_sound : CheckSound check := by
           · refine encOk rfl hwf hmo (table_repOk hsh henc) ?_ hE hM.eqPos hM.eqRooted
               (table_names henc)
             intro τ hτ
-            simp only [cert, inputs, List.mem_cons, List.mem_map] at hτ
-            rcases hτ with rfl | rfl | ⟨x, hx, rfl⟩
-            · exact .nat
-            · exact .bool
-            · exact .var hx
+            exact inputs_ok hτ
           · intro x f hf _
             obtain ⟨ps, t, ents, hok⟩ := closedEntry_sound hf
             exact DefMaude.closed_correct hE hM.eqPos hM.eqRooted hM.rlPos hM.rlRooted hwf hmo

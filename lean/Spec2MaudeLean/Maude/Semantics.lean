@@ -102,6 +102,17 @@ inductive SameKind (M : Module) : Name → Name → Prop
   | up (h : (s, s') ∈ M.subsorts) (h' : SameKind M s' s'') : SameKind M s s''
   | down (h : (s', s) ∈ M.subsorts) (h' : SameKind M s' s'') : SameKind M s s''
 
+/-- The sorts of the subsort declarations are no kinds. -/
+def NoKindSub (M : Module) : Prop := ∀ p ∈ M.subsorts, isKind p.1 = false ∧ isKind p.2 = false
+
+theorem baseSort_sort {s : Name} (h : isKind s = false) : baseSort s = s := by simp [baseSort, h]
+
+theorem SameKind.base {M : Module} (hn : NoKindSub M) {s s' : Name} (h : SameKind M s s') : SameKind M (baseSort s) (baseSort s') := by
+  induction h with
+  | refl => exact .refl
+  | up h _ ih => have := hn _ h; rw [baseSort_sort this.2] at ih; rw [baseSort_sort this.1]; exact .up h ih
+  | down h _ ih => have := hn _ h; rw [baseSort_sort this.1] at ih; rw [baseSort_sort this.2]; exact .down h ih
+
 /-! ## Equality modulo axioms
 
 From here on, metavariables in constructors are implicit (as in `Formal/Semantics.lean`). -/
@@ -162,12 +173,14 @@ inductive HasSort (M : Module) : Term → Name → Prop
 /-- A term fits a declared argument or variable sort: a sort, a kind `[...]`, or `Universal`. -/
 inductive Fits (M : Module) : Term → Name → Prop
   | sort (hk : isKind s = false) (hu : s ≠ "Universal") (h : HasSort M t s) : Fits M t s
-  | kind (hk : isKind k = true) (h₀ : s₀ ∈ kindSorts k) (h : HasSort M t s) (hs : SameKind M s s₀) :
+  | kind (hk : isKind k = true) (h₀ : s₀ ∈ kindSorts k) (h : HasSort M t s) (hs : SameKind M (baseSort s) s₀) :
       Fits M t k
   | universal : Fits M t "Universal"
-/-- `t` has a sort in the kind of the sort or kind `s`. -/
+/-- `t` has a sort in the kind of the sort or kind `s`. An operator may be declared with a kind as
+its range (`op _[_] : [L] [Nat] -> [L]`); its terms are in this kind (`baseSort s'`), and Maude
+applies the axioms of the kind to them. -/
 inductive InKind (M : Module) : Term → Name → Prop
-  | mk (h : HasSort M t s') (hs : SameKind M s' (baseSort s)) : InKind M t s
+  | mk (h : HasSort M t s') (hs : SameKind M (baseSort s') (baseSort s)) : InKind M t s
 end
 
 /-- The membership axiom `q` is about an operator that satisfies `P`. -/

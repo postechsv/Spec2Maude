@@ -25,7 +25,12 @@ def flat : Exp → Bool
   | .str _ fs => flatF fs
   | .acc e p => flat e && flatP p
   | .upd a p b | .ext a p b => flat a && flatP p && flat b
-  | .iter .. | .call .. | .match_ .. | .sub .. => false
+  | .call _ as => flatA as
+  | .iter .. | .match_ .. | .sub .. => false
+def flatA : List Arg → Bool
+  | [] => true
+  | .exp e :: as => flat e && flatA as
+  | _ :: _ => false
 def flatL : List Exp → Bool
   | [] => true
   | e :: es => flat e && flatL es
@@ -38,6 +43,20 @@ def flatP : Path → Bool
   | .idx p e => flatP p && flat e
   | .slice p a b => flatP p && flat a && flat b
 end
+
+theorem flatA_iff : ∀ {as : List Arg}, flatA as = true ↔ ∃ es : List Exp, as = es.map .exp ∧ ∀ e ∈ es, flat e = true
+  | [] => by simp [flatA]
+  | .exp e :: as => by
+    simp only [flatA, Bool.and_eq_true, flatA_iff]
+    constructor
+    · rintro ⟨h, es, rfl, h'⟩; exact ⟨e :: es, rfl, by simpa using ⟨h, h'⟩⟩
+    · rintro ⟨es, h, h'⟩
+      cases es with
+      | nil => cases h
+      | cons e' es => simp only [List.map_cons, List.cons.injEq, Arg.exp.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨h' _ (.head _), es, rfl, fun e he => h' e (.tail _ he)⟩
+  | .typ _ :: _ | .fun_ _ :: _ | .gram _ :: _ => by
+    simp only [flatA, Bool.false_eq_true, false_iff]
+    rintro ⟨es, h, -⟩; cases es <;> simp at h
 
 theorem flatL_iff : ∀ {es : List Exp}, flatL es = true ↔ ∀ e ∈ es, flat e = true
   | [] => by simp [flatL]
@@ -75,12 +94,6 @@ theorem flat_of_val (h : IsVal e) : flat e = true := flat_of_data (isVal_data h)
 section
 variable {Fresh : Id → Prop} {Bi : Builtins} {S : Store}
 
-def FlatJ : J → Prop
-  | .stepExp _ e (some e') => flat e = true → flat e' = true
-  | .stepPath _ p (some p') => flatP p = true → flatP p' = true
-  | .stepExpfield _ f (some f') => flat f.e = true → flat f'.e = true
-  | _ => True
-
 theorem flatF_fields : ∀ {as : List Atom} {es : List Exp}, as.length = es.length →
     (flatF (fieldsT as es) = true ↔ flatL es = true) := by
   intro as es h
@@ -95,77 +108,29 @@ theorem flatF_fields : ∀ {as : List Atom} {es : List Exp}, as.length = es.leng
     simp [fieldsT] at hi ⊢
     exact h' _ (List.getElem_mem _)
 
-theorem all_vals {vs : List Exp} (h : AllL IsVal vs) {v : Exp} (hm : v ∈ vs) : flat v = true := flat_of_val (h v hm)
-
-set_option maxHeartbeats 4000000 in
-theorem flat_stepJ {j : J} (h : Holds Fresh Bi j) : FlatJ j := by
-  induction h
-  all_goals first
-    | trivial
-    | (simp only [FlatJ]; done)
-    | (rename_i ih; simp only [FlatJ, flat, flatP, flatL, flatF, Bool.and_eq_true, ExpField.e] at ih ⊢; tauto)
-    | (simp only [FlatJ, flat, flatP, flatL, flatF, Bool.and_eq_true, ExpField.e]; tauto)
-    | skip
-  case stepExp_SEL_tup hv _ h => exact fun _ => flat_of_val (hv _ (List.mem_of_getElem? h))
-  case stepExp_CAT_list =>
-    simp only [FlatJ, flat, flatL_iff, Bool.and_eq_true, List.mem_append]
-    rintro ⟨h1, h2⟩ e (h | h); exacts [h1 e h, h2 e h]
-  case stepExp_CAT_str hl₁ hl₂ =>
-    simp only [FlatJ, flat, Bool.and_eq_true]
-    rw [flatF_fields hl₁, flatF_fields hl₂, flatF_fields (by simp [← hl₁, ← hl₂])]
-    simp only [flatL_iff]
-    rintro ⟨h1, h2⟩ e he
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
-    simp only [List.getElem_zipWith, flat, Bool.and_eq_true]
-    exact ⟨h1 _ (List.getElem_mem _), h2 _ (List.getElem_mem _)⟩
-  case stepExp_STR =>
-    simp only [FlatJ, flat, flatF_iff]
-    intro h f hf
-    obtain ⟨ef, hef, b, rfl⟩ := mem_zipWith_left hf
-    exact h ef hef
-  case stepExp_ACC_IDX_inb hv _ _ h _ => exact fun _ => flat_of_val (hv _ (List.mem_of_getElem? h))
-  case stepExp_ACC_SLICE_inb hv _ _ =>
-    simp only [FlatJ, flat, flatL_iff]
-    exact fun _ e he => flat_of_val (hv e (List.mem_of_mem_drop (List.mem_of_mem_take he)))
-  case stepExp_ACC_DOT hv _ hn _ _ => exact fun _ => flat_of_val (hv _ (List.mem_of_getElem? hn))
-  case stepExp_UPD_IDX_inb hv _ _ =>
-    simp only [FlatJ, flat, flatP, flatL_iff, Bool.and_eq_true]
-    rintro ⟨⟨h1, h2, -⟩, h3⟩
-    refine ⟨⟨h1, h2⟩, fun e he => ?_⟩
-    rcases List.mem_or_eq_of_mem_set he with he | rfl
-    exacts [flat_of_val (hv e he), h3]
-  case stepExp_UPD_SLICE_inb hv _ _ =>
-    simp only [FlatJ, flat, flatP, flatL_iff, Bool.and_eq_true, List.mem_append]
-    rintro ⟨⟨h1, ⟨h2, -⟩, -⟩, h3⟩
-    refine ⟨⟨h1, h2⟩, ?_⟩
-    rintro e ((he | he) | he)
-    exacts [flat_of_val (hv e (List.mem_of_mem_take he)), h3 e he, flat_of_val (hv e (List.mem_of_mem_drop he))]
-  case stepExp_UPD_DOT hv _ _ _ _ =>
-    simp only [FlatJ, flat, flatP, flatF_iff, Bool.and_eq_true]
-    rintro ⟨⟨h1, h2⟩, h3⟩
-    refine ⟨⟨h1, h2⟩, fun f hf => ?_⟩
-    rcases List.mem_or_eq_of_mem_set hf with hf | rfl
-    exacts [flat_of_val (hv f hf), h3]
-  case stepExp_LIST_ctx hn _ ih | stepExp_TUP_ctx hn _ ih =>
-    simp only [FlatJ, flat, flatL_iff] at ih ⊢
-    intro h e he
-    rcases List.mem_or_eq_of_mem_set he with he | rfl
-    exacts [h e he, ih (h _ (List.mem_of_getElem? hn))]
-  case stepExp_STR_ctx2 hn _ ih =>
-    simp only [FlatJ, flat, flatF_iff] at ih ⊢
-    intro h e he
-    rcases List.mem_or_eq_of_mem_set he with he | rfl
-    exacts [h e he, ih (h _ (List.mem_of_getElem? hn))]
-
-theorem flat_step (h : Holds Fresh Bi (.stepExp S e (some e'))) (hf : flat e = true) : flat e' = true := flat_stepJ h hf
-
 /-! ## Substitution of values -/
 
 def FlatS : SJ → Prop
   | .exp s e e' => (∀ x a, (x, a) ∈ s.exp → isData a = true) → flat e = true → flat e' = true
   | .path s p p' => (∀ x a, (x, a) ∈ s.exp → isData a = true) → flatP p = true → flatP p' = true
   | .expfield s f f' => (∀ x a, (x, a) ∈ s.exp → isData a = true) → flat f.e = true → flat f'.e = true
+  | .arg s (.exp e) a => (∀ x a, (x, a) ∈ s.exp → isData a = true) → flat e = true → ∃ e', a = .exp e' ∧ flat e' = true
   | _ => True
+
+/-- The arguments of a call after a substitution. -/
+theorem args_subst0 {s : Subst} {es : List Exp} {as' : List Arg} (hl : (es.map Arg.exp).length = as'.length) (h₂ : All2 (fun a b => SubstR Fresh (.arg s a b)) (es.map .exp) as')
+    (ih : ∀ i (h₁ : i < (es.map Arg.exp).length) (h₂ : i < as'.length), FlatS (.arg s (es.map Arg.exp)[i] as'[i])) :
+    ∃ es' : List Exp, as' = es'.map .exp ∧ ∀ i (h₁ : i < es.length) (h₂ : i < es'.length), (∀ x a, (x, a) ∈ s.exp → isData a = true) → flat es[i] = true → flat es'[i] = true := by
+  have hx : ∀ i (h : i < as'.length), ∃ e, as'[i] = .exp e ∧ ((∀ x a, (x, a) ∈ s.exp → isData a = true) → flat (es[i]'(by simp only [List.length_map] at hl; omega)) = true → flat e = true) := by
+    intro i h
+    have h4 := h₂ i (by rw [hl]; exact h) h
+    have h5 := ih i (by rw [hl]; exact h) h
+    simp only [List.getElem_map] at h4 h5
+    generalize as'[i] = a at *
+    cases h4 with | arg_EXP h => exact ⟨_, rfl, fun hs hf => by obtain ⟨e', h6, h7⟩ := h5 hs hf; cases h6; exact h7⟩
+  choose f hf1 hf2 using hx
+  refine ⟨List.ofFn fun i : Fin as'.length => f i.1 i.2, List.ext_getElem (by simp) fun i a b => by simp [hf1 i a], fun i a b => ?_⟩
+  simp at b; simpa using hf2 i b
 
 theorem flatL_all2 {es es' : List Exp} (hl : es.length = es'.length)
     (h : ∀ i (h₁ : i < es.length) (h₂ : i < es'.length), flat es[i] = true → flat es'[i] = true) (hf : flatL es = true) : flatL es' = true := by
@@ -184,6 +149,15 @@ theorem flat_substS {j : SJ} (h : SubstR Fresh j) : FlatS j := by
     intro hs hf; simp only [flat, flatF_iff] at hf ⊢
     intro e he; obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
     exact ih i (hl ▸ hi) hi hs (hf _ (List.getElem_mem _))
+  case exp_CALL h₁ hl h₂ ih =>
+    intro hs hf; simp only [flat] at hf ⊢
+    obtain ⟨es, rfl, h⟩ := flatA_iff.mp hf
+    obtain ⟨es', rfl, h3⟩ := args_subst0 hl h₂ fun i a b => ih i a b
+    exact flatA_iff.mpr ⟨es', rfl, fun e he => by
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
+      simp only [List.length_map] at hl
+      exact h3 i (by omega) hi hs (h _ (List.getElem_mem _))⟩
+  case arg_EXP ih => exact fun hs hf => ⟨_, rfl, ih hs hf⟩
   case exp_OPT eo eo' ho _ ih =>
     intro hs hf
     cases eo <;> cases eo' <;> simp at ho <;> simp only [flat] at hf ⊢
@@ -218,45 +192,7 @@ theorem flat_parts : ∀ {p : Path}, flatP p = true → (∀ q ∈ prefs p, flat
     exact ⟨by simpa [prefs] using ⟨h.1.1, h1⟩, by simpa [idxs] using ⟨h.1.2, h.2, h2⟩⟩
 
 /-- The names `L` do not matter. -/
-theorem den_flat {L L' : List Id} (h : Den Fresh Bi S L ρ e w) : flat e = true → Den Fresh Bi S L' ρ e w := by
-  induction h with
-  | other hk => intro hf; exact .other (by rw [known_flat (L' := L) hf]; exact hk)
-  | num => intro; exact .num
-  | bool => intro; exact .bool
-  | text => intro; exact .text
-  | var h => intro; exact .var h
-  | tup hl _ ih => intro hf; simp only [flat, flatL_iff] at hf; exact .tup hl fun i h₁ h₂ => ih i h₁ h₂ (hf _ (List.getElem_mem _))
-  | list hl _ ih => intro hf; simp only [flat, flatL_iff] at hf; exact .list hl fun i h₁ h₂ => ih i h₁ h₂ (hf _ (List.getElem_mem _))
-  | none => intro; exact .none
-  | some _ ih => intro hf; exact .some (ih (by simpa [flat] using hf))
-  | inj _ ih => intro hf; exact .inj (ih (by simpa [flat] using hf))
-  | str hl _ ih => intro hf; simp only [flat, flatF_iff] at hf; exact .str hl fun i h₁ h₂ => ih i h₁ h₂ (hf _ (List.getElem_mem _))
-  | quest0 | quest1 | star | sup | sub => intro hf; simp [flat] at hf
-  | cat _ _ h i1 i2 => intro hf; simp only [flat, Bool.and_eq_true] at hf; exact .cat (i1 hf.1) (i2 hf.2) h
-  | eq _ _ h i1 i2 => intro hf; simp only [flat, Bool.and_eq_true] at hf; exact .eq (i1 hf.1) (i2 hf.2) h
-  | ne _ _ h i1 i2 => intro hf; simp only [flat, Bool.and_eq_true] at hf; exact .ne (i1 hf.1) (i2 hf.2) h
-  | cmpNum _ _ h i1 i2 => intro hf; simp only [flat, Bool.and_eq_true] at hf; exact .cmpNum (i1 hf.1) (i2 hf.2) h
-  | binNum _ _ h i1 i2 => intro hf; simp only [flat, Bool.and_eq_true] at hf; exact .binNum (i1 hf.1) (i2 hf.2) h
-  | binBool _ _ i1 i2 => intro hf; simp only [flat, Bool.and_eq_true] at hf; exact .binBool (i1 hf.1) (i2 hf.2)
-  | len _ ih => intro hf; exact .len (ih (by simpa [flat] using hf))
-  | sel _ hn ih => intro hf; exact .sel (ih (by simpa [flat] using hf)) hn
-  | root _ ih => intro hf; exact .root (ih (by simpa [flat, flatP] using hf))
-  | the _ ih => intro hf; exact .the (ih (by simpa [flat, flatP] using hf))
-  | idx _ _ hn i1 i2 =>
-    intro hf; simp only [flat, flatP, Bool.and_eq_true] at hf i1
-    exact .idx (i1 ⟨hf.1, hf.2.1⟩) (i2 hf.2.2) hn
-  | dot _ hn ha ih => intro hf; exact .dot (ih (by simpa [flat, flatP] using hf)) hn ha
-  | proj _ ih => intro hf; exact .proj (ih (by simpa [flat, flatP] using hf))
-  | upd hp _ hl hl' _ _ hr ih₂ ih ihi =>
-    intro hf
-    simp only [flat, Bool.and_eq_true] at hf
-    obtain ⟨h1, h2⟩ := flat_parts hf.1.2
-    exact .upd hp (ih₂ hf.2) hl hl' (fun i a b => ih i a b (by simp only [flat, Bool.and_eq_true]; exact ⟨hf.1.1, h1 _ (List.getElem_mem _)⟩))
-      (fun i a b => ihi i a b (h2 _ (List.getElem_mem _))) hr
-  | ext hp _ ih =>
-    intro hf
-    simp only [flat, Bool.and_eq_true] at hf ih
-    exact .ext hp (ih ⟨hf.1, ⟨hf.1.1, hf.1.2⟩, hf.2⟩)
+theorem den_flat {L L' : List Id} (h : Den Fresh Bi S L ρ e w) (_ : flat e = true) : Den Fresh Bi S L' ρ e w := h.anyL L'
 end
 
 end RelEv

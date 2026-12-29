@@ -160,8 +160,6 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepIter S (.sup x e) none)
   | stepExppull_ctx1 (h : Holds Fresh Bi (.stepTyp S t (some t'))) :
       Holds Fresh Bi (.stepExppull S (.mk x t e) (some (.mk x t' e)))
-  | stepExppull_ctx_fail1 (h : Holds Fresh Bi (.stepTyp S t none)) :
-      Holds Fresh Bi (.stepExppull S (.mk x t e) none)
   | stepExppull_ctx2 (h : Holds Fresh Bi (.stepExp S e (some e'))) :
       Holds Fresh Bi (.stepExppull S (.mk x t e) (some (.mk x t e')))
   | stepExppull_ctx_fail2 (h : Holds Fresh Bi (.stepExp S e none)) :
@@ -222,12 +220,16 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   | stepExp_CAT_str (hl₁ : as.length = es₁.length) (hl₂ : as.length = es₂.length) :
       Holds Fresh Bi (.stepExp S (.cat (.str t (fieldsT as es₁)) (.str t (fieldsT as es₂)))
         (some (.str t (fieldsT as (List.zipWith .cat es₁ es₂)))))
+  /- GAP G12: upstream's rule needs `- eps` on every field, but `UPD-DOT` resets only the updated
+     field, so the update of a record with several fields never became a value (`$with_local` had
+     no result). SpecTec's evaluator (`il/eval.ml`, `reduce_path`) rebuilds the record. The rule
+     checks the fields that are not checked yet (`hne`: there is one). -/
   | stepExp_STR (hx : Holds Fresh Bi (.expandTyp S t (.struct tfs)))
       (hl : efs.length = tfs.length) (hl' : efs.length = qps.length)
-      (ha : All2 (fun ef tf => ef.a = tf.a ∧ ef.qp = none) efs tfs)
+      (ha : All2 (fun ef tf => ef.a = tf.a) efs tfs) (hne : ∃ ef ∈ efs, ef.qp = none)
       (hs : All3 (fun ef tf qp => SubstR Fresh (.quantprems (tupsubst ef.e tf.tp.t) tf.tp.qp qp)) efs tfs qps) :
       Holds Fresh Bi (.stepExp S (.str t efs)
-        (some (.str t (List.zipWith (fun ef qp => .mk ef.a ef.e (some qp)) efs qps))))
+        (some (.str t (List.zipWith (fun ef qp => .mk ef.a ef.e (some (ef.qp.getD qp))) efs qps))))
   | stepExp_INJ (hx : Holds Fresh Bi (.expandTyp S t (.variant tcs)))
       (hm : .mk op (.mk t' qp) ∈ tcs) (hs : SubstR Fresh (.quantprems (tupsubst e t') qp qp')) :
       Holds Fresh Bi (.stepExp S (.inj t op e none) (some (.inj t op e (some qp'))))
@@ -310,7 +312,10 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   | stepExp_ITER_SUP_bad (hl : eps.length = ls.length) (hp : All2 (fun ep l => ep.e = .list l) eps ls)
       (hb : l ∈ ls) (hn : l.length ≠ n) :
       Holds Fresh Bi (.stepExp S (.iter e (.sup y (.num (.nat n))) eps) none)
-  | stepExp_CALL_apply (h : lookupFun S x = some ⟨ps, t, cls⟩) :
+  /- GAP G13: upstream applies a definition to unevaluated arguments, so `$f(e)` can have a result
+     although `e` has none. SpecTec evaluates the arguments first (`il/eval.ml`, `CallE`:
+     `map_results (reduce_arg ..)`), and an argument that fails makes the call fail. -/
+  | stepExp_CALL_apply (h : lookupFun S x = some ⟨ps, t, cls⟩) (ha : ∀ e, Arg.exp e ∈ as → IsVal e) :
       Holds Fresh Bi (.stepExp S (.call x as) (some (.match_ as cls)))
   /- GAP G4: upstream has no rule for a `hint(builtin)` definition, which has no clauses
      (88 in Wasm 3.0, e.g. floating-point operations); its results on value arguments are
@@ -339,7 +344,7 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   | stepExp_SUB_STR (ht₁ : t₁ = .match_ x₁ [] [.mk [] [] (.struct tfs₁)])
       (ht₂ : t₂ = .match_ x₂ [] [.mk [] [] (.struct tfs₂)])
       (hl : es.length = tfs₂.length) (hl' : es.length = tfs₁'.length)
-      (hm : All2 (fun tf₂ tf₁ => tf₁ ∈ tfs₁ ∧ tf₁.a = tf₂.a) tfs₂ tfs₁') :
+      (hm : All2 (fun tf₂ tf₁ => tf₁ ∈ tfs₁ ∧ tf₁.a = tf₂.a) tfs₂ tfs₁') (hla : ats.length = es.length) :
       Holds Fresh Bi (.stepExp S (.sub (.str t₁ (fieldsT ats es)) t₁ t₂)
         (some (.str t₂ (List.zipWith₃ (fun tf₂ tf₁ e => .mk tf₂.a (.sub e tf₁.tp.t tf₂.tp.t) none)
           tfs₂ tfs₁' es))))
@@ -379,7 +384,10 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
      `$min(1, 2)` equal to `2`. SpecTec's evaluator (`il/eval.ml`, `reduce_exp_call`) matches the
      arguments, and goes to the next clause only if they do not match or a premise is false. So a
      guess has to make the clause apply: its patterns equal the arguments (`hm`), its premises
-     hold (`hpr`). A clause that does not apply is skipped by `MATCH-match-fail`/`MATCH-false`. -/
+     hold (`hpr`), and the later clauses are dropped: SpecTec does not come back to them. Without that,
+     a guessed value whose type annotation cannot be evaluated would still skip the clause. A clause that
+     does not apply is skipped by `MATCH-match-fail`/`MATCH-false`. Without quantified variables there is
+     nothing to guess (`hne`). -/
   | stepExp_MATCH_guess (h₁ : Holds Fresh Bi (.okSubst (storeenv S) s qs))
       (hv : ∀ x e, (x, e) ∈ s.exp → IsVal e ∧ ∃ t, Param.exp x t ∈ qs)
       (hn : (s.exp.map Prod.fst).Nodup)
@@ -393,9 +401,9 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       (hb : bs.length = as.length ∧ bs'.length = as''.length)
       (hr : ∀ i (h : i < as.length) (h' : i < bs.length), Holds Fresh Bi (.reduceArg S as[i] (some bs[i])))
       (hr' : ∀ i (h : i < as''.length) (h' : i < bs'.length), Holds Fresh Bi (.reduceArg S as''[i] (some bs'[i])))
-      (hm : All2 SameArg bs bs') (hpr : Holds Fresh Bi (.reducePrems S prs' (some []))) :
+      (hm : All2 SameArg bs bs') (hpr : Holds Fresh Bi (.reducePrems S prs' (some []))) (hne : qs ≠ []) :
       Holds Fresh Bi (.stepExp S (.match_ as (.mk qs as' (.mk e prs) :: cls))
-        (some (.match_ as (.mk [] as'' (.mk e' prs') :: cls))))
+        (some (.match_ as [.mk [] as'' (.mk e' prs')])))
   | stepExp_MATCH_true : Holds Fresh Bi (.stepExp S (.match_ [] (.mk [] [] (.mk e []) :: cls)) (some e))
   | stepExp_MATCH_false :
       Holds Fresh Bi (.stepExp S (.match_ [] (.mk [] [] (.mk e (.if_ (.bool false) :: prs)) :: cls))
@@ -428,16 +436,19 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepExp S (.tup es) (some (.tup (es.set n e'))))
   | stepExp_TUP_ctx_fail {n : ℕ} (hn : es[n]? = some e) (h : Holds Fresh Bi (.stepExp S e none)) :
       Holds Fresh Bi (.stepExp S (.tup es) none)
+  /- GAP G18: upstream also lets an expression fail when the reduction of the *type* in `STR`, `INJ` or a pull fails
+     (`STR-ctx-fail1`, `INJ-ctx-fail1`, `exppull-ctx-fail1`). Then a clause that applies could be skipped because
+     the type annotation of an argument fails. SpecTec does not reduce these types (`il/eval.ml`, `reduce_exp`,
+     `match_exp'`), so the three rules are left out. The *premises* of a case or a field are checked by SpecTec too
+     (`CaseE .. Unchecked`), so `INJ-ctx-fail3` and `expfield-ctx-fail2` stay. -/
   | stepExp_STR_ctx1 (h : Holds Fresh Bi (.stepTyp S t (some t'))) :
       Holds Fresh Bi (.stepExp S (.str t efs) (some (.str t' efs)))
-  | stepExp_STR_ctx_fail1 (h : Holds Fresh Bi (.stepTyp S t none)) : Holds Fresh Bi (.stepExp S (.str t efs) none)
   | stepExp_STR_ctx2 {n : ℕ} (hn : efs[n]? = some ef) (h : Holds Fresh Bi (.stepExpfield S ef (some ef'))) :
       Holds Fresh Bi (.stepExp S (.str t efs) (some (.str t (efs.set n ef'))))
   | stepExp_STR_ctx_fail2 {n : ℕ} (hn : efs[n]? = some ef) (h : Holds Fresh Bi (.stepExpfield S ef none)) :
       Holds Fresh Bi (.stepExp S (.str t efs) none)
   | stepExp_INJ_ctx1 (h : Holds Fresh Bi (.stepTyp S t (some t'))) :
       Holds Fresh Bi (.stepExp S (.inj t m e qp) (some (.inj t' m e qp)))
-  | stepExp_INJ_ctx_fail1 (h : Holds Fresh Bi (.stepTyp S t none)) : Holds Fresh Bi (.stepExp S (.inj t m e qp) none)
   | stepExp_INJ_ctx2 (h : Holds Fresh Bi (.stepExp S e (some e'))) :
       Holds Fresh Bi (.stepExp S (.inj t m e qp) (some (.inj t m e' qp)))
   | stepExp_INJ_ctx_fail2 (h : Holds Fresh Bi (.stepExp S e none)) : Holds Fresh Bi (.stepExp S (.inj t m e qp) none)
@@ -523,7 +534,6 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepExpfield S (.mk a e (some qp)) (some (.mk a e (some qp'))))
   | stepExpfield_ctx_fail2 (h : Holds Fresh Bi (.stepQuantprems S qp none)) :
       Holds Fresh Bi (.stepExpfield S (.mk a e (some qp)) none)
-
   -- ### Paths
   | stepPath_THE_ctx (h : Holds Fresh Bi (.stepPath S p (some p'))) :
       Holds Fresh Bi (.stepPath S (.the p) (some (.the p')))
@@ -560,7 +570,12 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
      clause whose pattern does not match could never be skipped. -/
   | stepArgmatch_plain_fail (h : Holds Fresh Bi (.stepArgmatchPlain S ams none)) :
       Holds Fresh Bi (.stepArgmatch S qs ams {} [] none)
+  /- GAP G14: the names that a list pattern introduces are pairwise different and differ from the
+     quantified names (`hfr` here and in `stepExpmatch_ctx`; `hnd`, `hqd` in the `ITER` rules).
+     Upstream only asks for `Fresh_id`, so two elements of a list could get one name and the
+     clause could be skipped. In SpecTec these variables are local (`il/eval.ml`, `match_exp'`). -/
   | stepArgmatch_ctx (h : Holds Fresh Bi (.stepArgmatch S qs [am] s qs' (some ams')))
+      (hfr : ∀ q ∈ qs', (∃ r ∈ qs, r.name = q.name) ∨ ∀ r ∈ qs₁ ++ qs₂, r.name ≠ q.name)
       (hl : qs₂.length = qs₂'.length) (h₁ : All2 (fun a b => SubstR Fresh (.param s a b)) qs₂ qs₂')
       (hl' : ams₂.length = ams₂'.length)
       (h₂ : All2 (fun a b => SubstR Fresh (.arg s a.1 b.1)) ams₂ ams₂')
@@ -595,6 +610,7 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
   | stepExpmatch_plain_fail (h : Holds Fresh Bi (.stepExpmatchPlain S ems none)) :
       Holds Fresh Bi (.stepExpmatch S qs ems {} [] none)
   | stepExpmatch_ctx (h : Holds Fresh Bi (.stepExpmatch S qs [emᵢ] s qs' (some ems')))
+      (hfr : ∀ q ∈ qs', (∃ r ∈ qs, r.name = q.name) ∨ ∀ r ∈ qs₁ ++ qs₂, r.name ≠ q.name)
       (hl : qs₂.length = qs₂'.length) (h₁ : All2 (fun a b => SubstR Fresh (.param s a b)) qs₂ qs₂')
       (hl' : ems₂.length = ems₂'.length)
       (h₂ : All2 (fun a b => SubstR Fresh (.exp s a.1 b.1)) ems₂ ems₂')
@@ -605,6 +621,7 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepExpmatch S (qs₁ ++ qs ++ qs₂) (ems₁ ++ emᵢ :: ems₂) s [] none)
   /- `ITER-QUEST`, split by whether the value is `OPT (e)` or `OPT eps`. -/
   | stepExpmatch_ITER_QUEST_some (hl : xs'.length = eps.length) (hf : AllL Fresh xs')
+      (hnd : xs'.Nodup) (hqd : ∀ x ∈ xs', ∀ q ∈ qs, q.name ≠ x)
       (hs : SubstR Fresh (.exp { exp := (eps.map (·.x)).zip (xs'.map .var) } e' e'')) :
       Holds Fresh Bi (.stepExpmatch S qs [(.opt (some e), .iter e' .quest eps)] {}
         (List.zipWith (fun x' ep => .exp x' ep.t) xs' eps ++ qs)
@@ -614,6 +631,7 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
         qs (some (eps.map fun ep => (.opt none, ep.e))))
   | stepExpmatch_ITER_SUP (hn : es.length = n) (hl : xss'.length = n)
       (hk : AllL (fun xs' => xs'.length = eps.length) xss') (hf : AllL (AllL Fresh) xss')
+      (hnd : (concat xss').Nodup) (hqd : ∀ x ∈ concat xss', ∀ q ∈ qs, q.name ≠ x)
       (hr : es''.length = n)
       (hs : ∀ i (h : i < xss'.length) (h' : i < es''.length),
         SubstR Fresh (.exp { exp := [(y, .num (.nat i))] ++ (eps.map (·.x)).zip (xss'[i].map .var) } e' es''[i])) :
@@ -680,9 +698,11 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
         (some [(.list es₁, e₁'), (.list es₂, .list es₂')]))
   | stepExpmatchPlain_CAT_right_bad (hl : es.length < es₂'.length) :
       Holds Fresh Bi (.stepExpmatchPlain S [(.list es, .cat e₁' (.list es₂'))] none)
-  | stepExpmatchPlain_STR (hl : efs'.length = es.length)
-      (hm : All2 (fun ef' e => ExpField.mk ef'.a e (some trueqpr) ∈ efs) efs' es) :
-      Holds Fresh Bi (.stepExpmatchPlain S [(.str t efs, .str t' efs')] (some (es.zip (efs'.map (·.e)))))
+  /- GAP G15: upstream looks the fields up by name, so records with repeated or missing fields
+     could match. SpecTec matches the fields in order and asserts equal names (`match_expfield`). -/
+  | stepExpmatchPlain_STR (hl : efs.length = efs'.length) (hq : ∀ f ∈ efs, f.qp = some trueqpr)
+      (hm : efs.map (·.a) = efs'.map (·.a)) :
+      Holds Fresh Bi (.stepExpmatchPlain S [(.str t efs, .str t' efs')] (some ((efs.map (·.e)).zip (efs'.map (·.e)))))
   | stepExpmatchPlain_ITER_PLUS_good (hl : es.length ≥ 1) :
       Holds Fresh Bi (.stepExpmatchPlain S [(.list es, .iter e' .plus eps)] (some [(.list es, .iter e' .star eps)]))
   | stepExpmatchPlain_ITER_PLUS_bad :
@@ -881,14 +901,18 @@ inductive Holds (Fresh : Id → Prop) (Bi : Builtins) : J → Prop where
       Holds Fresh Bi (.stepClause S (.mk qs as epr) (some (.mk qs (as.set n a') epr)))
   | stepClause_CLAUSE_ctx_fail2 {n : ℕ} (hn : as[n]? = some a) (h : Holds Fresh Bi (.stepArg S a none)) :
       Holds Fresh Bi (.stepClause S (.mk qs as epr) none)
-  | stepClause_CLAUSE_ctx3 (h : Holds Fresh Bi (.stepExp S e (some e'))) :
-      Holds Fresh Bi (.stepClause S (.mk qs as (.mk e prs)) (some (.mk qs as (.mk e' prs))))
-  | stepClause_CLAUSE_ctx_fail3 (h : Holds Fresh Bi (.stepExp S e none)) :
-      Holds Fresh Bi (.stepClause S (.mk qs as (.mk e prs)) none)
-  | stepClause_CLAUSE_ctx4 (h₁ : Holds Fresh Bi (.stepPrems S prs s (some prs'))) (h₂ : SubstR Fresh (.exp s e e')) :
-      Holds Fresh Bi (.stepClause S (.mk qs as (.mk e prs)) (some (.mk qs as (.mk e' prs'))))
-  | stepClause_CLAUSE_ctx_fail4 (h : Holds Fresh Bi (.stepPrems S prs s none)) :
-      Holds Fresh Bi (.stepClause S (.mk qs as (.mk e prs)) none)
+  /- GAP G16: upstream also reduces the body of a clause, and its premises, before the arguments
+     are matched (`CLAUSE-ctx3`, `CLAUSE-ctx4`), so a clause that does not apply can make the call
+     fail. SpecTec does this only after matching (`il/eval.ml`, `reduce_exp_call`): the body is
+     reduced after `MATCH-true`, the premises when no pattern is left.
+     GAP G17: the premises of a clause are reduced from left to right, as in `reduce_prems`; upstream
+     may start with any of them. The premises of relation rules are not changed. -/
+  | stepClause_CLAUSE_ctx4 (h₁ : Holds Fresh Bi (.stepPrems S [pr] s (some prs')))
+      (hr : SubstR Fresh (.refreshPrems prs prs₁ s')) (hl : prs₁.length = prs₂.length)
+      (hs : All2 (fun a b => SubstR Fresh (.prem s a b)) prs₁ prs₂) (h₂ : SubstR Fresh (.exp (s ++ s') e e')) :
+      Holds Fresh Bi (.stepClause S (.mk [] [] (.mk e (pr :: prs))) (some (.mk [] [] (.mk e' (prs' ++ prs₂)))))
+  | stepClause_CLAUSE_ctx_fail4 (h : Holds Fresh Bi (.stepPrems S [pr] s none)) :
+      Holds Fresh Bi (.stepClause S (.mk [] [] (.mk e (pr :: prs))) none)
 
   -- ### 6-typing: classification and subtyping
   | catableTyp_ITER (h : Holds Fresh Bi (.expandTyp E.store t (.alias_ (.iter t' it)))) :

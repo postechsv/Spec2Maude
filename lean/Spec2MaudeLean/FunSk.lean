@@ -22,16 +22,19 @@ def ArgsFit (M : Module) (d : OpDecl) (as : List Term) : Prop :=
 
 /-- `g` has no axioms and no built-in behaviour. `P`: a property of the arguments under which `g(as)` is in no kind of a
 sequence. -/
-structure FreeOp (M : Module) (g : Name) (P : List Term → Prop) : Prop where
+structure FreeOpN (M : Module) (g : Name) (P : List Term → Prop) : Prop where
   ax : ∀ as bs, List.Forall₂ (AxEq M) as bs → P as → P bs
   assoc : ∀ d ∈ M.ops, d.name = g → Attr.assoc ∉ d.attrs
   comm : ∀ d ∈ M.ops, d.name = g → Attr.comm ∉ d.attrs
-  special : ∀ d ∈ M.ops, d.name = g → ¬ IsSpecial d
   poly : ∀ d ∈ M.ops, d.name = g → d.range ≠ "Universal"
   idOp : ∀ d ∈ M.ops, ∀ e, Attr.id e ∈ d.attrs ∨ Attr.leftId e ∈ d.attrs ∨ Attr.rightId e ∈ d.attrs →
-    d.name ≠ g ∧ ∀ d' ∈ M.ops, d'.name = g → ∀ as, P as → ArgsFit M d' as → ¬ SameKind M d'.range (baseSort (d.domain.headD ""))
+    d.name ≠ g ∧ ∀ d' ∈ M.ops, d'.name = g → ∀ as, P as → ArgsFit M d' as → ¬ SameKind M (baseSort d'.range) (baseSort (d.domain.headD ""))
   iter : ∀ d ∈ M.ops, Attr.iter ∈ d.attrs → d.name ≠ g ∧ ∀ n, iterName d.name n ≠ g
   mbs : ∀ q ∈ M.mbs, q.AppOf (· ≠ g)
+  nk : NoKindSub M
+
+structure FreeOp (M : Module) (g : Name) (P : List Term → Prop) : Prop extends FreeOpN M g P where
+  special : ∀ d ∈ M.ops, d.name = g → ¬ IsSpecial d
 
 /-- `t = g(as)` goes to `u = g(bs)` with equal arguments. -/
 def KeepsA (M : Module) (g : Name) (P : List Term → Prop) (t u : Term) : Prop :=
@@ -47,7 +50,7 @@ theorem fits_ax (h : AxEq M t u) (h' : Fits M u s) : Fits M t s := by
   | universal => exact .universal
 
 mutual
-theorem FreeOp.axEq (hg : FreeOp M g P) : AxEq M t u → KeepsA M g P t u ∧ KeepsA M g P u t
+theorem FreeOpN.axEq (hg : FreeOpN M g P) : AxEq M t u → KeepsA M g P t u ∧ KeepsA M g P u t
   | .refl => ⟨fun as h _ => ⟨as, h, forall₂_refl M as⟩, fun as h _ => ⟨as, h, forall₂_refl M as⟩⟩
   | .symm h => (hg.axEq h).symm
   | .trans h₁ h₂ => by
@@ -84,12 +87,12 @@ theorem FreeOp.axEq (hg : FreeOp M g P) : AxEq M t u → KeepsA M g P t u ∧ Ke
     have hi := hg.iter _ hd ha
     subst hn
     exact ⟨fun as h _ => by simp only [Term.app.injEq] at h; exact (hi.2 (n + 2) h.1).elim, fun as h _ => by simp only [Term.app.injEq] at h; exact (hi.1 h.1).elim⟩
-theorem FreeOp.hasSort (hg : FreeOp M g P) : HasSort M t s → ∀ as, t = .app g as → P as →
-    ∃ d ∈ M.ops, d.name = g ∧ ArgsFit M d as ∧ SameKind M d.range s
+theorem FreeOpN.hasSort (hg : FreeOpN M g P) : HasSort M t s → ∀ as, t = .app g as → P as →
+    ∃ d ∈ M.ops, d.name = g ∧ ArgsFit M d as ∧ SameKind M (baseSort d.range) (baseSort s)
   | .const, as, h, _ => by cases h
   | .app hd hn hl hf _, as, h, _ => by cases h; exact ⟨_, hd, hn, ⟨hl, hf⟩, .refl⟩
   | .poly hd hn _ _ _ hr, as, h, _ => by cases h; exact (hg.poly _ hd hn hr).elim
-  | .sub h' hs, as, h, hP => by obtain ⟨d, h1, h2, h3, h4⟩ := hg.hasSort h' as h hP; exact ⟨d, h1, h2, h3, h4.trans' (.up hs .refl)⟩
+  | .sub h' hs, as, h, hP => by obtain ⟨d, h1, h2, h3, h4⟩ := hg.hasSort h' as h hP; exact ⟨d, h1, h2, h3, h4.trans' ((SameKind.up hs .refl).base hg.nk)⟩
   | .mb hq _, as, h, _ => by
     obtain ⟨f, bs, ht, hf⟩ := hg.mbs _ hq
     rw [ht] at h; simp only [Term.subst, Term.app.injEq] at h; exact (hf h.1).elim
@@ -100,15 +103,15 @@ theorem FreeOp.hasSort (hg : FreeOp M g P) : HasSort M t s → ∀ as, t = .app 
     obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp ha
     have hi' : i < bs.length := by rw [← e.length_eq]; exact hi
     exact fits_ax ((List.forall₂_iff_get.mp e).2 i hi hi') (h4 i _ s (List.getElem?_eq_getElem hi') hs)
-theorem FreeOp.inKind (hg : FreeOp M g P) : InKind M t s → ∀ as, t = .app g as → P as →
-    ∃ d ∈ M.ops, d.name = g ∧ ArgsFit M d as ∧ SameKind M d.range (baseSort s)
+theorem FreeOpN.inKind (hg : FreeOpN M g P) : InKind M t s → ∀ as, t = .app g as → P as →
+    ∃ d ∈ M.ops, d.name = g ∧ ArgsFit M d as ∧ SameKind M (baseSort d.range) (baseSort s)
   | .mk h hs, as, h', hP => by obtain ⟨d, h1, h2, h3, h4⟩ := hg.hasSort h as h' hP; exact ⟨d, h1, h2, h3, h4.trans' hs⟩
 end
 
-theorem FreeOp.fits (hg : FreeOp M g P) (h : Fits M (.app g as) s) (h₁ : isKind s = false) (h₂ : s ≠ "Universal") (hP : P as) :
-    ∃ d ∈ M.ops, d.name = g ∧ ArgsFit M d as ∧ SameKind M d.range s := by
+theorem FreeOpN.fits (hg : FreeOpN M g P) (h : Fits M (.app g as) s) (h₁ : isKind s = false) (h₂ : s ≠ "Universal") (hP : P as) :
+    ∃ d ∈ M.ops, d.name = g ∧ ArgsFit M d as ∧ SameKind M (baseSort d.range) s := by
   cases h with
-  | sort _ _ h => exact hg.hasSort h as rfl hP
+  | sort _ _ h => obtain ⟨d, a, b, c, e⟩ := hg.hasSort h as rfl hP; exact ⟨d, a, b, c, by rwa [baseSort_sort h₁] at e⟩
   | kind hk => simp [h₁] at hk
   | universal => exact (h₂ rfl).elim
 
@@ -116,16 +119,18 @@ theorem FreeOp.fits (hg : FreeOp M g P) (h : Fits M (.app g as) s) (h₁ : isKin
 def NoMatch (M : Module) (g : Name) (as : List Term) : Prop :=
   ∀ st ∈ M.eqs, ∀ ps σ, st.lhs = .app g ps → SubstOk M σ → Binds σ st.lhs → ¬ List.Forall₂ (AxEq M) (Term.substs σ ps) as
 
-theorem FreeOp.canonical {E : Engine} (hE : E.Sound M) (hg : FreeOp M g P) (hr : ∀ e ∈ M.eqs, topOp e.lhs ≠ none)
+/-- `g(as)` is canonical if its arguments are, no equation for `g` applies, and there is no built-in step. -/
+theorem FreeOpN.canonical {E : Engine} (hE : E.Sound M) (hg : FreeOpN M g P) (hr : ∀ e ∈ M.eqs, topOp e.lhs ≠ none)
     (hl : ∀ e ∈ M.eqs, topOp e.lhs = some g → ∃ ps, e.lhs = .app g ps)
-    (hP : P as) (hc : ∀ a ∈ as, Canonical M E a) (hm : NoMatch M g as) : Canonical M E (.app g as) := by
+    (hP : P as) (hc : ∀ a ∈ as, Canonical M E a) (hm : ∀ st ∈ M.eqs, ∀ ps σ σ', st.lhs = .app g ps → SubstOk M σ → Binds σ st.lhs → List.Forall₂ (AxEq M) (Term.substs σ ps) as → CondE M E σ st.cond σ' → False)
+    (hbi : ∀ bs u, List.Forall₂ (AxEq M) as bs → ¬ E.builtin (.app g bs) u) : Canonical M E (.app g as) := by
   have key : ∀ {t u}, EqStep M E t u → ∀ bs, t = .app g bs → List.Forall₂ (AxEq M) as bs → False := by
     intro t u h
     induction h with
     | top h =>
       rintro bs rfl hb
       cases h with
-      | ordinary he _ hmt _ =>
+      | ordinary he _ hmt hcd =>
         obtain ⟨cs, h1, h2⟩ := (hg.axEq hmt.2).2 _ rfl (hg.ax _ _ hb hP)
         obtain ⟨ps, h3⟩ := hl _ he (by
           have := hr _ he
@@ -136,8 +141,8 @@ theorem FreeOp.canonical {E : Engine} (hE : E.Sound M) (hg : FreeOp M g P) (hr :
           | app => simp only [Term.subst, Term.app.injEq] at h1; simp [topOp, h1.1])
         rw [h3] at h1
         simp only [Term.subst, Term.app.injEq, true_and] at h1; subst h1
-        exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (forall₂_trans' (hb.imp fun _ _ h => h) h2)
-      | @owise _ _ _ as' _ _ he _ htop hln hrd _ hmt _ =>
+        exact hm _ he ps _ _ h3 hmt.1.1 hmt.1.2 (forall₂_trans' (hb.imp fun _ _ h => h) h2) hcd
+      | @owise _ _ _ as' _ _ he _ htop hln hrd _ hmt hcd =>
         obtain ⟨ps, h3⟩ := hl _ he htop
         have hln' := hb.length_eq
         have hb' : List.Forall₂ (AxEq M) as as' := by
@@ -150,11 +155,9 @@ theorem FreeOp.canonical {E : Engine} (hE : E.Sound M) (hg : FreeOp M g P) (hr :
         obtain ⟨cs, h1, h2⟩ := (hg.axEq hmt.2).2 _ rfl (hg.ax _ _ hb' hP)
         rw [h3] at h1
         simp only [Term.subst, Term.app.injEq, true_and] at h1; subst h1
-        exact hm _ he ps _ h3 hmt.1.1 hmt.1.2 (forall₂_trans' hb' h2)
+        exact hm _ he ps _ _ h3 hmt.1.1 hmt.1.2 (forall₂_trans' hb' h2) hcd
     | builtin h =>
-      rintro bs rfl _
-      obtain ⟨f, cs, d, h1, hd, hn, hs, -⟩ := hE.builtin_special h
-      cases h1; exact hg.special d hd hn hs
+      rintro bs rfl hb; exact hbi _ _ hb h
     | @cong a b f xs ys h' ih =>
       intro bs h1 hb
       simp only [Term.app.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
@@ -171,6 +174,27 @@ theorem FreeOp.canonical {E : Engine} (hE : E.Sound M) (hg : FreeOp M g P) (hr :
 where
   forall₂_trans' {as bs cs : List Term} (h : List.Forall₂ (AxEq M) as cs) (h' : List.Forall₂ (AxEq M) cs bs) : List.Forall₂ (AxEq M) bs as :=
     (forall₂_trans h h').flip.imp fun _ _ h => AxEq.symm h
+
+theorem FreeOp.canonical {E : Engine} (hE : E.Sound M) (hg : FreeOp M g P) (hr : ∀ e ∈ M.eqs, topOp e.lhs ≠ none)
+    (hl : ∀ e ∈ M.eqs, topOp e.lhs = some g → ∃ ps, e.lhs = .app g ps)
+    (hP : P as) (hc : ∀ a ∈ as, Canonical M E a) (hm : NoMatch M g as) : Canonical M E (.app g as) :=
+  hg.toFreeOpN.canonical hE hr hl hP hc (fun st hst ps σ _ h1 h2 h3 h4 _ => hm st hst ps σ h1 h2 h3 h4) fun bs u _ h => by
+    obtain ⟨f, cs, d, h1, hd, hn, hs, -⟩ := hE.builtin_special h
+    cases h1; exact hg.special d hd hn hs
+
+/-- `g(as)` has no sort if no declaration with a sort fits. -/
+theorem FreeOpN.noSort (hg : FreeOpN M g P) (hr : ∀ as, P as → ∀ d ∈ M.ops, d.name = g → isKind d.range = false → ¬ ArgsFit M d as) :
+    HasSort M t s → isKind s = false → ∀ as, t = .app g as → ¬ P as
+  | .const, _, as, h => by cases h
+  | .app hd hn hl hf _, hk, as, h => by cases h; exact fun hP => hr _ hP _ hd hn hk ⟨hl, hf⟩
+  | .poly hd hn _ _ _ hr', _, as, h => by cases h; exact (hg.poly _ hd hn hr').elim
+  | .sub h' hs, _, as, h => hg.noSort hr h' (hg.nk _ hs).1 as h
+  | .mb hq _, _, as, h => by
+    obtain ⟨f, bs, ht, hf⟩ := hg.mbs _ hq
+    rw [ht] at h; simp only [Term.subst, Term.app.injEq] at h; exact (hf h.1).elim
+  | .ax h' h'', hk, as, h => fun hP => by
+    obtain ⟨bs, hb, e⟩ := (hg.axEq h').1 as h hP
+    exact hg.noSort hr h'' hk bs hb (hg.ax _ _ e hP)
 
 end
 

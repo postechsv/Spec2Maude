@@ -395,7 +395,7 @@ theorem tr_val {F : Name → Prop} {Rt : Name} (hg : SeqMod M Rt "__" R.nilT F)
     | other h => simp [known] at h
     | inj hD => cases hD with
       | other h => simp [known] at h
-      | @tup _ ws hl hi =>
+      | @tup _ _ _ ws hl hi =>
         match ws, hl with
         | [w], _ => have := h4 _ (hi 0 (by simp) (by simp)); simp at this; simp [strip, stripL, this]
   | seq _ _ ih =>
@@ -432,7 +432,7 @@ theorem tr_val {F : Name → Prop} {Rt : Name} (hg : SeqMod M Rt "__" R.nilT F)
     · intro i h₁ h₂; simp at h₁; subst h₁; exact .elemOther hc h2
     · cases hD with
       | other h => simp [known] at h
-      | @list _ ws hl hi =>
+      | @list _ _ _ ws hl hi =>
         match ws, hl with
         | w :: ws, hl =>
           have h7 := h4 _ (hi 0 (by simp) (by simp))
@@ -447,7 +447,7 @@ theorem tr_val {F : Name → Prop} {Rt : Name} (hg : SeqMod M Rt "__" R.nilT F)
     · intro i h₁ h₂; simp at h₁; subst h₁; exact .elemOther hc (hs.enc h3)
     · cases hD with
       | other h => simp [known] at h
-      | @list _ ws hl hi =>
+      | @list _ _ _ ws hl hi =>
         match ws, hl with
         | w :: ws, hl =>
           have h7 := hi 0 (by simp) (by simp)

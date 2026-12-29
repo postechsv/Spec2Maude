@@ -19,9 +19,14 @@ def Attr.isIter : Attr → Bool | .iter => true | _ => false
 def Attr.isId : Attr → Bool | .id _ | .leftId _ | .rightId _ => true | _ => false
 def Attr.isSpecial : Attr → Bool | .special _ => true | _ => false
 
+def noKindB (M : Module) (R : Name) : Bool := !isKind R && M.subsorts.all fun p => !isKind p.1 && !isKind p.2
+
+theorem noKindB_sound {M : Module} {R : Name} (h : noKindB M R = true) : NoKindSub M ∧ isKind R = false := by
+  simp only [noKindB, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true'] at h; exact ⟨h.2, h.1⟩
+
 def plainB (M : Module) (g R : Name) : Bool :=
   let K := kindSet M R 8
-  R != "Universal" && kindClosedB M R K &&
+  R != "Universal" && kindClosedB M R K && noKindB M R &&
   M.ops.all (fun d =>
     (d.name != g || (d.range == R && !d.attrs.any fun a => a.isAssoc || a.isComm || a.isSpecial)) &&
     (!d.attrs.any Attr.isId || (d.name != g && !K.contains (baseSort (d.domain.headD "")))) &&
@@ -30,14 +35,15 @@ def plainB (M : Module) (g R : Name) : Bool :=
 
 theorem plainB_sound {M : Module} {g R : Name} (h : plainB M g R = true) : PlainCtor M g R := by
   simp only [plainB, Bool.and_eq_true, List.all_eq_true, bne_iff_ne, ne_eq] at h
-  obtain ⟨⟨⟨⟨hU, hK⟩, hop⟩, heq⟩, hmb⟩ := h
+  obtain ⟨⟨⟨⟨⟨hU, hK⟩, hnk⟩, hop⟩, heq⟩, hmb⟩ := h
+  obtain ⟨hnk, hrk⟩ := noKindB_sound hnk
   have own : ∀ d ∈ M.ops, d.name = g → d.range = R ∧
       ∀ a ∈ d.attrs, a.isAssoc = false ∧ a.isComm = false ∧ a.isSpecial = false := by
     intro d hd hn
     have := (hop d hd).1.1
     simp [hn] at this
     exact ⟨this.1, fun a ha => by have := this.2 a ha; tauto⟩
-  refine ⟨fun d hd hn => (own d hd hn).1, hU, ?_, ?_, ?_, ?_, ?_, heq, fun q hq => ?_⟩
+  refine ⟨fun d hd hn => (own d hd hn).1, hU, ?_, ?_, ?_, ?_, ?_, heq, hnk, hrk, fun q hq => ?_⟩
   · intro d hd hn ha; have := ((own d hd hn).2 _ ha).1; simp [Attr.isAssoc] at this
   · intro d hd hn ha; have := ((own d hd hn).2 _ ha).2.1; simp [Attr.isComm] at this
   · rintro d hd hn ⟨hs, ha⟩; have := ((own d hd hn).2 _ ha).2.2; simp [Attr.isSpecial] at this

@@ -1,6 +1,9 @@
 import Spec2MaudeLean.Check
 import Spec2MaudeLean.RuleCr
 import Spec2MaudeLean.FunCb
+import Spec2MaudeLean.FunLn
+import Spec2MaudeLean.FunSu
+import Spec2MaudeLean.FunMn
 import Spec2MaudeLean.IL.Json
 import Spec2MaudeLean.Maude.Import
 
@@ -121,17 +124,36 @@ def ruleReport (st : Store) (M : Module) (R : Rep) (x : Id) (g : Name) : Option 
     ({tc} if `typecheck` accepts typed values, {ty} for well-typed results only); size bound {Goal.sizeB 100000 ruls}, {reqLine}\
     {if bad.isEmpty then "" else s!", module tests fail: {bad.map (·.1)}"}"
 
-/-- The definitions with one clause that pass `RuleTr.fnC` (`checked_fun`), and why the others do not. -/
+/-- The definitions that pass `RuleTr.fnC` (`checked_fun`), `RuleTr.lfC` (`checked_lf`), `RuleTr.suC` (`checked_su`) or `RuleTr.mnC` (`checked_mn`), and why the others do not. -/
 def funReport (st : Store) (M : Module) (R : Rep) (inputs : List Typ) (xs : List Id) : List String :=
   let v := RuleTr.mkEv st M R
   let Ns := RuleTr.recN st 10
   let bad := (RuleTr.evTests v ++ RuleTr.envTests v Ns).filter fun p => !p.2
   if !bad.isEmpty then [s!"  FUNCTIONS: module tests fail: {bad.map (·.1)}"] else
+  -- selecting elements of a list
+  let lf : List (Id × (Name × Name) × List String) := xs.filterMap fun x => (opNames x).findSome? fun g =>
+    ((lookupFun st x).bind fun d => opOf M d.ps.length g).bind fun f => (RuleTr.lfIL st x).map fun d =>
+      (x, f, ((RuleTr.lfTests v inputs f.1 d).filter fun (p : String × Bool) => !p.2).map (·.1))
+  let okL := lf.filter fun p => p.2.2.isEmpty
+  let xs := xs.filter fun x => !(lf.any fun p => p.1 == x)
+  -- sums
+  let su : List (Id × (Name × Name) × List String) := xs.filterMap fun x => (opNames x).findSome? fun g =>
+    ((lookupFun st x).bind fun d => opOf M d.ps.length g).bind fun f => (RuleTr.suIL st x).map fun d =>
+      (x, f, ((RuleTr.suTests v inputs f.1 d).filter fun (p : String × Bool) => !p.2).map (·.1))
+  -- minima
+  let su := su ++ xs.filterMap fun x => (opNames x).findSome? fun g =>
+    ((lookupFun st x).bind fun d => opOf M d.ps.length g).bind fun f => (RuleTr.mnIL st x).map fun _ =>
+      (x, f, ((RuleTr.mnTests v inputs f.1).filter fun (p : String × Bool) => !p.2).map (·.1))
+  let xs := xs.filter fun x => !(su.any fun p => p.1 == x)
   let res := xs.map fun x => (x, (opNames x).findSome? fun g =>
     ((lookupFun st x).bind fun d => opOf M d.ps.length g).bind fun f => (RuleTr.fnParts v x f.1).map fun d => (f, d))
   let tested : List (Id × (Name × Name) × List String) := res.filterMap fun (x, r) => r.map fun (f, d) =>
     (x, f, ((RuleTr.fnTests v inputs f.1 d).filter fun (p : String × Bool) => !p.2).map (·.1))
   let ok := tested.filter fun p => p.2.2.isEmpty
+  s!"  FUNCTIONS selecting elements: proved {okL.length} of {lf.length}" ::
+    okL.map (fun (x, f, _) => s!"  PROVED ${x} -> {f.1} : {f.2}") ++
+    (lf.filter fun p => !p.2.2.isEmpty).map (fun (x, _, ts) => s!"  NOT PROVED ${x}: {ts}") ++
+  su.map (fun (x, f, ts) => if ts.isEmpty then s!"  PROVED ${x} -> {f.1} : {f.2}" else s!"  NOT PROVED ${x}: {ts}") ++
   s!"  FUNCTIONS with one clause: proved {ok.length} of {xs.length}" ::
     ok.map (fun (x, f, _) => s!"  PROVED ${x} -> {f.1} : {f.2}") ++
     (tested.filter fun p => !p.2.2.isEmpty).map (fun (x, _, ts) => s!"  ONE CLAUSE, NOT PROVED ${x}: {ts}") ++

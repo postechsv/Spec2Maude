@@ -1,5 +1,4 @@
-import Spec2MaudeLean.FunCl
-import Spec2MaudeLean.FunAt
+import Spec2MaudeLean.FunNu
 
 /-!
 # A definition with one clause has the same results in Maude (step H7 of `PLAN.md`)
@@ -19,7 +18,7 @@ set_option autoImplicit true
 set_option relaxedAutoImplicit true
 
 /-- The definition `$x` and the operator `f`. -/
-structure FnOk (S : Store) (M : Module) (R : Rep) (K : List Name) (T : SrtT) (A : List Id) (inputs : List Typ) (Q : TrP) (x : Id) (f : Name × Name)
+structure FnOk (S : Store) (M : Module) (R : Rep) (K : List Name) (T : SrtT) (A : List Id) (C : Id → Name → List Typ → Typ → Prop) (inputs : List Typ) (Q : TrP) (x : Id) (f : Name × Name)
     (ps₀ : List Param) (t₀ : Typ) (qv : List (Id × Typ)) (ps : List Exp) (b : Exp) (Ps : List Term) (B : Term) (Os : List (List Occ))
     (O : List VE) (st : Stmt) : Prop where
   hx : lookupFun S x = some ⟨ps₀, t₀, [.mk (qps qv) (ps.map .exp) (.mk b [])]⟩
@@ -44,7 +43,7 @@ structure FnOk (S : Store) (M : Module) (R : Rep) (K : List Name) (T : SrtT) (A 
   qnd : (qv.map (·.1)).Nodup
   ins : ∀ e ∈ b :: ps, insB (qv.map (·.1)) e = true
   fl : flat b = true
-  body : BdT R A O t₀ b B
+  body : BoN S M R K A O C t₀ b B
   hst : st ∈ M.eqs
   how : ¬ IsOwise st
   hl : st.lhs = .app f.1 Ps
@@ -78,6 +77,8 @@ structure EnvOk (S : Store) (M : Module) (E : Engine) (c : Cert) (R : Rep) (K : 
   hen : EncOk S M E c
   hc : c.enc = Enc R .own
   bd : BdM M E R K T A
+  wm : WrM M E R K T A
+  rd : ∀ g ∈ rdOps, EqHead M g ∧ ¬ RlHead M g
   hU : UniqS S
   hFr : FrOk R F'
   hQ : Q.a = (· ∈ A)
@@ -86,30 +87,25 @@ structure EnvOk (S : Store) (M : Module) (E : Engine) (c : Cert) (R : Rep) (K : 
   sq : SeqEq M "__" R.nilT
   gT : GtS S
   gG : GoodS S Ns
-  idxN : R.encName "_[_]" = false ∧ ¬ RlHead M "_[_]" ∧ ¬ RlHead M "#rat"
+  rdN : ∀ g ∈ rdOps, R.encName g = false
+  ratN : ¬ RlHead M "#rat"
 
 section
 variable {fr : Id → Prop} {bi : Builtins} {S : Store} {M : Module} {E : Engine} {c : Cert} {R : Rep} {K : List Name} {T : SrtT} {A Ns F' : List Id}
   {Q : TrP} {x : Id} {f : Name × Name} {ps₀ : List Param} {t₀ : Typ} {qv : List (Id × Typ)} {ps : List Exp} {b : Exp} {Ps : List Term} {B : Term}
-  {Os : List (List Occ)} {O : List VE} {st : Stmt}
+  {Os : List (List Occ)} {O : List VE} {st : Stmt} {C : Id → Name → List Typ → Typ → Prop}
 
-theorem stk_result (hv : EnvOk S M E c R K T A Ns F' Q fr) (h : Stk M E R K u) (hs : EqStar M E t u) : ¬ MaudeResults M E c τ t v := by
-  have hidx : PosOk M "_[_]" := hv.hp _ (.inl ⟨_, hv.bd.sk.hN.mem_eq (st := eIdx1) (by simp), rfl⟩)
-  have hnil : ∀ g, R.encName g = false → cnt (ind g) R.nilT = 0 := fun g hg =>
-    enc_cnt hv.hMo (show Enc R .own (.iter natT .star) (.list []) (seqT R []) from .list rfl (by simp)) hg
-  have hnat : ∀ g k, R.encName g = false → cnt (ind g) (natLit k) = 0 := fun g k hg => enc_cnt hv.hMo (Enc.nat (R := R) k) hg
-  refine no_result hv.hE hv.hrp hv.hrr hv.hMo hv.hc hs h.canon hidx hv.idxN.1 ?_ ?_
-  · cases h <;> simp [cnt, ind]
-  · intro g hg
-    have h1 := hv.hrl g hg
-    have h2 : ("_[_]" : Name) ≠ g := fun h => hv.idxN.2.1 (h ▸ hg)
-    have h3 : ("#rat" : Name) ≠ g := fun h => hv.idxN.2.2 (h ▸ hg)
-    cases h with
-    | nil => simp [cnt, cntL, ind, h2, hnil g h1, hnat g _ h1]
-    | rat hq => simp [cnt, cntL, ind, h2, h3, hnil g h1, hnat g _ h1, enc_cnt hv.hMo hq h1]
+theorem stkK_W (hv : EnvOk S M E c R K T A Ns F' Q fr) {P : Term} (h : StkK M E R P) : StkW M E R P := by
+  obtain ⟨u, h1, h2, h3, -, g, hg, h4⟩ := h
+  have hn : ∀ g ∈ rdOps, R.encName g = false := hv.rdN
+  exact ⟨u, h1, h2, fun g' hg' => h3 g' (hv.hrl g' hg') (fun h => (hv.rd g' h).2 hg') fun h => hv.ratN (h ▸ hg'), g, hv.hp g (hv.rd g hg).1, hn g hg, h4⟩
+
+theorem stk_result (hv : EnvOk S M E c R K T A Ns F' Q fr) (hs : EqStar M E t P) (h : StkW M E R P) : ¬ MaudeResults M E c τ t v := by
+  obtain ⟨u, h1, h2, h3, g, hg, hge, h4⟩ := h
+  exact no_result hv.hE hv.hrp hv.hrr hv.hMo hv.hc (hs.trans' h1) h2 hg hge h4 h3
 
 /-- **The definition has the same results.** `ws`: the arguments with well-typed annotations. -/
-theorem fun_correct (hv : EnvOk S M E c R K T A Ns F' Q fr) (h : FnOk S M R K T A c.inputTypes Q x f ps₀ t₀ qv ps b Ps B Os O st) {k : ℕ}
+theorem fun_correct (hv : EnvOk S M E c R K T A Ns F' Q fr) (hC : ∀ {x g τs τ}, C x g τs τ → CalOk fr bi S M E R x g τs τ) (h : FnOk S M R K T A C c.inputTypes Q x f ps₀ t₀ qv ps b Ps B Os O st) {k : ℕ}
     (hK : ∀ e ∈ b :: ps, szE k e < k) {vs ws : List Exp} {ts : List Term} (henc : EncAll c (paramTypes ps₀) vs ts)
     (hsw : SameVal (.tup vs) (.tup ws)) (hw : WT fr bi S (paramTup ps₀) (.tup ws)) (v : Exp) :
     ((∃ v', CallEval fr bi S x (vs.map .exp) v' ∧ SameVal v v') → MaudeResults M E c t₀ (callTerm f ts) v) ∧
@@ -247,7 +243,10 @@ theorem fun_correct (hv : EnvOk S M E c R K T A Ns F' Q fr) (h : FnOk S M R K T 
       obtain ⟨p, hp, hyp⟩ := List.mem_flatMap.mp (h.cov q hq)
       rw [hη0 _ hy]
       exact ist_inj (h.pp p hp) (List.map_inj_left.mp (h4.trans hm.symm) p hp) _ hyp
-    rcases bd_eval (Fresh := fr) (Bi := bi) (S := S) hv.bd (fun y _ => hηv y) hVars h.body with ⟨w, t, h4, h5, h6⟩ | ⟨h4, u, h5, h6⟩
+    have hro : ∀ y ∈ L, RecOk fr bi S (η y) := fun y hy => by
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hy
+      exact wt_rec hv.gT (hη _ q hq rfl).1 (h.qok q hq).2.1
+    rcases bn_eval (fun hb => ⟨hN, hv.hMo, hv.hrl, hv.bd.canon, hb⟩) hv.wm (fun y _ => hηv y) hro hVars hC (stkK_W hv) h.body with ⟨w, t, h4, h5, h6⟩ | ⟨h4, u, h5, h6⟩
     · have hres := one_result (v' := v) hv.hE hv.hrp hv.hrr hv.hMo hv.hen hv.hc hv.hrl (hstep.trans' h5) h4
       constructor
       · rintro ⟨v', hce, hs⟩
@@ -273,7 +272,7 @@ theorem fun_correct (hv : EnvOk S M E c R K T A Ns F' Q fr) (h : FnOk S M R K T 
     · constructor
       · rintro ⟨v', hce, -⟩
         exact (h4 ρ (fun _ _ h => h.2) _ (hS hce)).elim
-      · intro _ hmr; exact (stk_result hv h6 (hstep.trans' h5) hmr).elim
+      · intro _ hmr; exact (stk_result hv hstep ⟨u, h5, h6⟩ hmr).elim
   · -- they do not match
     constructor
     · rintro ⟨v', hce, -⟩

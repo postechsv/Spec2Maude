@@ -122,7 +122,7 @@ theorem mem_zipWith_left {α β γ : Type} {f : α → β → γ} {l₁ : List �
 
 theorem map_stripFd_zipWith : ∀ (efs : List ExpField) {qps : List QuantPrems},
     efs.length = qps.length →
-    (List.zipWith (fun ef qp => ExpField.mk ef.a ef.e (some qp)) efs qps).map stripFd = efs.map stripFd
+    (List.zipWith (fun ef qp => ExpField.mk ef.a ef.e (some (ef.qp.getD qp))) efs qps).map stripFd = efs.map stripFd
   | [], [], _ => rfl
   | ef :: efs, qp :: qps, h => by
     simp only [List.zipWith_cons_cons, List.map_cons, map_stripFd_zipWith efs (by simpa using h)]
@@ -165,7 +165,7 @@ theorem data_stepJ {j : J} (h : Holds Fresh Bi j) : DataJ j := by
     obtain ⟨h1, h2⟩ := ih (hd _ (List.mem_of_getElem? hn))
     exact ⟨all_set hd h1, by rw [map_set_eq strip hn h2]⟩
   case stepExp_STR =>
-    rename_i _ hl' _ _ _
+    rename_i _ hl' _ _ _ _
     simp only [DataJ, isData, strip, isDataF_iff, stripF_eq]
     intro hd
     exact ⟨fun f hf => by
@@ -559,7 +559,7 @@ theorem dec_stepJ {j : J} (h : Holds Fresh Bi j) : DecJ j := by
     simp only [isData] at hd hd'
     exact ⟨⟨hd, hd'⟩, fun ⟨_, hp⟩ => ⟨⟨hd', by simpa [strip, isPat] using hp⟩,
       fun h => by simp [strip, h]⟩⟩
-  case stepExpmatchPlain_STR hl hm =>
+  case stepExpmatchPlain_STR hl _ hm =>
     simp only [DecJ, List.forall_mem_singleton]
     rintro ⟨hd, hd'⟩
     simp only [isData, isDataF_iff] at hd hd'
@@ -567,7 +567,7 @@ theorem dec_stepJ {j : J} (h : Holds Fresh Bi j) : DecJ j := by
     · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hq
       simp only [List.getElem_zip]
       have hi' := List.lt_length_left_of_zip hi
-      exact hd _ (hm i (hl ▸ hi') hi')
+      rw [List.getElem_map]; exact hd _ (List.getElem_mem _)
     · have := mem_zip_snd hq
       obtain ⟨f, hf, he⟩ := List.mem_map.mp this
       rw [← he]; exact hd' f hf
@@ -576,7 +576,7 @@ theorem dec_stepJ {j : J} (h : Holds Fresh Bi j) : DecJ j := by
     intro hq hd
     exact ⟨hq, ih hd⟩
   case stepExpmatch_ctx =>
-    rename_i _ hl _ hl' h₂ h₃ ih
+    rename_i _ _ hl _ hl' h₂ h₃ ih
     simp only [DecJ] at ih ⊢
     intro hq hd
     simp only [List.append_eq_nil_iff] at hq
@@ -939,7 +939,7 @@ theorem good_stepJ {j : J} (h : Holds Fresh Bi j) : GoodJ Res j := by
     | res h' => exact absurd (hR h') (by simp [isData])
     | mtch hb hc => exact .mtch hb fun c hc' => hc c (List.mem_cons_of_mem _ hc')
   case stepExp_MATCH_guess =>
-    rename_i _ hl h₂ h₃ _ _ _ _ _ _ _ _ _
+    rename_i _ hl h₂ h₃ _ _ _ _ _ _ _ _ _ _
     simp only [GoodJ]
     intro _ hg
     cases hg with
@@ -956,7 +956,7 @@ theorem good_stepJ {j : J} (h : Holds Fresh Bi j) : GoodJ Res j := by
           obtain ⟨hp', hs⟩ := args_subst hl h₂ hp argP_subst
           obtain ⟨r', he, hr⟩ := expprems_nil hR hR' h₃; cases he
           exact .cond (by simpa [← hl] using hl₀) hp' (fun h' => hr (hgr (h'.trans hs)))
-      · exact hc c (List.mem_cons_of_mem _ hc')
+      · simp at hc'
   case stepExp_MATCH_true =>
     simp only [GoodJ]
     intro _ hg
@@ -1013,13 +1013,6 @@ theorem good_stepJ {j : J} (h : Holds Fresh Bi j) : GoodJ Res j := by
       obtain ⟨ha', hs⟩ := argP_step h (hp _ (List.mem_of_getElem? hn))
       exact .cond (by simpa using hl₀) (all_set' hp ha')
         (fun h' => hgr (h'.trans (map_set_eq stripA hn hs)))
-  case stepClause_CLAUSE_ctx3 =>
-    rename_i h ih
-    simp only [GoodJ] at ih ⊢
-    intro bs hc
-    cases hc with
-    | uncond hl₀ hp hgr => exact .uncond hl₀ hp (good_of_step_or hR' h ih hgr)
-    | cond hl₀ hp hgr => exact .cond hl₀ hp (fun h' => good_of_step_or hR' h ih (hgr h'))
   case stepClause_CLAUSE_ctx4 =>
     rename_i h _ _
     simp only [GoodJ]
@@ -1343,7 +1336,7 @@ theorem match_eq_all {S : Store} {r : Exp} (hr : SubstR Fresh (.exp {} r r)) : �
         {} [] (some ((vs'.map Arg.exp).zip (qs'.map Arg.exp)))) := by
       rw [hzip]
       have := Holds.stepArgmatch_ctx (qs₁ := []) (qs₂ := []) (qs₂' := []) (ams₂ := []) (ams₂' := [])
-        (ams₁ := (vs'.map Arg.exp).zip (qs'.map Arg.exp)) hin rfl (fun _ h => by simp at h) rfl
+        (ams₁ := (vs'.map Arg.exp).zip (qs'.map Arg.exp)) hin (fun _ h => by simp at h) rfl (fun _ h => by simp at h) rfl
         (fun _ h => by simp at h) (fun _ h => by simp at h)
       simpa using this
     have hstep := Holds.stepExp_MATCH_match (cls := cls) (epr := .mk r []) (by simpa using hl) h₁
@@ -1448,7 +1441,7 @@ theorem callEval_complete {S : Store} {x : Id} {qs : List Param} {t : Typ} {cls 
   obtain ⟨ps₀, r₀, he, _, _, hr⟩ := hcls _ hmem
   simp only [Clause.mk.injEq, ExpPrems.mk.injEq, true_and, and_true] at he
   obtain rfl := he.2
-  exact ⟨reduce_trans (reduce_one (.stepExp_CALL_apply hl))
+  exact ⟨reduce_trans (reduce_one (.stepExp_CALL_apply hl fun e he => by obtain ⟨v, hv', h⟩ := List.mem_map.mp he; cases h; exact hv _ hv'))
     (reduce_trans (match_complete hv cls hcls hu ⟨ps, r, hmem, hm⟩) (ck_reduce hr)), ck_val hr⟩
 
 end

@@ -493,7 +493,7 @@ theorem premOk_otherwise {x : Id} {ps : List Param} {t : Typ} {v : Exp}
       | call y as =>
         obtain ⟨rfl, v', rfl, hd, hst⟩ := hs
         cases h with
-        | stepExp_CALL_apply h => rw [hf] at h; cases h; rfl
+        | stepExp_CALL_apply h _ => rw [hf] at h; cases h; rfl
         | stepExp_CALL_builtin h ha hbi _ =>
           obtain ⟨e, he, hve⟩ := ha _ (List.mem_singleton.mpr rfl)
           cases he
