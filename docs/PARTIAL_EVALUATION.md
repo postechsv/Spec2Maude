@@ -4,8 +4,7 @@
 
 > **코드 읽는 법**
 > - "SpecTec 원본"은 `4.3-execution.instructions.spectec`에서 가져왔다. 번역용 `hint(...)` 줄만 뺐다. `~>`는 "왼쪽이 오른쪽으로 실행된다", `-- if`는 조건, `eps`는 빈 것이다.
-> - "실제 rule"은 번역 결과 `output.maude`에서 그대로 가져왔다. 옆의 숫자는 줄 번호다.
-> - `C-3`, `X-4` 같은 이름은 번역기가 붙인 **변수 이름**이다. 뺄셈이 아니다.
+> - "실제 rule"은 번역 결과 `output.maude`에서 가져왔다. 옆의 숫자는 줄 번호다. 읽기 쉽게 **변수 이름만** 바꿨다(`C-3` → `C`, `X-4` → `X`).
 > - "바꾼 rule"은 조건을 없앤 뒤의 모습이다. `NE-VAL*`의 `NE`는 비어 있지 않다(non-empty)는 뜻이다.
 > - 실행 결과는 Maude 3.5.1로 돌린 것이다.
 
@@ -38,12 +37,12 @@ rule은 "왼쪽 모양이면 오른쪽으로 바꿔라"라는 뜻이다.
 
 ```maude
 rl Step-pure(NOP) => nil .
-crl Step-pure(CONST(I32, # C-3) BR-IF(L)) => BR(L)
-  if C-3 =/= 0 .
+crl Step-pure(CONST(I32, # C) BR-IF(L)) => BR(L)
+  if C =/= 0 .
 ```
 
 첫째는 조건 없는 rule이다. `NOP`은 아무 일도 안 하는 명령어라 지운다(`nil`은 빈 것).
-둘째는 조건 있는 rule이다. "숫자 다음에 `BR-IF`가 있고 **그 숫자가 0이 아니면** 점프한다"는 뜻이다. `CONST(I32, # C-3)`은 32비트 정수라는 값이다.
+둘째는 조건 있는 rule이다. "숫자 다음에 `BR-IF`가 있고 **그 숫자가 0이 아니면** 점프한다"는 뜻이다. `CONST(I32, # C)`은 32비트 정수라는 값이다.
 
 `crl`은 두 단계로 실행된다.
 
@@ -81,8 +80,8 @@ rule Step_pure/br_if-true:
 번역하면 이렇게 된다.
 
 ```maude
-crl Step-pure(CONST(I32, # C-3) BR-IF(L)) => BR(L)
-  if C-3 =/= 0 .
+crl Step-pure(CONST(I32, # C) BR-IF(L)) => BR(L)
+  if C =/= 0 .
 ```
 
 Maude에서 자연수는 `0`이거나 `s(N)`이다. `s(N)`은 "`N` 다음 수"다. `7`은 `s(6)`을 짧게 쓴 표기다. 그러므로 0이 아닌 수는 모두 `s(N)` 모양이고, 조건 대신 이 모양을 왼쪽에 쓸 수 있다.
@@ -302,8 +301,8 @@ rule Step_pure/testop:
 **실제 rule** (6649)
 
 ```maude
-crl Step-pure(CONST(NT, C_1) TESTOP(NT, TESTOP-2)) => CONST(I32, # C)
-  if C := spectec-testop-(NT, TESTOP-2, C_1) .
+crl Step-pure(CONST(NT, C_1) TESTOP(NT, OP)) => CONST(I32, # C)
+  if C := spectec-testop-(NT, OP, C_1) .
 ```
 
 **조건의 뜻:** 계산 결과를 `C`이라고 부르겠다는 뜻이다. 결과의 타입이 항상 맞아서 실패하지 않는다. 즉 검사가 아니다.
@@ -311,8 +310,8 @@ crl Step-pure(CONST(NT, C_1) TESTOP(NT, TESTOP-2)) => CONST(I32, # C)
 **바꾼 rule:** `C` 자리에 식을 바로 쓴다. 
 
 ```maude
-rl Step-pure(CONST(NT, C_1) TESTOP(NT, TESTOP-2))
-   => CONST(I32, # spectec-testop-(NT, TESTOP-2, C_1)) .
+rl Step-pure(CONST(NT, C_1) TESTOP(NT, OP))
+   => CONST(I32, # spectec-testop-(NT, OP, C_1)) .
 ```
 
 **실행 결과**
@@ -363,8 +362,8 @@ syntax ref = ... | REF.EXTERN ref
 `REF.EXTERN`은 Wasm 안의 참조를 JavaScript 같은 바깥 세계에 넘기려고 한 겹 포장한 값이다. `ref` 안에 또 `ref`가 들어가므로, 번역된 정의도 자기 자신을 다시 부른다(4025).
 
 ```maude
-ceq typecheck(REF.EXTERN(VALUE-15), ref) = true
-  if typecheck(VALUE-15, ref) .
+ceq typecheck(REF.EXTERN(VALUE), ref) = true
+  if typecheck(VALUE, ref) .
 ```
 
 그래서 variant로 물으면 답이 끝없이 나온다(`try/e.maude`).
@@ -401,15 +400,15 @@ rule Step_pure/br_table-ge:
 **실제 rule** (6535, 6539)
 
 ```maude
-crl Step-pure(CONST(I32, # I) BR-TABLE(L*, L')) => RESULT-2
+crl Step-pure(CONST(I32, # I) BR-TABLE(L*, L')) => RESULT
   if I < size(L*)
-    /\ RESULT-2 := BR(#rat(L* [ I ])) .
+    /\ RESULT := BR(#rat(L* [ I ])) .
 
 crl Step-pure(CONST(I32, # I) BR-TABLE(L*, L')) => BR(L')
   if I >= size(L*) .
 ```
 
-첫째 rule의 `RESULT-2 := ...`는 유형 H다.
+첫째 rule의 `RESULT := ...`는 유형 H다.
 
 **실행 결과** (label list가 `4, 6`이고 default label이 `9`일 때)
 
@@ -429,7 +428,14 @@ list 길이가 2: I는 2 이상
 
 Maude에 물어도 이 순서로 답이 계속 나온다(`try/f.maude`). 답 하나에서 `I`는 "어떤 수 이상"까지만 말할 수 있으므로 list 길이도 정해져야 한다. 길이에는 제한이 없으니 답은 무한하다.
 
-**다시 볼 여지:** F에는 여러 모양이 섞여 있다. 예를 들어 `L > 0`은 B의 `L =/= 0`과 같은 뜻이고, `8 < sizenn(I32)`는 변수가 없어 바로 계산된다. 3단계에서 하나씩 다시 확인해야 한다.
+**F를 하나씩 다시 본 결과:** 답이 유한한 것도 있다. 하지만 그것을 풀어도 **새로 `rl`이 되는 rule은 없다.** 그 rule들에는 못 없애는 조건이 함께 있기 때문이다.
+
+| 조건 | 답 | 그 rule에 남는 다른 조건 |
+|---|---|---|
+| `L > 0` | `L = s(N)` 하나 | `L - 1`이 32비트 범위인지 |
+| `(lsize(F32) * M) == 128` 같은 벡터 크기 | `M = 4`처럼 유한 | 결과가 있는지(H) |
+| `size(VAL*) = N` | list 길이마다 하나라 무한 | |
+| `spectec-binop-(...) == nil` 같은 연산 결과 | 숫자를 계산해야 앎 | |
 
 ### G. 지금 상태가 어떤가? — 없앨 수 없음 (실행해야 앎)
 
@@ -452,17 +458,17 @@ rule Step_read/table.get-val:
 **실제 rule** (6872, 6876)
 
 ```maude
-crl Step-read(Z ; (CONST(AT, # I) TABLE.GET(X-4))) => TRAP
+crl Step-read(Z ; (CONST(AT, # I) TABLE.GET(X))) => TRAP
   if typecheck(AT, addrtype)
-    /\ I >= map-size(spectec-table(Z, X-4) . 'REFS) .
+    /\ I >= map-size(spectec-table(Z, X) . 'REFS) .
 
-crl Step-read(Z ; (CONST(AT, # I) TABLE.GET(X-4))) => RESULT-2
+crl Step-read(Z ; (CONST(AT, # I) TABLE.GET(X))) => RESULT
   if typecheck(AT, addrtype)
-    /\ I < map-size(spectec-table(Z, X-4) . 'REFS)
-    /\ RESULT-2 := map-read(spectec-table(Z, X-4) . 'REFS, I) .
+    /\ I < map-size(spectec-table(Z, X) . 'REFS)
+    /\ RESULT := map-read(spectec-table(Z, X) . 'REFS, I) .
 ```
 
-**조건의 뜻:** 첫째 조건은 A이므로 없앨 수 있다. 둘째 조건이 G로, "`I`가 테이블 크기를 벗어났나?"를 묻는다. 마지막 `RESULT-2 := ...`는 그 칸을 읽는 것으로 H다.
+**조건의 뜻:** 첫째 조건은 A이므로 없앨 수 있다. 둘째 조건이 G로, "`I`가 테이블 크기를 벗어났나?"를 묻는다. 마지막 `RESULT := ...`는 그 칸을 읽는 것으로 H다.
 
 **실행 결과** (테이블 0번에 칸이 2개 있고, 0번 칸이 `REF.FUNC-ADDR(3)`일 때)
 
@@ -490,8 +496,8 @@ rule Step_read/local.get:
 **실제 rule** (6866)
 
 ```maude
-crl Step-read(Z ; LOCAL.GET(X-4)) => VAL
-  if VAL ? := spectec-local(Z, X-4) .
+crl Step-read(Z ; LOCAL.GET(X)) => VAL
+  if VAL ? := spectec-local(Z, X) .
 ```
 
 **조건의 뜻:** `VAL ?`는 "값이 들어 있다"는 모양이다. D처럼 `:=`를 쓰지만, 값이 없으면 실패한다.
@@ -601,23 +607,23 @@ rule Step/memory.grow-succeed:
 **실제 rule** (8261)
 
 ```maude
-crl [focus-memory-grow-succeed] : identifyFocus(Z, VAL* CONST(AT, # N-3), MEMORY.GROW(X-4), INSTR_1*) => { VAL* | (Z ; (CONST(AT, # N-3) MEMORY.GROW(X-4))) | INSTR_1* }
+crl [focus-memory-grow-succeed] : identifyFocus(Z, VAL* CONST(AT, # N), MEMORY.GROW(X), INSTR_1*) => { VAL* | (Z ; (CONST(AT, # N) MEMORY.GROW(X))) | INSTR_1* }
   if typecheck(AT, addrtype) .
 ```
 
 **1단계. 조건 1에 narrowing을 한다.** 변수가 무엇이어야 이 rule을 쓸 수 있는지 묻는다. 답(θ)은 하나다.
 
 ```
-VALS   = VAL* CONST(AT, # N-3)
-PINSTR = MEMORY.GROW(X-4)
+VALS   = VAL* CONST(AT, # N)
+PINSTR = MEMORY.GROW(X)
 INSTRS = INSTR_1*
 ```
 
 **2단계. θ를 rule 전체에 넣는다.** 조건 1이 없어지고, 왼쪽에 `VAL*`와 `INSTR_1*`가 생긴다. `typecheck`는 위의 `identifyFocus` rule에 있던 조건이 따라온 것이다.
 
 ```maude
-crl Step(Z ; (VAL* CONST(AT, # N-3) (MEMORY.GROW(X-4) INSTR_1*)))
- => Step(Z ; (CONST(AT, # N-3) MEMORY.GROW(X-4))) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
+crl Step(Z ; (VAL* CONST(AT, # N) (MEMORY.GROW(X) INSTR_1*)))
+ => Step(Z ; (CONST(AT, # N) MEMORY.GROW(X))) ~> hole-Step-ctxt-instrs(VAL*, INSTR_1*)
   if typecheck(AT, addrtype)                          --- A: I32, I64
     /\ _or_(VAL* =/= nil, INSTR_1* =/= nil) .         --- C: 앞에 있음, 앞은 없고 뒤에 있음
 ```
@@ -627,14 +633,14 @@ crl Step(Z ; (VAL* CONST(AT, # N-3) (MEMORY.GROW(X-4) INSTR_1*)))
 **결과: 조건 없는 rule 4개**
 
 ```maude
-rl Step(Z ; (NE-VAL* CONST(I32, # N-3) (MEMORY.GROW(X-4) INSTR_1*)))
- => Step(Z ; (CONST(I32, # N-3) MEMORY.GROW(X-4))) ~> hole-Step-ctxt-instrs(NE-VAL*, INSTR_1*) .
-rl Step(Z ; (NE-VAL* CONST(I64, # N-3) (MEMORY.GROW(X-4) INSTR_1*)))
- => Step(Z ; (CONST(I64, # N-3) MEMORY.GROW(X-4))) ~> hole-Step-ctxt-instrs(NE-VAL*, INSTR_1*) .
-rl Step(Z ; (CONST(I32, # N-3) (MEMORY.GROW(X-4) NE-INSTR_1*)))
- => Step(Z ; (CONST(I32, # N-3) MEMORY.GROW(X-4))) ~> hole-Step-ctxt-instrs(nil, NE-INSTR_1*) .
-rl Step(Z ; (CONST(I64, # N-3) (MEMORY.GROW(X-4) NE-INSTR_1*)))
- => Step(Z ; (CONST(I64, # N-3) MEMORY.GROW(X-4))) ~> hole-Step-ctxt-instrs(nil, NE-INSTR_1*) .
+rl Step(Z ; (NE-VAL* CONST(I32, # N) (MEMORY.GROW(X) INSTR_1*)))
+ => Step(Z ; (CONST(I32, # N) MEMORY.GROW(X))) ~> hole-Step-ctxt-instrs(NE-VAL*, INSTR_1*) .
+rl Step(Z ; (NE-VAL* CONST(I64, # N) (MEMORY.GROW(X) INSTR_1*)))
+ => Step(Z ; (CONST(I64, # N) MEMORY.GROW(X))) ~> hole-Step-ctxt-instrs(NE-VAL*, INSTR_1*) .
+rl Step(Z ; (CONST(I32, # N) (MEMORY.GROW(X) NE-INSTR_1*)))
+ => Step(Z ; (CONST(I32, # N) MEMORY.GROW(X))) ~> hole-Step-ctxt-instrs(nil, NE-INSTR_1*) .
+rl Step(Z ; (CONST(I64, # N) (MEMORY.GROW(X) NE-INSTR_1*)))
+ => Step(Z ; (CONST(I64, # N) MEMORY.GROW(X))) ~> hole-Step-ctxt-instrs(nil, NE-INSTR_1*) .
 ```
 
 이 과정은 Maude 메타레벨에서 자동으로 돌렸다. 위의 rule은 출력에서 변수 이름만 읽기 쉽게 바꾼 것이다.
@@ -685,7 +691,7 @@ rl Step(Z ; (CONST(I64, # N-3) (MEMORY.GROW(X-4) NE-INSTR_1*)))
 |---|---|---|
 | 1 | 조건 분류 | 완료 |
 | 2 | `step-ctxt-instrs-heat` 처리 | 완료 (실험용 복사본에서) |
-| 3 | 나머지 `crl`에서 A~D 없애기 | 완료 (실험용 복사본에서). F 다시 보기는 안 함 |
+| 3 | 나머지 `crl`에서 A~D 없애기 | 완료 (실험용 복사본에서). F도 다시 봤고 더 늘지 않음 |
 | 4 | 자동 unfolding | 시작 전. **다음 할 일** |
 
 4번 unfolding은 여러 rule을 거쳐 가던 실행을 rule 하나로 합치는 일이다. 지금은 `Step`이 `Step-pure`를 부르고, `Step-pure`가 실제 rule을 실행한다. 이것도 narrowing으로 한다(01:21:39~01:22:26).
